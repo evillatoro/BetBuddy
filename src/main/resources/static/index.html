@@ -11,22 +11,19 @@
     <h2>Sorry! Your browser doesn't support JavaScript</h2>
 </noscript>
 
-<div id="username-page">
-    <div class="username-page-container">
-        <h1 class="title">Type your username to enter the Chatroom</h1>
-        <form id="usernameForm" name="usernameForm">
-            <div class="form-group">
-                <input type="text" id="name" placeholder="Username" autocomplete="off" class="form-control" />
-            </div>
-            <div class="form-group">
-                <button type="submit" class="accent username-submit">Start Chatting</button>
-            </div>
-        </form>
-    </div>
-</div>
-
 <div id="chat-page" class="hidden">
-    <div class="chat-container">
+    <div class="products-panel">
+        <div class="search-bar">
+            <div class="search-wrap">
+                <input type="text" id="search" placeholder="Search..." autocomplete="off">
+                <button class="btn-clear-search" id="btnClearSearch" title="Clear">✕</button>
+            </div>
+            <button class="btn" id="btnSearch">Search</button>
+        </div>
+        <div class="cat-bar" id="catBar"></div>
+        <div class="products-grid" id="grid"></div>
+    </div>
+    <div class="chat-container sticky-component">
         <div class="chat-header">
             <h2>bet buddy chatroom</h2>
         </div>
@@ -39,7 +36,8 @@
         <form id="messageForm" name="messageForm">
             <div class="form-group">
                 <div class="input-group clearfix">
-                    <input type="text" id="message" placeholder="Type a message..." autocomplete="off" class="form-control"/>
+                    <input type="text" id="message" placeholder="Type a message..." autocomplete="off"
+                           class="form-control"/>
                     <button type="submit" class="primary">Send</button>
                 </div>
             </div>
@@ -47,7 +45,19 @@
     </div>
 </div>
 
-
+<div id="username-page">
+    <div class="username-page-container">
+        <h1 class="title">Type your username to enter the Chatroom</h1>
+        <form id="usernameForm" name="usernameForm">
+            <div class="form-group">
+                <input type="text" id="name" placeholder="Username" autocomplete="off" class="form-control"/>
+            </div>
+            <div class="form-group">
+                <button type="submit" class="accent username-submit">Start Chatting</button>
+            </div>
+        </form>
+    </div>
+</div>
 
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/sockjs-client/1.1.4/sockjs.min.js"></script>
