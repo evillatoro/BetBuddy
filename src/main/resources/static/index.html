@@ -2,67 +2,108 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>nutriendocampeones chat</title>
-    <link rel="stylesheet" href="css/main.css">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>College Football Schedule</title>
+    <style>
+        :root {
+          color-scheme: light dark;
+          --bg: #f6f7f9;
+          --card: #ffffff;
+          --text: #171a21;
+          --muted: #68707d;
+          --border: #dde1e8;
+          --accent: #166534;
+        }
+        @media (prefers-color-scheme: dark) {
+          :root {
+            --bg: #111318;
+            --card: #1b1f27;
+            --text: #eef1f6;
+            --muted: #9aa3b2;
+            --border: #303642;
+            --accent: #4ade80;
+          }
+        }
+        * { box-sizing: border-box; }
+        body {
+          margin: 0;
+          font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+          background: var(--bg);
+          color: var(--text);
+        }
+        main { max-width: 860px; margin: 0 auto; padding: 24px 16px 48px; }
+        h1 { margin: 0 0 4px; font-size: 28px; }
+        .subtitle { margin: 0 0 20px; color: var(--muted); }
+        .controls {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 10px;
+          align-items: end;
+          margin-bottom: 16px;
+        }
+        label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+        input, select, button {
+          font: inherit;
+          padding: 9px 12px;
+          border: 1px solid var(--border);
+          border-radius: 8px;
+          background: var(--card);
+          color: var(--text);
+        }
+        button {
+          background: var(--accent);
+          border-color: var(--accent);
+          color: #fff;
+          font-weight: 600;
+          cursor: pointer;
+        }
+        @media (prefers-color-scheme: dark) { button { color: #0b1510; } }
+        button:disabled { opacity: 0.6; cursor: wait; }
+        #search { flex: 1 1 200px; }
+        #message { color: var(--muted); margin: 16px 0; }
+        #message.error { color: #dc2626; }
+        .game {
+          background: var(--card);
+          border: 1px solid var(--border);
+          border-radius: 12px;
+          padding: 14px 16px;
+          margin-bottom: 10px;
+        }
+        .matchup { font-size: 17px; font-weight: 650; }
+        .meta { margin-top: 4px; color: var(--muted); font-size: 14px; }
+        .status { color: var(--accent); font-weight: 600; }
+    </style>
 </head>
 <body>
-<noscript>
-    <h2>Sorry! Your browser doesn't support JavaScript</h2>
-</noscript>
+<main>
+    <h1>College Football Schedule</h1>
+    <p class="subtitle">Games for the selected date.</p>
 
-<div id="chat-page" class="hidden">
-    <div class="products-panel">
-        <div class="search-bar">
-            <div class="search-wrap">
-                <input type="text" id="search" placeholder="Search..." autocomplete="off">
-                <button class="btn-clear-search" id="btnClearSearch" title="Clear">✕</button>
-            </div>
-            <button class="btn" id="btnSearch">Search</button>
-        </div>
-        <div class="cat-bar" id="catBar"></div>
-        <div class="products-grid" id="grid"></div>
+    <div class="controls">
+        <label>
+            Date
+            <input type="date" id="date">
+        </label>
+        <label>
+            Division
+            <select id="groups">
+                <option value="90" selected>Division I (FBS + FCS)</option>
+                <option value="80">FBS only</option>
+                <option value="81">FCS only</option>
+                <option value="99">All NCAA</option>
+            </select>
+        </label>
+        <label id="search">
+            Filter by team
+            <input type="search" id="filter" placeholder="e.g. Georgia">
+        </label>
+        <button id="load" type="button">Load games</button>
     </div>
-    <div class="chat-container sticky-component">
-        <div class="chat-header">
-            <h2>nutriendocampeones chatroom</h2>
-        </div>
-        <div class="connecting">
-            Connecting...
-        </div>
-        <ul id="messageArea">
 
-        </ul>
-        <form id="messageForm" name="messageForm">
-            <div class="form-group">
-                <div class="input-group clearfix">
-                    <input type="text" id="message" placeholder="Type a message..." autocomplete="off"
-                           class="form-control"/>
-                    <button type="submit" class="primary">Send</button>
-                </div>
-            </div>
-        </form>
-    </div>
-</div>
+    <p id="message" role="status"></p>
+    <section id="games" aria-live="polite"></section>
+</main>
 
-<div id="username-page">
-    <div class="username-page-container">
-        <h1 class="title">Type your username to enter the Chatroom</h1>
-        <form id="usernameForm" name="usernameForm">
-            <div class="form-group">
-                <input type="text" id="name" placeholder="Username" autocomplete="off" class="form-control"/>
-            </div>
-            <div class="form-group">
-                <button type="submit" class="accent username-submit">Start Chatting</button>
-            </div>
-        </form>
-    </div>
-</div>
-
-
-<script src="https://cdnjs.cloudflare.com/ajax/libs/sockjs-client/1.1.4/sockjs.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
-<script src="js/main.js"></script>
-
+<script type="module" src="js/main.js"></script>
 </body>
 </html>
