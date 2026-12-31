@@ -1,0 +1,188 @@
+package com.betbuddy.chat.espn;
+
+import com.betbuddy.chat.gamechat.GameEvent;
+import com.betbuddy.chat.gamechat.GameSchedule;
+import com.betbuddy.chat.gamechat.GameScore;
+import com.betbuddy.chat.league.League;
+import com.betbuddy.chat.league.TeamInfo;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.RestClient;
+
+import java.time.LocalDate;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+
+/**
+ * ESPN payload parsing tests. The JSON samples are trimmed copies of
+ * real ESPN shapes, including the quirks that broke us in production:
+ * kickoff timestamps without seconds, soccer scores as objects, and
+ * missing neutralSite on soccer competitions.
+ */
+class EspnClientTest {
+
+    private MockRestServiceServer server;
+    private EspnClient client;
+
+    @BeforeEach
+    void setUp() {
+        RestClient.Builder builder = RestClient.builder();
+        server = MockRestServiceServer.bindTo(builder).build();
+        client = new EspnClient(builder);
+    }
+
+    private void respond(String urlPart, String json) {
+        server.expect(requestTo(containsString(urlPart)))
+                .andRespond(withSuccess(json, MediaType.APPLICATION_JSON));
+    }
+
+    @Test
+    void parsesFootballScoreboardWithoutSecondsInKickoff() {
+        respond("groups=80", """
+                {"events":[{"id":"401874429","name":"BYU Cougars vs Georgia Bulldogs",
+                 "shortName":"BYU vs UGA","date":"2027-01-01T21:00Z",
+                 "competitions":[{"neutralSite":true,
+                   "status":{"type":{"detail":"Fri, January 1st at 4:00 PM EST"}},
+                   "venue":{"fullName":"Mercedes-Benz Stadium",
+                            "address":{"city":"Atlanta","state":"GA"}},
+                   "competitors":[
+                     {"homeAway":"home","score":"0","team":{"id":"61","displayName":"Georgia Bulldogs","abbreviation":"UGA"}},
+                     {"homeAway":"away","score":"0","team":{"id":"252","displayName":"BYU Cougars","abbreviation":"BYU"}}]}]}]}
+                """);
+
+        List<GameSchedule> games =
+                client.getGamesOn(League.COLLEGE_FOOTBALL, LocalDate.of(2027, 1, 1), 80);
+
+        assertThat(games).hasSize(1);
+        GameSchedule game = games.get(0);
+        assertThat(game.homeTeam()).isEqualTo("Georgia Bulldogs");
+        assertThat(game.awayTeam()).isEqualTo("BYU Cougars");
+        assertThat(game.neutralSite()).isTrue();
+        assertThat(game.kickoff()).isNotNull();
+        server.verify();
+    }
+
+    @Test
+    void divisionIMergesFbsAndFcsAndDeduplicates() {
+        String oneGame = """
+                {"events":[{"id":"1","name":"A at B","shortName":"A @ B",
+                 "date":"2026-09-05T16:30Z","competitions":[{"neutralSite":false,
+                   "status":{"type":{"detail":"Scheduled"}},
+                   "competitors":[
+                     {"homeAway":"home","score":"0","team":{"id":"2","displayName":"B","abbreviation":"B"}},
+                     {"homeAway":"away","score":"0","team":{"id":"3","displayName":"A","abbreviation":"A"}}]}]}]}
+                """;
+        respond("groups=80", oneGame);
+        respond("groups=81", oneGame);
+
+        List<GameSchedule> games = client.getGamesOn(LocalDate.of(2026, 9, 5));
+
+        assertThat(games).hasSize(1);
+        server.verify();
+    }
+
+    @Test
+    void parsesSoccerScoreObjectAndMissingNeutralSite() {
+        respond("esp.1/scoreboard", """
+                {"events":[{"id":"704843","name":"Barcelona vs Espanyol",
+                 "shortName":"BAR vs ESP","date":"2027-01-02T20:00Z",
+                 "competitions":[{
+                   "status":{"type":{"detail":"Sat, January 2nd"}},
+                   "competitors":[
+                     {"homeAway":"home","score":{"value":2,"displayValue":"2"},
+                      "team":{"id":"83","displayName":"Barcelona","abbreviation":"BAR"}},
+                     {"homeAway":"away","score":{"value":1,"displayValue":"1"},
+                      "team":{"id":"80","displayName":"Espanyol","abbreviation":"ESP"}}]}]}]}
+                """);
+
+        List<GameSchedule> games =
+                client.getGamesOn(League.LA_LIGA, LocalDate.of(2027, 1, 2), 90);
+
+        assertThat(games).hasSize(1);
+        assertThat(games.get(0).homeScore()).isEqualTo("2");
+        assertThat(games.get(0).awayScore()).isEqualTo("1");
+        assertThat(games.get(0).neutralSite()).isFalse();
+        server.verify();
+    }
+
+    @Test
+    void parsesTeamsSortedByName() {
+        respond("esp.1/teams", """
+                {"sports":[{"leagues":[{"teams":[
+                  {"team":{"id":"86","displayName":"Real Madrid","abbreviation":"RMA"}},
+                  {"team":{"id":"83","displayName":"Barcelona","abbreviation":"BAR"}}]}]}]}
+                """);
+
+        List<TeamInfo> teams = client.getTeams(League.LA_LIGA);
+
+        assertThat(teams).extracting(TeamInfo::displayName)
+                .containsExactly("Barcelona", "Real Madrid");
+        server.verify();
+    }
+
+    private static final String SUMMARY = """
+            {"header":{"id":"401874429","competitions":[{
+               "status":{"type":{"detail":"Final","state":"post","completed":true}},
+               "competitors":[
+                 {"homeAway":"home","score":"24","team":{"id":"61","displayName":"Georgia Bulldogs","abbreviation":"UGA"}},
+                 {"homeAway":"away","score":"10","team":{"id":"252","displayName":"BYU Cougars","abbreviation":"BYU"}}]}]},
+             "scoringPlays":[{"id":"p1","type":{"text":"Rushing Touchdown"},
+               "text":"Nate Frazier 12 Yd Run","team":{"displayName":"Georgia Bulldogs","abbreviation":"UGA"},
+               "period":{"number":3},"clock":{"displayValue":"8:41"},
+               "awayScore":10,"homeScore":24}],
+             "pickcenter":[{"provider":{"name":"DraftKings"},
+               "details":"UGA -7.5","spread":-7.5,"overUnder":52.5,
+               "homeTeamOdds":{"moneyLine":-290},
+               "awayTeamOdds":{"moneyLine":235}}]}
+            """;
+
+    @Test
+    void parsesSummaryScore() {
+        respond("summary?event=401874429", SUMMARY);
+
+        GameScore score = client.getGameScore(League.COLLEGE_FOOTBALL, "401874429");
+
+        assertThat(score.homeScore()).isEqualTo("24");
+        assertThat(score.completed()).isTrue();
+        server.verify();
+    }
+
+    @Test
+    void parsesSummaryTimeline() {
+        respond("summary?event=401874429", SUMMARY);
+
+        List<GameEvent> timeline =
+                client.getGameTimeline(League.COLLEGE_FOOTBALL, "401874429");
+
+        assertThat(timeline).hasSize(1);
+        assertThat(timeline.get(0).kind()).isEqualTo("score");
+        server.verify();
+    }
+
+    @Test
+    void soccerTimelineClassifiesKeyEvents() {
+        respond("summary?event=704843", """
+                {"header":{"id":"704843","competitions":[]},
+                 "keyEvents":[
+                   {"id":"k1","type":{"text":"Goal"},"text":"Goal! Barcelona 1-0",
+                    "team":{"displayName":"Barcelona"},"period":{"number":1},
+                    "clock":{"displayValue":"29'"},"scoringPlay":true},
+                   {"id":"k2","type":{"text":"Yellow Card"},"text":"Booking",
+                    "team":{"displayName":"Espanyol"},"period":{"number":2},
+                    "clock":{"displayValue":"63'"},"scoringPlay":false}]}
+                """);
+
+        List<GameEvent> timeline = client.getGameTimeline(League.LA_LIGA, "704843");
+
+        assertThat(timeline).extracting(GameEvent::kind)
+                .containsExactlyInAnyOrder("goal", "yellow-card");
+        server.verify();
+    }
+
+}
