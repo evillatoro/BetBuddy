@@ -6,6 +6,7 @@ package com.betbuddy.chat.league;
  */
 public enum League {
     COLLEGE_FOOTBALL("college-football", "football", "college-football"),
+    NFL("nfl", "football", "nfl"),
     LA_LIGA("la-liga", "soccer", "esp.1");
 
     private final String id;
