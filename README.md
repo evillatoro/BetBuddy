@@ -1,6 +1,7 @@
-# College football schedule from a Spring Boot app
+# BetBuddy — sports schedules, live scores, and per-game chatrooms
 
-Uses ESPN's unofficial scoreboard API, as documented in
+Spring Boot app covering college football, NFL, and La Liga, using
+ESPN's unofficial API as documented in
 https://gist.github.com/akeaswaran/b48b02f1c94f873c6655e7129910fc3b
 
 ```
@@ -17,8 +18,8 @@ brings in Jackson for JSON parsing:
 
 ```xml
 <dependency>
-  <groupId>org.springframework.boot</groupId>
-  <artifactId>spring-boot-starter-web</artifactId>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-web</artifactId>
 </dependency>
 ```
 
@@ -78,13 +79,26 @@ classpath changes (pair it with your IDE's build-on-save):
 </dependency>
 ```
 
-Copy the classes in `src/main/java/com/example/collegefootball/`
-into your app (adjust the package name to yours). Spring Boot provides
-the `RestClient.Builder` bean the client constructor asks for.
+Package layout (under `com.betbuddy.chat`, main class
+`ChatApplication`):
+
+- `espn` — `EspnClient`, `EspnDataController`, ESPN DTOs
+  (`EspnScoreboardResponse`, `EspnSummaryResponse`,
+  `EspnTeamsResponse`), `NextGames`
+- `gamechat` — `GameChatController`, `GameChatPresence`, and the
+  flattened game records (`GameSchedule`, `GameScore`, `GameEvent`,
+  `GameOdds`)
+- `chat` — `ChatHistoryController`, `ChatMessageRepository`,
+  `StoredChatMessage`
+- `config` — `WebSocketConfig`
+- `league` — `League`, `TeamInfo`
+
+Spring Boot provides the `RestClient.Builder` bean the client
+constructor asks for.
 
 ## Usage
 
-Inject `EspnCollegeFootballClient` and call:
+Inject `EspnClient` and call:
 
 ```java
 List<GameSchedule> games = client.getGamesOn(LocalDate.of(2026, 9, 5));
@@ -94,20 +108,29 @@ List<GameSchedule> season = client.getSeasonSchedule(2026);
 Or use the included controller:
 
 ```
-GET /api/college-football/schedule?date=2026-09-05
-GET /api/college-football/schedule?date=2026-09-05&groups=80
-GET /api/college-football/schedule/season?year=2026
-GET /api/college-football/games/{gameId}/score
-GET /api/college-football/games/{gameId}/timeline
-GET /api/college-football/games/{gameId}/chat/history
+GET /api/espn-data/schedule?date=2026-09-05
+GET /api/espn-data/schedule?date=2026-09-05&groups=80   (FBS only)
+GET /api/espn-data/schedule?date=2027-01-02&league=la-liga
+GET /api/espn-data/schedule/next?league=nfl
+GET /api/espn-data/teams?league=la-liga
+GET /api/espn-data/teams/{teamId}/schedule?league=la-liga
+GET /api/espn-data/schedule/season?year=2026
+GET /api/espn-data/games/{gameId}/score?league=nfl
+GET /api/espn-data/games/{gameId}/timeline?league=la-liga
+GET /api/espn-data/games/{gameId}/odds?league=nfl
+GET /api/espn-data/games/{gameId}/chat/history
 ```
 
 ## Frontend
 
-`src/main/resources/static/index.html` and `main.js` are a small
-schedule page (date picker, division selector, team filter). Spring
-Boot serves them at `http://localhost:8080/`, same origin as the API,
-so the relative `fetch("/api/college-football/schedule?...")` in
+`src/main/resources/static/index.html` and `js/main.js` are the
+schedule page: league selector (College Football / NFL / La Liga),
+view selector (By date / By team), date picker that auto-jumps to
+the next date with games for the league (including today), division
+selector (college football only), team filter, and team search with
+autocomplete for upcoming fixtures. Spring Boot serves them at
+`http://localhost:8088/`, same origin as the API,
+so the relative `fetch("/api/espn-data/schedule?...")` in
 `main.js` works with no CORS setup. If you move the frontend to a
 separate dev server, set `API_BASE` in `main.js` to your Spring Boot
 origin and add `@CrossOrigin` to the controller.
@@ -144,7 +167,7 @@ pub/sub instead.
 
 Messages are stored in PostgreSQL (`StoredChatMessage` entity,
 `ChatMessageRepository`). `chat.js` loads the last 50 from
-`GET /api/college-football/games/{gameId}/chat/history` on join, so
+`GET /api/espn-data/games/{gameId}/chat/history` on join, so
 late joiners see recent scrollback. If the database is down, sending
 fails rather than broadcasting unsaved. Consider a retention job
 (e.g. delete messages a few days after the game) to keep the table
@@ -164,7 +187,7 @@ docker run --name betbuddy-db -e POSTGRES_DB=betbuddy \
 ```
 
 The chat page header shows the current/final score: `chat.js` polls
-`GET /api/college-football/games/{gameId}/score` every 30 seconds
+`GET /api/espn-data/games/{gameId}/score` every 30 seconds
 (backed by ESPN's `summary?event={gameId}` endpoint) and stops
 polling once the game is final. Live games show a red LIVE status,
 the final score stays up with the winner highlighted.
@@ -175,7 +198,7 @@ both. A red dot on the inactive tab marks new messages or events.
 
 The event timeline (scoring plays with how they were scored,
 penalties, turnovers — newest first) is polled from
-`GET /api/college-football/games/{gameId}/timeline`, built server-side
+`GET /api/espn-data/games/{gameId}/timeline`, built server-side
 from the summary endpoint's `scoringPlays` and `drives.*.plays[]`,
 on the same 30-second beat as the score. Injuries are not included:
 ESPN's summary feed does not carry them in a reliable form.
@@ -188,11 +211,9 @@ unsupported browsers.
 Mobile layout: fixed app-style page (`100dvh`, internal scrolling,
 composer pinned at the bottom), compact scoreboard under 600px,
 16px inputs so iOS Safari doesn't auto-zoom on focus, and a
-cache-busting `js/chat.js?v=5` script reference — bump `N` whenever
-`chat.js` changes so phones don't run a cached copy. (In this repo
-the JS files sit in the static root; eddie's copies live in a
-`js/` subfolder, so his HTML references `js/chat.js` and
-`js/main.js`.)
+cache-busting script references (`js/chat.js?v=16`,
+`js/main.js?v=16` — kept in sync; bump both together whenever
+either JS file changes) so phones don't run cached copies.
 
 ## Deployment (Render)
 
@@ -228,17 +249,34 @@ Details worth knowing:
   created the database and that the variables exist under the web
   service's Environment tab.
 
-## La Liga
+## Leagues: college football, NFL, La Liga
 
-The schedule, score, and timeline endpoints accept
-`?league=la-liga` (default `college-football`), backed by ESPN's
-soccer endpoints (`sports/soccer/esp.1/...`). The schedule page has
-a league selector; the division selector only applies to college
-football. Soccer chatrooms work identically, with room keys
-prefixed `la-liga-` so ESPN event ids can't collide across leagues
-in topics or stored history. The soccer timeline is built from the
-summary's `keyEvents` (goals, yellow/red cards, substitutions)
-instead of scoring plays/drives.
+All endpoints accept `?league=` (`college-football` default, `nfl`,
+`la-liga`), mapped by the `League` enum to ESPN paths
+(`football/college-football`, `football/nfl`, `soccer/esp.1`). The
+division selector only applies to college football. Chatrooms work
+identically per league, with room keys prefixed (`nfl-`, `la-liga-`)
+so ESPN event ids can't collide across leagues in topics or stored
+history. The soccer timeline is built from the summary's
+`keyEvents` (goals, yellow/red cards, substitutions) instead of
+scoring plays/drives.
+
+Team search: `GET /teams` lists a league's teams;
+`GET /teams/{teamId}/schedule` returns upcoming games. ESPN's
+team-schedule endpoint only returns past matches for soccer, so
+when it yields nothing upcoming the client falls back to scanning
+the scoreboard by month (`dates=YYYYMM&limit=1000`, current + next
+month) and filtering by team id — that is how next-year La Liga
+fixtures (e.g. Barcelona in January) are found.
+
+Market odds: `GET /games/{gameId}/odds` reads the summary
+endpoint's `pickcenter` block (provider, spread, over/under,
+moneylines). The prediction panel that used it is on hold; the
+endpoint stays for when it returns.
+
+ESPN DTO lesson: fields are omitted and shapes vary across sports
+and endpoints (score as string vs object, missing `neutralSite`),
+so DTO fields are nullable/forgiving by design.
 
 ## The two parameters that matter
 
@@ -251,7 +289,8 @@ instead of scoring plays/drives.
 - `limit=400` raises the default cap so a full Saturday slate
   (100+ Division I games) is not truncated.
 
-`dates` takes one day as `YYYYMMDD`. Date ranges
+`dates` takes one day as `YYYYMMDD`, or a whole month as `YYYYMM`
+(raise `limit`, or results cap around 100 events). Date ranges
 (`dates=YYYYMMDD-YYYYMMDD`) are rejected with HTTP 400, which is why
 `getSeasonSchedule` loops day by day and de-duplicates by event id.
 That is roughly 330 requests (FBS + FCS per day) for a season — run it on a schedule and

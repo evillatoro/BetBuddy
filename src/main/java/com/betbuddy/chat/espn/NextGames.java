@@ -1,4 +1,4 @@
-package com.betbuddy.chat.collegefootball;
+package com.betbuddy.chat.espn;
 
 import com.betbuddy.chat.gamechat.GameSchedule;
 

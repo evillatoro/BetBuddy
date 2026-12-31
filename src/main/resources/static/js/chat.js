@@ -27,6 +27,7 @@ const chatTabButton = document.querySelector("#tab-chat");
 const timelineTabButton = document.querySelector("#tab-timeline");
 const timelineEl = document.querySelector("#timeline");
 let activeTab = "chat";
+let stompClient = null;
 let knownEventCount = 0;
 const seenMessageIds = new Set();
 
@@ -51,7 +52,7 @@ if (!gameId) {
 async function loadHistory() {
   try {
     const response = await fetch(
-      `/api/college-football/games/${roomId}/chat/history`);
+      `/api/espn-data/games/${roomId}/chat/history`);
     if (!response.ok) {
       return;
     }
@@ -68,15 +69,17 @@ async function loadHistory() {
 // scoreboard and composer stay visible either way. A red dot marks
 // the inactive tab when something new lands there.
 
+const TAB_BUTTONS = { chat: chatTabButton, timeline: timelineTabButton };
+const TAB_PANELS = { chat: messagesEl, timeline: timelineEl };
+
 function showTab(tab) {
   activeTab = tab;
-  const chatActive = tab === "chat";
-  messagesEl.hidden = !chatActive;
-  timelineEl.hidden = chatActive;
-  chatTabButton.setAttribute("aria-selected", String(chatActive));
-  timelineTabButton.setAttribute("aria-selected", String(!chatActive));
-  (chatActive ? chatTabButton : timelineTabButton).classList.remove("has-new");
-  if (chatActive) {
+  for (const [name, button] of Object.entries(TAB_BUTTONS)) {
+    button.setAttribute("aria-selected", String(name === tab));
+    TAB_PANELS[name].hidden = name !== tab;
+  }
+  TAB_BUTTONS[tab].classList.remove("has-new");
+  if (tab === "chat") {
     messagesEl.scrollTop = messagesEl.scrollHeight;
   }
 }
@@ -95,7 +98,7 @@ function startScoreboard() {
 
 async function loadScore() {
   try {
-    const response = await fetch(`/api/college-football/games/${gameId}/score?league=${league}`);
+    const response = await fetch(`/api/espn-data/games/${gameId}/score?league=${league}`);
     if (!response.ok) {
       throw new Error(`Score request failed: ${response.status}`);
     }
@@ -159,7 +162,7 @@ function startTimeline() {
 
 async function loadTimeline() {
   try {
-    const response = await fetch(`/api/college-football/games/${gameId}/timeline?league=${league}`);
+    const response = await fetch(`/api/espn-data/games/${gameId}/timeline?league=${league}`);
     if (!response.ok) {
       throw new Error(`Timeline request failed: ${response.status}`);
     }
@@ -272,7 +275,7 @@ if (!SpeechRecognition) {
 
 function connect() {
   const protocol = location.protocol === "https:" ? "wss" : "ws";
-  const client = new Client({
+  const client = stompClient = new Client({
     brokerURL: `${protocol}://${location.host}/ws`,
     reconnectDelay: 3000,
     onConnect: () => {

@@ -1,4 +1,4 @@
-package com.betbuddy.chat.collegefootball;
+package com.betbuddy.chat.espn;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
@@ -43,7 +43,7 @@ public record EspnScoreboardResponse(List<Event> events) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Competitor(String homeAway, String score, Team team) {
+    public record Competitor(String homeAway, Object score, Team team) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

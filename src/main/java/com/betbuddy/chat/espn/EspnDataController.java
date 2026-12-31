@@ -1,9 +1,12 @@
 package com.betbuddy.chat.collegefootball;
 
+import com.betbuddy.chat.espn.EspnClient;
+import com.betbuddy.chat.espn.NextGames;
 import com.betbuddy.chat.gamechat.GameEvent;
 import com.betbuddy.chat.gamechat.GameSchedule;
 import com.betbuddy.chat.gamechat.GameScore;
 import com.betbuddy.chat.league.League;
+import com.betbuddy.chat.league.TeamInfo;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -15,19 +18,19 @@ import java.time.LocalDate;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/college-football")
-public class CollegeFootballController {
+@RequestMapping("/api/espn-data")
+public class EspnDataController {
 
-    private final EspnCollegeFootballClient client;
+    private final EspnClient client;
 
-    public CollegeFootballController(EspnCollegeFootballClient client) {
+    public EspnDataController(EspnClient client) {
         this.client = client;
     }
 
     /**
      * Example:
-     *   GET /api/college-football/schedule?date=2026-09-05
-     *   GET /api/college-football/schedule?date=2026-09-05&groups=80   (FBS only)
+     *   GET /api/espn-data/schedule?date=2026-09-05
+     *   GET /api/espn-data/schedule?date=2026-09-05&groups=80   (FBS only)
      */
     @GetMapping("/schedule")
     public List<GameSchedule> schedule(
@@ -43,7 +46,7 @@ public class CollegeFootballController {
      * international breaks); returns today + empty list in the
      * offseason.
      * Example:
-     *   GET /api/college-football/schedule/next?league=la-liga
+     *   GET /api/espn-data/schedule/next?league=la-liga
      */
     @GetMapping("/schedule/next")
     public NextGames nextGames(
@@ -52,10 +55,25 @@ public class CollegeFootballController {
         return client.getNextGames(League.fromId(league), LocalDate.now(), groups, 30);
     }
 
+    /** All teams in a league, for team search/autocomplete. */
+    @GetMapping("/teams")
+    public List<TeamInfo> teams(
+            @RequestParam(defaultValue = "college-football") String league) {
+        return client.getTeams(League.fromId(league));
+    }
+
+    /** A team's current/upcoming games. */
+    @GetMapping("/teams/{teamId}/schedule")
+    public List<GameSchedule> teamSchedule(
+            @PathVariable String teamId,
+            @RequestParam(defaultValue = "college-football") String league) {
+        return client.getTeamSchedule(League.fromId(league), teamId);
+    }
+
     /**
      * Current or final score for one game, for the chat page header.
      * Example:
-     *   GET /api/college-football/games/401874427/score
+     *   GET /api/espn-data/games/401874427/score
      */
     @GetMapping("/games/{gameId}/score")
     public GameScore gameScore(@PathVariable String gameId,
@@ -66,11 +84,24 @@ public class CollegeFootballController {
     /**
      * Event timeline for one game: scores, penalties, turnovers.
      * Example:
-     *   GET /api/college-football/games/401874429/timeline
+     *   GET /api/espn-data/games/401874429/timeline
      */
     @GetMapping("/games/{gameId}/timeline")
     public List<GameEvent> gameTimeline(@PathVariable String gameId,
                                         @RequestParam(defaultValue = "college-football") String league) {
         return client.getGameTimeline(League.fromId(league), gameId);
+    }
+
+    /**
+     * Example:
+     *   GET /api/espn-data/schedule/season?year=2026
+     *
+     * Slow by design (one ESPN request per day of the season).
+     * Cache or persist the result instead of exposing this directly
+     * to frequent traffic.
+     */
+    @GetMapping("/schedule/season")
+    public List<GameSchedule> seasonSchedule(@RequestParam int year) {
+        return client.getSeasonSchedule(year);
     }
 }
