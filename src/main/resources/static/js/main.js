@@ -73,11 +73,10 @@ async function loadTeams() {
         throw new Error(`Teams request failed: ${response.status}`);
     }
     leagueTeams = await response.json();
-    teamList.replaceChildren(...leagueTeams.map((team) => {
-        const option = document.createElement("option");
-        option.value = team.displayName;
-        return option;
-    }));
+    // Don't dump every team into the <datalist> at once: college
+    // football has 700+ teams and iOS Safari freezes rendering a
+    // datalist that large. Options are filled in as the user types
+    // (see the teamInput "input" listener below), capped at 20.
 }
 
 async function loadTeamSchedule(quiet = false) {
@@ -255,7 +254,8 @@ modeSelect.addEventListener("change", async () => {
         } catch (error) {
             showMessage(`Could not load teams. (${error.message})`, true);
         }
-        teamInput.focus();
+        // No auto-focus: on phones it pops the keyboard open and,
+        // combined with the datalist, can freeze Safari.
     } else {
         loadNextSchedule();
 
@@ -288,10 +288,25 @@ modeSelect.addEventListener("change", async () => {
         }, 30000);
     }
 });
-teamInput.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") {
-        loadTeamSchedule();
+teamInput.addEventListener("input", () => {
+    const query = teamInput.value.trim().toLowerCase();
+    if (query.length < 2) {
+        teamList.replaceChildren();
+        return;
     }
+    const matches = leagueTeams
+        .filter((team) => team.displayName.toLowerCase().includes(query))
+        .slice(0, 20);
+    teamList.replaceChildren(...matches.map((team) => {
+        const option = document.createElement("option");
+        option.value = team.displayName;
+        return option;
+    }));
+});
+teamInput.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    loadTeamSchedule();
+  }
 });
 dateInput.addEventListener("change", loadSchedule);
 groupsSelect.addEventListener("change", loadSchedule);
