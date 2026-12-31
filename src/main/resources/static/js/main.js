@@ -80,7 +80,7 @@ async function loadTeams() {
     }));
 }
 
-async function loadTeamSchedule() {
+async function loadTeamSchedule(quiet = false) {
     const query = teamInput.value.trim().toLowerCase();
     if (!query) {
         showMessage("Type a team name first.", true);
@@ -96,8 +96,10 @@ async function loadTeamSchedule() {
         return;
     }
     teamInput.value = team.displayName;
-    loadButton.disabled = true;
-    showMessage(`Loading ${team.displayName} games…`);
+    if (!quiet) {
+        loadButton.disabled = true;
+        showMessage(`Loading ${team.displayName} games…`);
+    }
     try {
         const params = new URLSearchParams({ league: leagueSelect.value });
         const response = await fetch(
@@ -107,25 +109,29 @@ async function loadTeamSchedule() {
         }
         allGames = await response.json();
         renderGames();
-        if (allGames.length === 0) {
+        if (allGames.length === 0 && !quiet) {
             showMessage(`No upcoming games for ${team.displayName}.`);
         }
     } catch (error) {
-        showMessage(`Could not load games. Is the Spring Boot app running? (${error.message})`, true);
+        if (!quiet) {
+            showMessage(`Could not load games. Is the Spring Boot app running? (${error.message})`, true);
+        }
     } finally {
         loadButton.disabled = false;
     }
 }
 
-async function loadSchedule() {
+async function loadSchedule(quiet = false) {
     const date = dateInput.value;
     if (!date) {
         showMessage("Pick a date first.", true);
         return;
     }
 
-    loadButton.disabled = true;
-    showMessage("Loading games…");
+    if (!quiet) {
+        loadButton.disabled = true;
+        showMessage("Loading games…");
+    }
 
     try {
         const params = new URLSearchParams({ date, groups: groupsSelect.value, league: leagueSelect.value });
@@ -136,9 +142,11 @@ async function loadSchedule() {
         allGames = await response.json();
         renderGames();
     } catch (error) {
-        allGames = [];
-        gamesSection.replaceChildren();
-        showMessage(`Could not load games. Is the Spring Boot app running? (${error.message})`, true);
+        if (!quiet) {
+            allGames = [];
+            gamesSection.replaceChildren();
+            showMessage(`Could not load games. Is the Spring Boot app running? (${error.message})`, true);
+        }
     } finally {
         loadButton.disabled = false;
     }
@@ -250,6 +258,34 @@ modeSelect.addEventListener("change", async () => {
         teamInput.focus();
     } else {
         loadNextSchedule();
+
+        // Live refresh: every 30 seconds, quietly reload the current view
+        // if any shown game is live or about to kick off, so scores update
+        // without a manual reload. Pauses while the tab is hidden, and
+        // never clobbers the list on a failed refresh.
+        function hasLiveOrImminentGame() {
+            const now = Date.now();
+            return allGames.some((game) => {
+                if (!game.kickoff || /final/i.test(game.status ?? "")) {
+                    return false;
+                }
+                const kickoff = new Date(game.kickoff).getTime();
+                return kickoff <= now + 30 * 60 * 1000 && kickoff >= now - 6 * 60 * 60 * 1000;
+            });
+        }
+
+        setInterval(() => {
+            if (document.hidden || !hasLiveOrImminentGame()) {
+                return;
+            }
+            if (modeSelect.value === "team") {
+                if (teamInput.value.trim()) {
+                    loadTeamSchedule(true);
+                }
+            } else {
+                loadSchedule(true);
+            }
+        }, 30000);
     }
 });
 teamInput.addEventListener("keydown", (event) => {
@@ -278,8 +314,64 @@ leagueSelect.addEventListener("change", () => {
         showMessage("Type a team name, then Load games.");
     } else {
         loadNextSchedule();
+
+        // Live refresh: every 30 seconds, quietly reload the current view
+        // if any shown game is live or about to kick off, so scores update
+        // without a manual reload. Pauses while the tab is hidden, and
+        // never clobbers the list on a failed refresh.
+        function hasLiveOrImminentGame() {
+            const now = Date.now();
+            return allGames.some((game) => {
+                if (!game.kickoff || /final/i.test(game.status ?? "")) {
+                    return false;
+                }
+                const kickoff = new Date(game.kickoff).getTime();
+                return kickoff <= now + 30 * 60 * 1000 && kickoff >= now - 6 * 60 * 60 * 1000;
+            });
+        }
+
+        setInterval(() => {
+            if (document.hidden || !hasLiveOrImminentGame()) {
+                return;
+            }
+            if (modeSelect.value === "team") {
+                if (teamInput.value.trim()) {
+                    loadTeamSchedule(true);
+                }
+            } else {
+                loadSchedule(true);
+            }
+        }, 30000);
     }
 });
 filterInput.addEventListener("input", renderGames);
 
 loadNextSchedule();
+
+// Live refresh: every 30 seconds, quietly reload the current view
+// if any shown game is live or about to kick off, so scores update
+// without a manual reload. Pauses while the tab is hidden, and
+// never clobbers the list on a failed refresh.
+function hasLiveOrImminentGame() {
+    const now = Date.now();
+    return allGames.some((game) => {
+        if (!game.kickoff || /final/i.test(game.status ?? "")) {
+            return false;
+        }
+        const kickoff = new Date(game.kickoff).getTime();
+        return kickoff <= now + 30 * 60 * 1000 && kickoff >= now - 6 * 60 * 60 * 1000;
+    });
+}
+
+setInterval(() => {
+    if (document.hidden || !hasLiveOrImminentGame()) {
+        return;
+    }
+    if (modeSelect.value === "team") {
+        if (teamInput.value.trim()) {
+            loadTeamSchedule(true);
+        }
+    } else {
+        loadSchedule(true);
+    }
+}, 30000);
