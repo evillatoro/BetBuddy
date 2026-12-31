@@ -12,8 +12,12 @@ const form = document.querySelector("#send-form");
 const usernameInput = document.querySelector("#username");
 const textInput = document.querySelector("#text");
 const sendButton = document.querySelector("#send");
+const micButton = document.querySelector("#mic");
 const scoreboardEl = document.querySelector("#scoreboard");
 const scoreStatusEl = document.querySelector("#score-status");
+const timelineListEl = document.querySelector("#timeline-list");
+const timelineEmptyEl = document.querySelector("#timeline-empty");
+let timelineTimer = null;
 let scoreTimer = null;
 
 if (title) {
@@ -27,6 +31,7 @@ if (!gameId) {
 } else {
   connect();
   startScoreboard();
+  startTimeline();
 }
 
 // --- Scoreboard -----------------------------------------------------
@@ -84,7 +89,126 @@ function renderScore(score) {
   if (score.completed && scoreTimer !== null) {
     clearInterval(scoreTimer);
     scoreTimer = null;
+    // One last timeline fetch so the final events land, then stop.
+    loadTimeline();
+    if (timelineTimer !== null) {
+      clearInterval(timelineTimer);
+      timelineTimer = null;
+    }
   }
+}
+
+// --- Event timeline -------------------------------------------------
+// Scoring plays, flags, and turnovers, newest first — the football
+// version of a LoL kill/objective feed. Polls on the same 30s beat
+// as the scoreboard and stops when the game is final.
+
+function startTimeline() {
+  loadTimeline();
+  timelineTimer = setInterval(loadTimeline, 30_000);
+}
+
+async function loadTimeline() {
+  try {
+    const response = await fetch(`/api/college-football/games/${gameId}/timeline`);
+    if (!response.ok) {
+      throw new Error(`Timeline request failed: ${response.status}`);
+    }
+    renderTimeline(await response.json());
+  } catch {
+    // Keep whatever is already shown; the next poll may succeed.
+  }
+}
+
+const EVENT_ICONS = { score: "🏈", penalty: "🚩", turnover: "🔁" };
+
+function renderTimeline(events) {
+  timelineEmptyEl.hidden = events.length > 0;
+  // Server sends oldest first; display newest at the top.
+  timelineListEl.replaceChildren(...[...events].reverse().map(eventRow));
+}
+
+function eventRow(event) {
+  const row = document.createElement("li");
+
+  const icon = document.createElement("span");
+  icon.className = "icon";
+  icon.textContent = EVENT_ICONS[event.kind] ?? "•";
+
+  const when = document.createElement("span");
+  when.className = "when";
+  when.textContent = event.period
+  ? `Q${event.period} ${event.clock ?? ""}`.trim()
+  : (event.clock ?? "");
+
+  const what = document.createElement("span");
+  what.className = "what";
+  what.textContent = event.team ? `${event.team} — ${event.text}` : event.text;
+
+  row.append(icon, when, what);
+
+  if (event.awayScore != null && event.homeScore != null) {
+    const scoreAfter = document.createElement("span");
+    scoreAfter.className = "score-after";
+    scoreAfter.textContent = `${event.awayScore}–${event.homeScore}`;
+    row.append(scoreAfter);
+  }
+  return row;
+}
+
+// --- Voice dictation ------------------------------------------------
+// Tap the mic, talk, tap again (or pause) to stop. The transcript
+// fills the message box; the user still hits Send, so nothing goes
+// out unreviewed. No keyboard opens. Requires HTTPS or localhost
+// and a one-time microphone permission.
+
+const SpeechRecognition =
+window.SpeechRecognition || window.webkitSpeechRecognition;
+
+if (!SpeechRecognition) {
+  // Unsupported browser: hide the button rather than show a dead one.
+  micButton.hidden = true;
+} else {
+  const recognition = new SpeechRecognition();
+  recognition.lang = "en-US";
+  recognition.interimResults = true;
+  recognition.continuous = false;
+
+  let listening = false;
+  let textBeforeDictation = "";
+
+  micButton.addEventListener("click", () => {
+    if (listening) {
+      recognition.stop();
+    } else {
+      textBeforeDictation = textInput.value.trim();
+      recognition.start();
+    }
+  });
+
+  recognition.onstart = () => {
+    listening = true;
+    micButton.classList.add("listening");
+    micButton.textContent = "⏹";
+  };
+
+  recognition.onresult = (event) => {
+    const transcript = [...event.results]
+      .map((result) => result[0].transcript)
+      .join("")
+      .trim();
+    textInput.value = textBeforeDictation
+    ? `${textBeforeDictation} ${transcript}`
+    : transcript;
+  };
+
+  const stopListening = () => {
+    listening = false;
+    micButton.classList.remove("listening");
+    micButton.textContent = "🎤";
+  };
+  recognition.onend = stopListening;
+  recognition.onerror = stopListening;
 }
 
 function connect() {
