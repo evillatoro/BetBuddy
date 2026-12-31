@@ -59,14 +59,36 @@
     }
     #score-status.live { color: #dc2626; border-color: #dc2626; }
     #score-status.final { color: var(--accent); border-color: var(--accent); }
+    [hidden] { display: none !important; }
+    .tabs {
+      display: flex; gap: 4px; margin-bottom: 12px;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 4px;
+    }
+    .tabs button {
+      flex: 1; background: transparent; border: none; color: var(--muted);
+      border-radius: 7px; padding: 8px 12px; position: relative;
+    }
+    .tabs button[aria-selected="true"] {
+      background: var(--accent); color: #fff;
+    }
+    @media (prefers-color-scheme: dark) {
+      .tabs button[aria-selected="true"] { color: #0b1510; }
+    }
+    .tabs .dot {
+      display: none; position: absolute; top: 7px; right: 12px;
+      width: 8px; height: 8px; border-radius: 50%; background: #dc2626;
+    }
+    .tabs button.has-new .dot { display: block; }
     #timeline {
       background: var(--card); border: 1px solid var(--border);
       border-radius: 12px; padding: 14px 16px; margin-bottom: 12px;
+      flex: 1; min-height: 96px; display: flex; flex-direction: column;
     }
     #timeline h2 { margin: 0 0 10px; font-size: 16px; }
     #timeline-list {
       list-style: none; margin: 0; padding: 0;
-      max-height: 22dvh; overflow-y: auto;
+      flex: 1; min-height: 0; overflow-y: auto;
     }
     #timeline-list li {
       display: flex; gap: 10px; padding: 8px 0;
@@ -121,6 +143,24 @@
     #mic.listening {
       background: #dc2626; border-color: #dc2626; color: #fff;
     }
+    /* Phones: compact everything so scoreboard, timeline, chat,
+       and composer all fit the initial screen without scrolling. */
+    @media (max-width: 600px) {
+      main { padding: 10px 12px 10px; }
+      h1 { font-size: 19px; margin: 4px 0 2px; }
+      #status { margin: 0 0 8px; font-size: 13px; }
+      #scoreboard { padding: 8px 12px; margin-bottom: 8px; }
+      #scoreboard .team-name { font-size: 13px; }
+      #scoreboard .team-score { font-size: 24px; }
+      #scoreboard .versus { font-size: 12px; }
+      #score-status { margin-top: 4px; font-size: 12px; padding: 2px 10px; }
+      .tabs { margin-bottom: 8px; }
+      #timeline { padding: 10px 12px; margin-bottom: 8px; }
+      #timeline h2 { font-size: 15px; margin-bottom: 6px; }
+      #timeline-list li { padding: 6px 0; }
+      #timeline-list .when { flex-basis: 62px; }
+      #messages { min-height: 64px; margin-bottom: 8px; padding: 10px 12px; }
+    }
   </style>
 </head>
 <body>
@@ -144,7 +184,14 @@
     <span id="score-status">Loading score…</span>
   </section>
 
-  <section id="timeline" aria-live="polite">
+  <nav class="tabs" role="tablist" aria-label="Game panels">
+    <button id="tab-chat" type="button" role="tab" aria-selected="true"
+            aria-controls="messages">Chat<span class="dot"></span></button>
+    <button id="tab-timeline" type="button" role="tab" aria-selected="false"
+            aria-controls="timeline">Timeline<span class="dot"></span></button>
+  </nav>
+
+  <section id="timeline" aria-live="polite" hidden>
     <h2>Game timeline</h2>
     <ul id="timeline-list"></ul>
     <p class="empty" id="timeline-empty">No scoring plays, flags, or turnovers yet.</p>
@@ -164,6 +211,8 @@
   </form>
 </main>
 
-<script type="module" src="js/chat.js"></script>
+<!-- Bump the ?v= number whenever chat.js changes, so phones
+     don't keep running a cached old copy. -->
+<script type="module" src="js/chat.js?v=3"></script>
 </body>
 </html>

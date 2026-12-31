@@ -15,10 +15,15 @@ const sendButton = document.querySelector("#send");
 const micButton = document.querySelector("#mic");
 const scoreboardEl = document.querySelector("#scoreboard");
 const scoreStatusEl = document.querySelector("#score-status");
+let scoreTimer = null;
 const timelineListEl = document.querySelector("#timeline-list");
 const timelineEmptyEl = document.querySelector("#timeline-empty");
 let timelineTimer = null;
-let scoreTimer = null;
+const chatTabButton = document.querySelector("#tab-chat");
+const timelineTabButton = document.querySelector("#tab-timeline");
+const timelineEl = document.querySelector("#timeline");
+let activeTab = "chat";
+let knownEventCount = 0;
 
 if (title) {
   titleEl.textContent = title;
@@ -33,6 +38,26 @@ if (!gameId) {
   startScoreboard();
   startTimeline();
 }
+
+// --- Tabs -----------------------------------------------------------
+// Chat and timeline share the space below the scoreboard; the
+// scoreboard and composer stay visible either way. A red dot marks
+// the inactive tab when something new lands there.
+
+function showTab(tab) {
+  activeTab = tab;
+  const chatActive = tab === "chat";
+  messagesEl.hidden = !chatActive;
+  timelineEl.hidden = chatActive;
+  chatTabButton.setAttribute("aria-selected", String(chatActive));
+  timelineTabButton.setAttribute("aria-selected", String(!chatActive));
+  (chatActive ? chatTabButton : timelineTabButton).classList.remove("has-new");
+  if (chatActive) {
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+}
+chatTabButton.addEventListener("click", () => showTab("chat"));
+timelineTabButton.addEventListener("click", () => showTab("timeline"));
 
 // --- Scoreboard -----------------------------------------------------
 // Polls the score endpoint every 30 seconds and stops once the game
@@ -123,6 +148,11 @@ async function loadTimeline() {
 const EVENT_ICONS = { score: "🏈", penalty: "🚩", turnover: "🔁" };
 
 function renderTimeline(events) {
+  if (events.length > knownEventCount && activeTab !== "timeline"
+  && knownEventCount > 0) {
+    timelineTabButton.classList.add("has-new");
+  }
+  knownEventCount = events.length;
   timelineEmptyEl.hidden = events.length > 0;
   // Server sends oldest first; display newest at the top.
   timelineListEl.replaceChildren(...[...events].reverse().map(eventRow));
@@ -288,4 +318,7 @@ function renderMessage(message) {
   row.append(who, when, body);
   messagesEl.append(row);
   messagesEl.scrollTop = messagesEl.scrollHeight;
+  if (activeTab !== "chat") {
+    chatTabButton.classList.add("has-new");
+  }
 }
