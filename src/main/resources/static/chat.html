@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Game Chat</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f6f7f9; --card: #ffffff; --text: #171a21;
+      --muted: #68707d; --border: #dde1e8; --accent: #166534;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #111318; --card: #1b1f27; --text: #eef1f6;
+        --muted: #9aa3b2; --border: #303642; --accent: #4ade80;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: var(--bg); color: var(--text);
+    }
+    main { max-width: 720px; margin: 0 auto; padding: 24px 16px 48px; }
+    a.back { color: var(--accent); text-decoration: none; font-size: 14px; }
+    h1 { margin: 8px 0 4px; font-size: 24px; }
+    #status { color: var(--muted); margin: 0 0 16px; font-size: 14px; }
+    #scoreboard {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px; margin-bottom: 12px;
+      text-align: center;
+    }
+    #scoreboard .teams {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px;
+    }
+    #scoreboard .team { flex: 1; min-width: 0; }
+    #scoreboard .team-name {
+      font-weight: 650; font-size: 15px; overflow-wrap: anywhere;
+    }
+    #scoreboard .team-score {
+      font-size: 40px; font-weight: 800; line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+    }
+    #scoreboard .team.winner .team-score { color: var(--accent); }
+    #scoreboard .versus { color: var(--muted); font-size: 14px; }
+    #score-status {
+      display: inline-block; margin-top: 10px; padding: 3px 12px;
+      border-radius: 999px; border: 1px solid var(--border);
+      color: var(--muted); font-size: 13px; font-weight: 600;
+    }
+    #score-status.live { color: #dc2626; border-color: #dc2626; }
+    #score-status.final { color: var(--accent); border-color: var(--accent); }
+    #messages {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px 16px; min-height: 320px;
+      max-height: 55vh; overflow-y: auto; margin-bottom: 12px;
+    }
+    .msg { margin-bottom: 10px; overflow-wrap: anywhere; }
+    .msg .who { font-weight: 650; }
+    .msg .when { color: var(--muted); font-size: 12px; margin-left: 6px; }
+    .empty { color: var(--muted); }
+    form { display: flex; gap: 10px; flex-wrap: wrap; }
+    input, button {
+      font: inherit; padding: 9px 12px; border: 1px solid var(--border);
+      border-radius: 8px; background: var(--card); color: var(--text);
+    }
+    #username { width: 150px; }
+    #text { flex: 1 1 240px; }
+    button {
+      background: var(--accent); border-color: var(--accent);
+      color: #fff; font-weight: 600; cursor: pointer;
+    }
+    @media (prefers-color-scheme: dark) { button { color: #0b1510; } }
+    button:disabled { opacity: 0.6; cursor: wait; }
+  </style>
+</head>
+<body>
+<main>
+  <a class="back" href="index.html">← All games</a>
+  <h1 id="title">Game chat</h1>
+  <p id="status">Connecting…</p>
+
+  <section id="scoreboard" aria-live="polite" hidden>
+    <div class="teams">
+      <div class="team" id="away-team">
+        <div class="team-name" id="away-name">Away</div>
+        <div class="team-score" id="away-score">–</div>
+      </div>
+      <div class="versus">vs</div>
+      <div class="team" id="home-team">
+        <div class="team-name" id="home-name">Home</div>
+        <div class="team-score" id="home-score">–</div>
+      </div>
+    </div>
+    <span id="score-status">Loading score…</span>
+  </section>
+
+  <section id="messages" aria-live="polite">
+    <p class="empty">No messages yet. Say something.</p>
+  </section>
+
+  <form id="send-form">
+    <input id="username" placeholder="Your name" maxlength="30" autocomplete="nickname">
+    <input id="text" placeholder="Message this game's chatroom…" maxlength="500" autocomplete="off">
+    <button id="send" type="submit" disabled>Send</button>
+  </form>
+</main>
+
+<script type="module" src="js/chat.js"></script>
+</body>
+</html>

@@ -1,0 +1,167 @@
+import { Client } from "https://cdn.jsdelivr.net/npm/@stomp/stompjs/+esm";
+
+// The game id in the URL is the chatroom key: ?gameId=401628334&title=...
+const params = new URLSearchParams(location.search);
+const gameId = params.get("gameId");
+const title = params.get("title");
+
+const titleEl = document.querySelector("#title");
+const statusEl = document.querySelector("#status");
+const messagesEl = document.querySelector("#messages");
+const form = document.querySelector("#send-form");
+const usernameInput = document.querySelector("#username");
+const textInput = document.querySelector("#text");
+const sendButton = document.querySelector("#send");
+const scoreboardEl = document.querySelector("#scoreboard");
+const scoreStatusEl = document.querySelector("#score-status");
+let scoreTimer = null;
+
+if (title) {
+  titleEl.textContent = title;
+  document.title = `${title} — Game Chat`;
+}
+usernameInput.value = localStorage.getItem("chat-username") ?? "";
+
+if (!gameId) {
+  statusEl.textContent = "No game selected. Go back and click a game.";
+} else {
+  connect();
+  startScoreboard();
+}
+
+// --- Scoreboard -----------------------------------------------------
+// Polls the score endpoint every 30 seconds and stops once the game
+// is final, so the header always shows the current or final score
+// without anyone refreshing.
+
+function startScoreboard() {
+  loadScore();
+  scoreTimer = setInterval(loadScore, 30_000);
+}
+
+async function loadScore() {
+  try {
+    const response = await fetch(`/api/college-football/games/${gameId}/score`);
+    if (!response.ok) {
+      throw new Error(`Score request failed: ${response.status}`);
+    }
+    renderScore(await response.json());
+  } catch {
+    // Keep whatever is already shown; the next poll may succeed.
+    if (scoreboardEl.hidden) {
+      scoreboardEl.hidden = false;
+      scoreStatusEl.textContent = "Score unavailable right now";
+    }
+  }
+}
+
+function renderScore(score) {
+  scoreboardEl.hidden = false;
+  document.querySelector("#away-name").textContent = score.awayTeam ?? "Away";
+  document.querySelector("#home-name").textContent = score.homeTeam ?? "Home";
+
+  const started = score.state === "in" || score.state === "post";
+  document.querySelector("#away-score").textContent =
+  started ? (score.awayScore ?? "0") : "–";
+  document.querySelector("#home-score").textContent =
+  started ? (score.homeScore ?? "0") : "–";
+
+  // Highlight the winner once it's final.
+  const away = Number(score.awayScore);
+  const home = Number(score.homeScore);
+  document.querySelector("#away-team").classList.toggle(
+    "winner", score.completed && away > home);
+  document.querySelector("#home-team").classList.toggle(
+    "winner", score.completed && home > away);
+
+  scoreStatusEl.textContent =
+  score.state === "in" ? `● LIVE — ${score.status ?? ""}` :
+  score.completed ? (score.status ?? "Final") :
+  (score.status ?? "Scheduled");
+  scoreStatusEl.className =
+  score.state === "in" ? "live" : score.completed ? "final" : "";
+
+  if (score.completed && scoreTimer !== null) {
+    clearInterval(scoreTimer);
+    scoreTimer = null;
+  }
+}
+
+function connect() {
+  const protocol = location.protocol === "https:" ? "wss" : "ws";
+  const client = new Client({
+    brokerURL: `${protocol}://${location.host}/ws`,
+    reconnectDelay: 3000,
+    onConnect: () => {
+      statusEl.textContent = "Connected — you're in this game's chatroom.";
+      sendButton.disabled = false;
+      // Presence first, so the headcount broadcast triggered by
+      // joining the room below reaches us too.
+      client.subscribe(`/topic/games/${gameId}/presence`, (frame) => {
+        const { count } = JSON.parse(frame.body);
+        statusEl.textContent =
+        count === 1
+        ? "Connected — you're the only one in this game's chatroom."
+        : `Connected — ${count} people in this game's chatroom.`;
+      });
+      // Subscribe to this game's topic. Everyone who opens the same
+      // game subscribes to the same topic, so they all see each
+      // other's messages — and no other game's.
+      client.subscribe(`/topic/games/${gameId}`, (frame) => {
+        renderMessage(JSON.parse(frame.body));
+      });
+    },
+    onDisconnect: () => {
+      statusEl.textContent = "Disconnected. Reconnecting…";
+      sendButton.disabled = true;
+    },
+    onStompError: (frame) => {
+      statusEl.textContent = `Chat error: ${frame.headers.message ?? "unknown"}`;
+    },
+  });
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const text = textInput.value.trim();
+    if (!text || !client.connected) {
+      return;
+    }
+    localStorage.setItem("chat-username", usernameInput.value.trim());
+    client.publish({
+      destination: `/app/games/${gameId}/chat`,
+      // Without this header Spring won't convert the JSON body into
+      // the ChatMessageRequest record and silently drops the message.
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username: usernameInput.value.trim(), text }),
+    });
+    textInput.value = "";
+    textInput.focus();
+  });
+
+  client.activate();
+}
+
+function renderMessage(message) {
+  messagesEl.querySelector(".empty")?.remove();
+
+  const row = document.createElement("div");
+  row.className = "msg";
+
+  const who = document.createElement("span");
+  who.className = "who";
+  who.textContent = message.username;
+
+  const when = document.createElement("span");
+  when.className = "when";
+  when.textContent = new Date(message.sentAt).toLocaleTimeString([], {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+
+  const body = document.createElement("div");
+  body.textContent = message.text;
+
+  row.append(who, when, body);
+  messagesEl.append(row);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}

@@ -1,124 +1,144 @@
-'use strict';
+// If index.html is served by Spring Boot (src/main/resources/static),
+// this relative URL works as-is. If you run a separate frontend dev
+// server (e.g. Vite on http://localhost:5173), change this to
+// "http://localhost:8080" and add @CrossOrigin to the controller.
+const API_BASE = "";
 
-document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') {
-        // Save data or send analytics (e.g., via navigator.sendBeacon)
-    }
+const dateInput = document.querySelector("#date");
+const groupsSelect = document.querySelector("#groups");
+const filterInput = document.querySelector("#filter");
+const loadButton = document.querySelector("#load");
+const message = document.querySelector("#message");
+const gamesSection = document.querySelector("#games");
+
+let allGames = [];
+
+const kickoffFormat = new Intl.DateTimeFormat(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
 });
 
-window.addEventListener('pagehide', (event) => {
-    // Cleanup tasks
-});
+function todayAsInputValue() {
+    const now = new Date();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    return `${now.getFullYear()}-${month}-${day}`;
+}
 
-var usernamePage = document.querySelector('#username-page');
-var chatPage = document.querySelector('#chat-page');
-var usernameForm = document.querySelector('#usernameForm');
-var messageForm = document.querySelector('#messageForm');
-var messageInput = document.querySelector('#message');
-var messageArea = document.querySelector('#messageArea');
-var connectingElement = document.querySelector('.connecting');
-
-var stompClient = null;
-var username = null;
-
-var colors = [
-    '#2196F3', '#32c787', '#00BCD4', '#ff5652',
-    '#ffc107', '#ff85af', '#FF9800', '#39bbb0'
-];
-
-function connect(event) {
-    username = document.querySelector('#name').value.trim();
-
-    if (username) {
-        usernamePage.classList.add('hidden');
-        chatPage.classList.remove('hidden');
-
-        var socket = new SockJS('/ws');
-        stompClient = Stomp.over(socket);
-
-        stompClient.connect({}, onConnected, onError);
+async function loadSchedule() {
+    const date = dateInput.value;
+    if (!date) {
+        showMessage("Pick a date first.", true);
+        return;
     }
-    event.preventDefault();
-}
 
-function onConnected() {
-    // subscribe to the public topic
-    stompClient.subscribe('/topic/public', onMessageReceived);
+    loadButton.disabled = true;
+    showMessage("Loading games…");
 
-    // tell your username to the server
-    stompClient.send("/app/chat.addUser",
-        {},
-        JSON.stringify({sender: username, type: 'JOIN'})
-    )
-
-    connectingElement.classList.add('hidden');
-}
-
-function onError(error) {
-    connectingElement.textContent = 'Could not connect to WebSocket server. Please refresh this page to try again!';
-    connectingElement.style.color = 'red';
-}
-
-function sendMessage(event) {
-    var messageContent = messageInput.value.trim();
-    if (messageContent && stompClient) {
-        var chatMessage = {
-            sender: username,
-            content: messageInput.value,
-            type: 'CHAT'
-        };
-        stompClient.send("/app/chat.sendMessage", {}, JSON.stringify(chatMessage));
-        messageInput.value = '';
+    try {
+        const params = new URLSearchParams({ date, groups: groupsSelect.value });
+        const response = await fetch(`${API_BASE}/api/college-football/schedule?${params}`);
+        if (!response.ok) {
+            throw new Error(`Schedule request failed: ${response.status}`);
+        }
+        allGames = await response.json();
+        renderGames();
+    } catch (error) {
+        allGames = [];
+        gamesSection.replaceChildren();
+        showMessage(`Could not load games. Is the Spring Boot app running? (${error.message})`, true);
+    } finally {
+        loadButton.disabled = false;
     }
-    event.preventDefault();
 }
 
+function renderGames() {
+    const filter = filterInput.value.trim().toLowerCase();
+    const games = allGames
+        .filter((game) =>
+    !filter ||
+    game.homeTeam?.toLowerCase().includes(filter) ||
+    game.awayTeam?.toLowerCase().includes(filter))
+        .sort((a, b) => new Date(a.kickoff) - new Date(b.kickoff));
 
-function onMessageReceived(payload) {
-    var message = JSON.parse(payload.body);
+    gamesSection.replaceChildren(...games.map(gameCard));
 
-    var messageElement = document.createElement('li');
-
-    if (message.type === 'JOIN') {
-        messageElement.classList.add('event-message');
-        message.content = message.sender + ' joined!';
-    } else if (message.type === 'LEAVE') {
-        messageElement.classList.add('event-message');
-        message.content = message.sender + ' left!';
+    if (allGames.length === 0) {
+        showMessage("No games scheduled on this date.");
+    } else if (games.length === 0) {
+        showMessage(`No games match "${filterInput.value.trim()}".`);
     } else {
-        messageElement.classList.add('chat-message');
-
-        var avatarElement = document.createElement('i');
-        var avatarText = document.createTextNode(message.sender[0]);
-        avatarElement.appendChild(avatarText);
-        avatarElement.style['background-color'] = getAvatarColor(message.sender);
-
-        messageElement.appendChild(avatarElement);
-
-        var usernameElement = document.createElement('span');
-        var usernameText = document.createTextNode(message.sender);
-        usernameElement.appendChild(usernameText);
-        messageElement.appendChild(usernameElement);
+        showMessage(`${games.length} game${games.length === 1 ? "" : "s"}`);
     }
-
-    var textElement = document.createElement('p');
-    var messageText = document.createTextNode(message.content);
-    textElement.appendChild(messageText);
-
-    messageElement.appendChild(textElement);
-
-    messageArea.appendChild(messageElement);
-    messageArea.scrollTop = messageArea.scrollHeight;
 }
 
-function getAvatarColor(messageSender) {
-    var hash = 0;
-    for (var i = 0; i < messageSender.length; i++) {
-        hash = 31 * hash + messageSender.charCodeAt(i);
+function gameCard(game) {
+    const card = document.createElement("a");
+    card.className = "game";
+    const separator = game.neutralSite ? "vs." : "at";
+    const matchupText = `${game.awayTeam ?? "TBD"} ${separator} ${game.homeTeam ?? "TBD"}`;
+    const chatParams = new URLSearchParams({ gameId: game.id, title: matchupText });
+    card.href = `chat.html?${chatParams}`;
+
+    const matchup = document.createElement("div");
+    matchup.className = "matchup";
+    // Bowl/playoff games are neutral-site: ESPN still labels one team
+    // "home", but nobody is hosting, so say "vs." instead of "at".
+    matchup.textContent = matchupText;
+    card.append(matchup);
+
+    const meta = document.createElement("div");
+    meta.className = "meta";
+
+    const parts = [];
+    if (game.kickoff) {
+        parts.push(kickoffFormat.format(new Date(game.kickoff)));
     }
-    var index = Math.abs(hash % colors.length);
-    return colors[index];
+    const venue = [game.venue, [game.city, game.state].filter(Boolean).join(", ")]
+        .filter(Boolean)
+        .join(" · ");
+    if (venue) {
+        parts.push(venue);
+    }
+    meta.textContent = parts.join(" · ");
+
+    if (game.status) {
+        const status = document.createElement("span");
+        status.className = "status";
+        status.textContent = game.status;
+        meta.append(meta.textContent ? " · " : "", status);
+    }
+
+    // Scores are only meaningful once a game has started; ESPN sends
+    // "0" for both teams before kickoff, so only show them when the
+    // status is no longer a scheduled kickoff time.
+    const hasScore = game.homeScore != null && game.awayScore != null &&
+    (Number(game.homeScore) > 0 || Number(game.awayScore) > 0);
+    if (hasScore) {
+        const score = document.createElement("div");
+        score.className = "meta";
+        score.textContent =
+        `${game.awayTeam} ${game.awayScore} — ${game.homeTeam} ${game.homeScore}`;
+        card.append(score);
+    }
+
+    card.append(meta);
+    return card;
 }
 
-usernameForm.addEventListener('submit', connect, true);
-messageForm.addEventListener('submit', sendMessage, true);
+function showMessage(text, isError = false) {
+    message.textContent = text;
+    message.classList.toggle("error", isError);
+}
+
+dateInput.value = todayAsInputValue();
+loadButton.addEventListener("click", loadSchedule);
+dateInput.addEventListener("change", loadSchedule);
+groupsSelect.addEventListener("change", loadSchedule);
+filterInput.addEventListener("input", renderGames);
+
+loadSchedule();
