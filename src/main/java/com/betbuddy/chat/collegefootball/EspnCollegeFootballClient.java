@@ -3,6 +3,7 @@ package com.betbuddy.chat.collegefootball;
 import com.betbuddy.chat.gamechat.GameEvent;
 import com.betbuddy.chat.gamechat.GameSchedule;
 import com.betbuddy.chat.gamechat.GameScore;
+import com.betbuddy.chat.league.League;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -47,7 +48,7 @@ public class EspnCollegeFootballClient {
 
     public EspnCollegeFootballClient(RestClient.Builder builder) {
         this.restClient = builder
-                .baseUrl("https://site.api.espn.com/apis/site/v2/sports/football/college-football")
+                .baseUrl("https://site.api.espn.com/apis/site/v2/sports")
                 .defaultHeader(HttpHeaders.USER_AGENT, "college-football-schedule/1.0")
                 .build();
     }
@@ -63,21 +64,29 @@ public class EspnCollegeFootballClient {
     }
 
     public List<GameSchedule> getGamesOn(LocalDate date, int groups) {
-        if (groups == GROUP_DIVISION_I) {
+        return getGamesOn(League.COLLEGE_FOOTBALL, date, groups);
+    }
+
+    public List<GameSchedule> getGamesOn(League league, LocalDate date, int groups) {
+        if (league == League.COLLEGE_FOOTBALL && groups == GROUP_DIVISION_I) {
             Map<String, GameSchedule> gamesById = new LinkedHashMap<>();
-            getGamesOn(date, GROUP_FBS).forEach(g -> gamesById.putIfAbsent(g.id(), g));
-            getGamesOn(date, GROUP_FCS).forEach(g -> gamesById.putIfAbsent(g.id(), g));
+            getGamesOn(league, date, GROUP_FBS).forEach(g -> gamesById.putIfAbsent(g.id(), g));
+            getGamesOn(league, date, GROUP_FCS).forEach(g -> gamesById.putIfAbsent(g.id(), g));
             return gamesById.values().stream()
                     .sorted(Comparator.comparing(GameSchedule::kickoff,
                             Comparator.nullsLast(Comparator.naturalOrder())))
                     .toList();
         }
         EspnScoreboardResponse response = restClient.get()
-                .uri(uri -> uri.path("/scoreboard")
-                        .queryParam("dates", date.format(DateTimeFormatter.BASIC_ISO_DATE))
-                        .queryParam("groups", groups)
-                        .queryParam("limit", 400)
-                        .build())
+                .uri(uri -> {
+                    uri.path(league.path() + "/scoreboard")
+                            .queryParam("dates", date.format(DateTimeFormatter.BASIC_ISO_DATE))
+                            .queryParam("limit", 400);
+                    if (league == League.COLLEGE_FOOTBALL) {
+                        uri.queryParam("groups", groups);
+                    }
+                    return uri.build();
+                })
                 .retrieve()
                 .body(EspnScoreboardResponse.class);
 
@@ -90,11 +99,57 @@ public class EspnCollegeFootballClient {
     }
 
     /**
+     * The next date on/after {@code from} that has games in this
+     * league, scanning forward up to {@code maxDays}. Returns the
+     * start date with an empty list if nothing is found (offseason).
+     * Each empty day costs one ESPN request, so keep maxDays modest.
+     */
+    public NextGames getNextGames(League league, LocalDate from, int groups, int maxDays) {
+        for (int i = 0; i <= maxDays; i++) {
+            LocalDate date = from.plusDays(i);
+            List<GameSchedule> games = getGamesOn(league, date, groups);
+            if (!games.isEmpty()) {
+                return new NextGames(date, games);
+            }
+        }
+        return new NextGames(from, List.of());
+    }
+
+    /**
+     * The full season schedule (late August through the January bowls/playoff).
+     *
+     * ESPN rejects date ranges ({@code dates=YYYYMMDD-YYYYMMDD}) with HTTP 400,
+     * so the season has to be read one day at a time and de-duplicated by
+     * event id. That is ~330 requests (FBS + FCS per day): run this on a schedule and cache/store
+     * the result, rather than calling it on every user request.
+     */
+    public List<GameSchedule> getSeasonSchedule(int seasonYear) {
+        LocalDate start = LocalDate.of(seasonYear, 8, 20);
+        // Through Jan 31: the CFP title game can fall in late January
+        // (Jan 25 for the 2026 season), so a Jan 20 cutoff would drop it.
+        LocalDate end = LocalDate.of(seasonYear + 1, 1, 31);
+
+        Map<String, GameSchedule> gamesById = new LinkedHashMap<>();
+        for (LocalDate date = start; !date.isAfter(end); date = date.plusDays(1)) {
+            getGamesOn(date).forEach(game -> gamesById.putIfAbsent(game.id(), game));
+        }
+
+        return gamesById.values().stream()
+                .sorted(Comparator.comparing(GameSchedule::kickoff,
+                        Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+    }
+
+    /**
      * Current or final score for one game, by ESPN event id.
      * Uses the summary endpoint: GET /summary?event={gameId}
      */
     public GameScore getGameScore(String gameId) {
-        EspnSummaryResponse response = fetchSummary(gameId);
+        return getGameScore(League.COLLEGE_FOOTBALL, gameId);
+    }
+
+    public GameScore getGameScore(League league, String gameId) {
+        EspnSummaryResponse response = fetchSummary(league, gameId);
 
         EspnSummaryResponse.Competition competition = null;
         if (response != null && response.header() != null
@@ -120,7 +175,7 @@ public class EspnCollegeFootballClient {
                 away == null ? null : away.score(),
                 type == null ? null : type.detail(),
                 type == null ? null : type.state(),
-                type != null && type.completed()
+                type != null && Boolean.TRUE.equals(type.completed())
         );
     }
 
@@ -132,9 +187,16 @@ public class EspnCollegeFootballClient {
      * not included.
      */
     public List<GameEvent> getGameTimeline(String gameId) {
-        EspnSummaryResponse response = fetchSummary(gameId);
+        return getGameTimeline(League.COLLEGE_FOOTBALL, gameId);
+    }
+
+    public List<GameEvent> getGameTimeline(League league, String gameId) {
+        EspnSummaryResponse response = fetchSummary(league, gameId);
         if (response == null) {
             return List.of();
+        }
+        if (league.isSoccer()) {
+            return soccerTimeline(response);
         }
 
         List<GameEvent> events = new java.util.ArrayList<>();
@@ -197,6 +259,55 @@ public class EspnCollegeFootballClient {
         return events;
     }
 
+    /**
+     * Soccer timeline from the summary's keyEvents: goals, cards,
+     * and substitutions, oldest first (ESPN sends them in order).
+     */
+    private List<GameEvent> soccerTimeline(EspnSummaryResponse response) {
+        if (response.keyEvents() == null) {
+            return List.of();
+        }
+        List<GameEvent> events = new java.util.ArrayList<>();
+        for (EspnSummaryResponse.KeyEvent event : response.keyEvents()) {
+            String kind = classifySoccer(event);
+            if (kind == null) {
+                continue;
+            }
+            String text = event.text();
+            if (text == null || text.isBlank()) {
+                text = event.type() == null ? kind : event.type().text();
+            }
+            events.add(new GameEvent(
+                    kind,
+                    text,
+                    event.team() == null ? null : event.team().abbreviation(),
+                    event.period() == null ? null : event.period().number(),
+                    event.clock() == null ? null : event.clock().displayValue(),
+                    null,
+                    null));
+        }
+        return events;
+    }
+
+    private String classifySoccer(EspnSummaryResponse.KeyEvent event) {
+        String type = event.type() == null || event.type().text() == null
+                ? ""
+                : event.type().text();
+        if (Boolean.TRUE.equals(event.scoringPlay()) || type.contains("Goal")) {
+            return "goal";
+        }
+        if (type.contains("Yellow Card")) {
+            return "yellow-card";
+        }
+        if (type.contains("Red Card")) {
+            return "red-card";
+        }
+        if (type.contains("Substitution")) {
+            return "substitution";
+        }
+        return null;
+    }
+
     private String classify(EspnSummaryResponse.Play play) {
         String type = play.type() == null || play.type().text() == null
                 ? ""
@@ -224,9 +335,9 @@ public class EspnCollegeFootballClient {
         }
     }
 
-    private EspnSummaryResponse fetchSummary(String gameId) {
+    private EspnSummaryResponse fetchSummary(League league, String gameId) {
         return restClient.get()
-                .uri(uri -> uri.path("/summary")
+                .uri(uri -> uri.path(league.path() + "/summary")
                         .queryParam("event", gameId)
                         .build())
                 .retrieve()
@@ -275,7 +386,7 @@ public class EspnCollegeFootballClient {
                 venue == null ? null : venue.fullName(),
                 venue == null || venue.address() == null ? null : venue.address().city(),
                 venue == null || venue.address() == null ? null : venue.address().state(),
-                competition != null && competition.neutralSite()
+                competition != null && Boolean.TRUE.equals(competition.neutralSite())
         );
     }
 

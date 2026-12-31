@@ -14,7 +14,8 @@ import java.util.List;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record EspnSummaryResponse(Header header,
                                   List<ScoringPlay> scoringPlays,
-                                  Drives drives) {
+                                  Drives drives,
+                                  List<KeyEvent> keyEvents) {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Header(String id, List<Competition> competitions) {
@@ -29,7 +30,7 @@ public record EspnSummaryResponse(Header header,
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Type(String detail, String shortDetail, String state, boolean completed) {
+    public record Type(String detail, String shortDetail, String state, Boolean completed) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -58,7 +59,14 @@ public record EspnSummaryResponse(Header header,
     public record Play(String id, PlayType type, String text,
                        Period period, Clock clock,
                        Integer awayScore, Integer homeScore,
-                       boolean scoringPlay, boolean priority) {
+                       Boolean scoringPlay, Boolean priority) {
+    }
+
+    /** Soccer key event: goal, card, substitution, etc. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record KeyEvent(String id, PlayType type, String text,
+                           Team team, Period period, Clock clock,
+                           Boolean scoringPlay) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

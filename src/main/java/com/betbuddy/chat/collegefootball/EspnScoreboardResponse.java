@@ -31,7 +31,7 @@ public record EspnScoreboardResponse(List<Event> events) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Competition(boolean neutralSite, Venue venue, List<Competitor> competitors) {
+    public record Competition(Boolean neutralSite, Venue venue, List<Competitor> competitors) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

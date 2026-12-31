@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>College Football Schedule</title>
+    <title>BetBuddy Schedule</title>
     <style>
         :root {
           color-scheme: light dark;
@@ -25,6 +25,7 @@
           }
         }
         * { box-sizing: border-box; }
+        [hidden] { display: none !important; }
         body {
           margin: 0;
           font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -80,21 +81,27 @@
 </head>
 <body>
 <main>
-    <h1>College Football Schedule</h1>
-    <p class="subtitle">Games for the selected date.</p>
+    <h1 id="heading">College Football Schedule</h1>
+    <p class="subtitle">Games for the selected date, from your Spring Boot API.</p>
 
     <div class="controls">
+        <label>
+            League
+            <select id="league">
+                <option value="college-football" selected>College Football</option>
+                <option value="la-liga">La Liga</option>
+            </select>
+        </label>
         <label>
             Date
             <input type="date" id="date">
         </label>
-        <label>
+        <label id="division-label">
             Division
             <select id="groups">
                 <option value="90" selected>Division I (FBS + FCS)</option>
                 <option value="80">FBS only</option>
                 <option value="81">FCS only</option>
-                <option value="99">All NCAA</option>
             </select>
         </label>
         <label id="search">
@@ -108,6 +115,6 @@
     <section id="games" aria-live="polite"></section>
 </main>
 
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js?v=8"></script>
 </body>
 </html>

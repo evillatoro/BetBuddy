@@ -6,6 +6,9 @@ const API_BASE = "";
 
 const dateInput = document.querySelector("#date");
 const groupsSelect = document.querySelector("#groups");
+const leagueSelect = document.querySelector("#league");
+const divisionLabel = document.querySelector("#division-label");
+const heading = document.querySelector("#heading");
 const filterInput = document.querySelector("#filter");
 const loadButton = document.querySelector("#load");
 const message = document.querySelector("#message");
@@ -29,6 +32,34 @@ function todayAsInputValue() {
     return `${now.getFullYear()}-${month}-${day}`;
 }
 
+// On first load and league switch: ask the API for the next date
+// that has games (today counts) and set the picker to it.
+async function loadNextSchedule() {
+    loadButton.disabled = true;
+    showMessage("Finding next games…");
+    try {
+        const params = new URLSearchParams({
+            league: leagueSelect.value,
+            groups: groupsSelect.value,
+        });
+        const response = await fetch(`${API_BASE}/api/college-football/schedule/next?${params}`);
+        if (!response.ok) {
+            throw new Error(`Next games request failed: ${response.status}`);
+        }
+        const next = await response.json();
+        dateInput.value = next.date;
+        allGames = next.games;
+        renderGames();
+        if (allGames.length === 0) {
+            showMessage("No games in the next 30 days — offseason?");
+        }
+    } catch (error) {
+        showMessage(`Could not load games. Is the Spring Boot app running? (${error.message})`, true);
+    } finally {
+        loadButton.disabled = false;
+    }
+}
+
 async function loadSchedule() {
     const date = dateInput.value;
     if (!date) {
@@ -40,7 +71,7 @@ async function loadSchedule() {
     showMessage("Loading games…");
 
     try {
-        const params = new URLSearchParams({ date, groups: groupsSelect.value });
+        const params = new URLSearchParams({ date, groups: groupsSelect.value, league: leagueSelect.value });
         const response = await fetch(`${API_BASE}/api/college-football/schedule?${params}`);
         if (!response.ok) {
             throw new Error(`Schedule request failed: ${response.status}`);
@@ -77,11 +108,14 @@ function renderGames() {
 }
 
 function gameCard(game) {
+    // The whole card is a link into that game's chatroom. The ESPN
+    // event id is the room key, so everyone who clicks the same game
+    // lands in the same room.
     const card = document.createElement("a");
     card.className = "game";
     const separator = game.neutralSite ? "vs." : "at";
     const matchupText = `${game.awayTeam ?? "TBD"} ${separator} ${game.homeTeam ?? "TBD"}`;
-    const chatParams = new URLSearchParams({ gameId: game.id, title: matchupText });
+    const chatParams = new URLSearchParams({ gameId: game.id, title: matchupText, league: leagueSelect.value });
     card.href = `chat.html?${chatParams}`;
 
     const matchup = document.createElement("div");
@@ -139,6 +173,14 @@ dateInput.value = todayAsInputValue();
 loadButton.addEventListener("click", loadSchedule);
 dateInput.addEventListener("change", loadSchedule);
 groupsSelect.addEventListener("change", loadSchedule);
+leagueSelect.addEventListener("change", () => {
+  const soccer = leagueSelect.value === "la-liga";
+  divisionLabel.hidden = soccer;
+  heading.textContent = soccer ? "La Liga Schedule" : "College Football Schedule";
+  document.title = soccer ? "La Liga Schedule" : "College Football Schedule";
+  filterInput.placeholder = soccer ? "e.g. Barcelona" : "e.g. Georgia";
+  loadNextSchedule();
+});
 filterInput.addEventListener("input", renderGames);
 
-loadSchedule();
+loadNextSchedule();
