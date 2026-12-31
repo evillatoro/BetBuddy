@@ -9,6 +9,12 @@ const groupsSelect = document.querySelector("#groups");
 const leagueSelect = document.querySelector("#league");
 const divisionLabel = document.querySelector("#division-label");
 const heading = document.querySelector("#heading");
+const modeSelect = document.querySelector("#mode");
+const dateLabel = document.querySelector("#date-label");
+const teamLabel = document.querySelector("#team-label");
+const teamInput = document.querySelector("#team");
+const teamList = document.querySelector("#team-list");
+let leagueTeams = [];
 const filterInput = document.querySelector("#filter");
 const loadButton = document.querySelector("#load");
 const message = document.querySelector("#message");
@@ -42,7 +48,7 @@ async function loadNextSchedule() {
             league: leagueSelect.value,
             groups: groupsSelect.value,
         });
-        const response = await fetch(`${API_BASE}/api/college-football/schedule/next?${params}`);
+        const response = await fetch(`${API_BASE}/api/espn-data/schedule/next?${params}`);
         if (!response.ok) {
             throw new Error(`Next games request failed: ${response.status}`);
         }
@@ -52,6 +58,57 @@ async function loadNextSchedule() {
         renderGames();
         if (allGames.length === 0) {
             showMessage("No games in the next 30 days — offseason?");
+        }
+    } catch (error) {
+        showMessage(`Could not load games. Is the Spring Boot app running? (${error.message})`, true);
+    } finally {
+        loadButton.disabled = false;
+    }
+}
+
+async function loadTeams() {
+    const params = new URLSearchParams({ league: leagueSelect.value });
+    const response = await fetch(`${API_BASE}/api/espn-data/teams?${params}`);
+    if (!response.ok) {
+        throw new Error(`Teams request failed: ${response.status}`);
+    }
+    leagueTeams = await response.json();
+    teamList.replaceChildren(...leagueTeams.map((team) => {
+        const option = document.createElement("option");
+        option.value = team.displayName;
+        return option;
+    }));
+}
+
+async function loadTeamSchedule() {
+    const query = teamInput.value.trim().toLowerCase();
+    if (!query) {
+        showMessage("Type a team name first.", true);
+        return;
+    }
+    if (leagueTeams.length === 0) {
+        await loadTeams();
+    }
+    const team = leagueTeams.find((t) => t.displayName.toLowerCase() === query)
+    ?? leagueTeams.find((t) => t.displayName.toLowerCase().includes(query));
+    if (!team) {
+        showMessage(`No team matching "${teamInput.value.trim()}" in this league.`, true);
+        return;
+    }
+    teamInput.value = team.displayName;
+    loadButton.disabled = true;
+    showMessage(`Loading ${team.displayName} games…`);
+    try {
+        const params = new URLSearchParams({ league: leagueSelect.value });
+        const response = await fetch(
+            `${API_BASE}/api/espn-data/teams/${team.id}/schedule?${params}`);
+        if (!response.ok) {
+            throw new Error(`Team schedule request failed: ${response.status}`);
+        }
+        allGames = await response.json();
+        renderGames();
+        if (allGames.length === 0) {
+            showMessage(`No upcoming games for ${team.displayName}.`);
         }
     } catch (error) {
         showMessage(`Could not load games. Is the Spring Boot app running? (${error.message})`, true);
@@ -72,7 +129,7 @@ async function loadSchedule() {
 
     try {
         const params = new URLSearchParams({ date, groups: groupsSelect.value, league: leagueSelect.value });
-        const response = await fetch(`${API_BASE}/api/college-football/schedule?${params}`);
+        const response = await fetch(`${API_BASE}/api/espn-data/schedule?${params}`);
         if (!response.ok) {
             throw new Error(`Schedule request failed: ${response.status}`);
         }
@@ -88,7 +145,7 @@ async function loadSchedule() {
 }
 
 function renderGames() {
-    const filter = filterInput.value.trim().toLowerCase();
+    const filter = modeSelect.value === "team" ? "" : filterInput.value.trim().toLowerCase();
     const games = allGames
         .filter((game) =>
     !filter ||
@@ -170,7 +227,36 @@ function showMessage(text, isError = false) {
 }
 
 dateInput.value = todayAsInputValue();
-loadButton.addEventListener("click", loadSchedule);
+loadButton.addEventListener("click", () => {
+    if (modeSelect.value === "team") {
+        loadTeamSchedule();
+    } else {
+        loadSchedule();
+    }
+});
+modeSelect.addEventListener("change", async () => {
+    const byTeam = modeSelect.value === "team";
+    dateLabel.hidden = byTeam;
+    divisionLabel.hidden = byTeam || !LEAGUE_UI[leagueSelect.value].division;
+    teamLabel.hidden = !byTeam;
+    document.querySelector("#search").hidden = byTeam;
+    if (byTeam) {
+        showMessage("Type a team name, then Load games.");
+        try {
+            await loadTeams();
+        } catch (error) {
+            showMessage(`Could not load teams. (${error.message})`, true);
+        }
+        teamInput.focus();
+    } else {
+        loadNextSchedule();
+    }
+});
+teamInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+        loadTeamSchedule();
+    }
+});
 dateInput.addEventListener("change", loadSchedule);
 groupsSelect.addEventListener("change", loadSchedule);
 const LEAGUE_UI = {
@@ -181,11 +267,18 @@ const LEAGUE_UI = {
 
 leagueSelect.addEventListener("change", () => {
     const ui = LEAGUE_UI[leagueSelect.value];
-    divisionLabel.hidden = !ui.division;
+    divisionLabel.hidden = modeSelect.value === "team" || !ui.division;
+    leagueTeams = [];
+    teamInput.value = "";
     heading.textContent = ui.title;
     document.title = ui.title;
     filterInput.placeholder = ui.placeholder;
-    loadNextSchedule();
+    if (modeSelect.value === "team") {
+        loadTeams().catch((error) => showMessage(`Could not load teams. (${error.message})`, true));
+        showMessage("Type a team name, then Load games.");
+    } else {
+        loadNextSchedule();
+    }
 });
 filterInput.addEventListener("input", renderGames);
 

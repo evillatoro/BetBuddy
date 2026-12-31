@@ -1,9 +1,10 @@
-package com.betbuddy.chat.collegefootball;
+package com.betbuddy.chat.espn;
 
 import com.betbuddy.chat.gamechat.GameEvent;
 import com.betbuddy.chat.gamechat.GameSchedule;
 import com.betbuddy.chat.gamechat.GameScore;
 import com.betbuddy.chat.league.League;
+import com.betbuddy.chat.league.TeamInfo;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -29,7 +30,7 @@ import java.util.Map;
  * don't hammer it.
  */
 @Component
-public class EspnCollegeFootballClient {
+public class EspnClient {
 
     /**
      * Our own sentinel for all of NCAA Division I (FBS + FCS).
@@ -46,7 +47,7 @@ public class EspnCollegeFootballClient {
 
     private final RestClient restClient;
 
-    public EspnCollegeFootballClient(RestClient.Builder builder) {
+    public EspnClient(RestClient.Builder builder) {
         this.restClient = builder
                 .baseUrl("https://site.api.espn.com/apis/site/v2/sports")
                 .defaultHeader(HttpHeaders.USER_AGENT, "college-football-schedule/1.0")
@@ -115,6 +116,117 @@ public class EspnCollegeFootballClient {
         return new NextGames(from, List.of());
     }
 
+    /** All teams in a league, for team-name search/autocomplete. */
+    public List<TeamInfo> getTeams(League league) {
+        EspnTeamsResponse response = restClient.get()
+                .uri(uri -> uri.path(league.path() + "/teams")
+                        .queryParam("limit", 1000)
+                        .build())
+                .retrieve()
+                .body(EspnTeamsResponse.class);
+        if (response == null || response.sports() == null || response.sports().isEmpty()
+                || response.sports().get(0).leagues() == null
+                || response.sports().get(0).leagues().isEmpty()
+                || response.sports().get(0).leagues().get(0).teams() == null) {
+            return List.of();
+        }
+        return response.sports().get(0).leagues().get(0).teams().stream()
+                .map(EspnTeamsResponse.TeamEntry::team)
+                .filter(t -> t != null && t.id() != null && t.displayName() != null)
+                .map(t -> new TeamInfo(t.id(), t.displayName(), t.abbreviation()))
+                .sorted(Comparator.comparing(TeamInfo::displayName))
+                .toList();
+    }
+
+    /**
+     * A team's current/upcoming games: its season schedule filtered
+     * to kickoffs from 6 hours ago onward (keeps live games), oldest
+     * first.
+     */
+    public List<GameSchedule> getTeamSchedule(League league, String teamId) {
+        EspnScoreboardResponse response = restClient.get()
+                .uri(uri -> uri.path(league.path() + "/teams/" + teamId + "/schedule")
+                        .queryParam("season", currentSeasonYear(league))
+                        .build())
+                .retrieve()
+                .body(EspnScoreboardResponse.class);
+        if (response == null || response.events() == null) {
+            return List.of();
+        }
+        Instant cutoff = Instant.now().minus(java.time.Duration.ofHours(6));
+        List<GameSchedule> upcoming = response.events().stream()
+                .map(this::toGameSchedule)
+                .filter(g -> g.kickoff() != null && !g.kickoff().isBefore(cutoff))
+                .sorted(Comparator.comparing(GameSchedule::kickoff))
+                .toList();
+        if (!upcoming.isEmpty()) {
+            return upcoming;
+        }
+        // ESPN's soccer team-schedule endpoint can return only past
+        // matches. Fall back to scanning the scoreboard forward and
+        // picking out this team's games.
+        return scanScoreboardForTeam(league, teamId, 45);
+    }
+
+    private List<GameSchedule> scanScoreboardForTeam(League league, String teamId, int days) {
+        // ESPN scoreboard accepts a whole month as dates=YYYYMM
+        // (with a raised limit), so ~45 days of fixtures is two
+        // requests instead of one per day.
+        Map<String, GameSchedule> gamesById = new LinkedHashMap<>();
+        LocalDate today = LocalDate.now();
+        Instant cutoff = Instant.now().minus(java.time.Duration.ofHours(6));
+        for (int m = 0; m < 2; m++) {
+            LocalDate month = today.plusMonths(m);
+            String yearMonth = month.format(DateTimeFormatter.ofPattern("yyyyMM"));
+            EspnScoreboardResponse response = restClient.get()
+                    .uri(uri -> {
+                        uri.path(league.path() + "/scoreboard")
+                                .queryParam("dates", yearMonth)
+                                .queryParam("limit", 1000);
+                        if (league == League.COLLEGE_FOOTBALL) {
+                            uri.queryParam("groups", GROUP_FBS);
+                        }
+                        return uri.build();
+                    })
+                    .retrieve()
+                    .body(EspnScoreboardResponse.class);
+            if (response == null || response.events() == null) {
+                continue;
+            }
+            for (EspnScoreboardResponse.Event event : response.events()) {
+                if (event.competitions() == null || event.competitions().isEmpty()
+                        || event.competitions().get(0).competitors() == null) {
+                    continue;
+                }
+                boolean involvesTeam = event.competitions().get(0).competitors().stream()
+                        .anyMatch(c -> c.team() != null && teamId.equals(c.team().id()));
+                if (involvesTeam) {
+                    GameSchedule game = toGameSchedule(event);
+                    if (game.kickoff() != null && !game.kickoff().isBefore(cutoff)) {
+                        gamesById.putIfAbsent(game.id(), game);
+                    }
+                }
+            }
+        }
+        return gamesById.values().stream()
+                .sorted(Comparator.comparing(GameSchedule::kickoff))
+                .toList();
+    }
+
+    /**
+     * ESPN identifies a season by its starting year: the 2026-27
+     * La Liga / NFL / college season is season=2026. Without the
+     * parameter, the team-schedule endpoint can default to a stale
+     * season whose games are all in the past.
+     */
+    private int currentSeasonYear(League league) {
+        LocalDate today = LocalDate.now();
+        int seasonStartMonth = league.isSoccer() ? 8 : 8;
+        return today.getMonthValue() >= seasonStartMonth
+                ? today.getYear()
+                : today.getYear() - 1;
+    }
+
     /**
      * The full season schedule (late August through the January bowls/playoff).
      *
@@ -171,8 +283,8 @@ public class EspnCollegeFootballClient {
                 gameId,
                 summaryTeamName(home),
                 summaryTeamName(away),
-                home == null ? null : home.score(),
-                away == null ? null : away.score(),
+                home == null ? null : scoreText(home.score()),
+                away == null ? null : scoreText(away.score()),
                 type == null ? null : type.detail(),
                 type == null ? null : type.state(),
                 type != null && Boolean.TRUE.equals(type.completed())
@@ -355,6 +467,25 @@ public class EspnCollegeFootballClient {
                 .orElse(null);
     }
 
+    /**
+     * ESPN sends score as a string on scoreboards ("24") but as an
+     * object on soccer team schedules ({"value":2,"displayValue":"2"}).
+     */
+    private String scoreText(Object score) {
+        if (score == null) {
+            return null;
+        }
+        if (score instanceof Map<?, ?> map) {
+            Object display = map.get("displayValue");
+            if (display != null) {
+                return display.toString();
+            }
+            Object value = map.get("value");
+            return value == null ? null : value.toString();
+        }
+        return score.toString();
+    }
+
     private String summaryTeamName(EspnSummaryResponse.Competitor competitor) {
         return competitor == null || competitor.team() == null
                 ? null
@@ -381,8 +512,8 @@ public class EspnCollegeFootballClient {
                         : event.status().type().detail(),
                 teamName(home),
                 teamName(away),
-                home == null ? null : home.score(),
-                away == null ? null : away.score(),
+                home == null ? null : scoreText(home.score()),
+                away == null ? null : scoreText(away.score()),
                 venue == null ? null : venue.fullName(),
                 venue == null || venue.address() == null ? null : venue.address().city(),
                 venue == null || venue.address() == null ? null : venue.address().state(),

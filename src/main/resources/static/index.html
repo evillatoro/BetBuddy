@@ -94,8 +94,20 @@
             </select>
         </label>
         <label>
+            View
+            <select id="mode">
+                <option value="date" selected>By date</option>
+                <option value="team">By team</option>
+            </select>
+        </label>
+        <label id="date-label">
             Date
             <input type="date" id="date">
+        </label>
+        <label id="team-label" hidden>
+            Team
+            <input type="search" id="team" list="team-list" placeholder="Start typing a team name">
+            <datalist id="team-list"></datalist>
         </label>
         <label id="division-label">
             Division
@@ -116,6 +128,6 @@
     <section id="games" aria-live="polite"></section>
 </main>
 
-<script type="module" src="js/main.js?v=9"></script>
+<script type="module" src="js/main.js?v=15"></script>
 </body>
 </html>

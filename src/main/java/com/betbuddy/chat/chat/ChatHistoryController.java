@@ -1,7 +1,5 @@
 package com.betbuddy.chat.chat;
 
-import com.betbuddy.chat.chat.ChatMessageRepository;
-import com.betbuddy.chat.chat.StoredChatMessage;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -13,10 +11,10 @@ import java.util.List;
 /**
  * Recent chat history for one game, oldest first, so a late joiner
  * sees the last 50 messages when they open the room.
- *   GET /api/college-football/games/{gameId}/chat/history
+ *   GET /api/espn-data/games/{gameId}/chat/history
  */
 @RestController
-@RequestMapping("/api/college-football")
+@RequestMapping("/api/espn-data")
 public class ChatHistoryController {
 
     private final ChatMessageRepository repository;
