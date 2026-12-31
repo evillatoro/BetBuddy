@@ -24,6 +24,7 @@ const timelineTabButton = document.querySelector("#tab-timeline");
 const timelineEl = document.querySelector("#timeline");
 let activeTab = "chat";
 let knownEventCount = 0;
+const seenMessageIds = new Set();
 
 if (title) {
   titleEl.textContent = title;
@@ -34,9 +35,28 @@ usernameInput.value = localStorage.getItem("chat-username") ?? "";
 if (!gameId) {
   statusEl.textContent = "No game selected. Go back and click a game.";
 } else {
+  loadHistory();
   connect();
   startScoreboard();
   startTimeline();
+}
+
+// Last 50 stored messages, so late joiners aren't staring at an
+// empty room. Live messages carry the same database id, and
+// renderMessage de-duplicates, so overlap is harmless.
+async function loadHistory() {
+  try {
+    const response = await fetch(
+      `/api/college-football/games/${gameId}/chat/history`);
+    if (!response.ok) {
+      return;
+    }
+    for (const message of await response.json()) {
+      renderMessage(message);
+    }
+  } catch {
+    // History is a nice-to-have; live chat still works without it.
+  }
 }
 
 // --- Tabs -----------------------------------------------------------
@@ -296,6 +316,12 @@ function connect() {
 }
 
 function renderMessage(message) {
+  if (message.id != null) {
+    if (seenMessageIds.has(message.id)) {
+      return;
+    }
+    seenMessageIds.add(message.id);
+  }
   messagesEl.querySelector(".empty")?.remove();
 
   const row = document.createElement("div");

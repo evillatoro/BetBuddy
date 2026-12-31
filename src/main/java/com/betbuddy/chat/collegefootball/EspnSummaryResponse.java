@@ -1,4 +1,4 @@
-package com.example.collegefootball;
+package com.betbuddy.chat.collegefootball;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 

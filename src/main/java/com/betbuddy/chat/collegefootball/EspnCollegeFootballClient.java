@@ -1,6 +1,5 @@
 package com.betbuddy.chat.collegefootball;
 
-import com.betbuddy.chat.collegefootball.EspnScoreboardResponse;
 import com.betbuddy.chat.gamechat.GameEvent;
 import com.betbuddy.chat.gamechat.GameSchedule;
 import com.betbuddy.chat.gamechat.GameScore;
@@ -95,9 +94,9 @@ public class EspnCollegeFootballClient {
      * Uses the summary endpoint: GET /summary?event={gameId}
      */
     public GameScore getGameScore(String gameId) {
-        com.example.collegefootball.EspnSummaryResponse response = fetchSummary(gameId);
+        EspnSummaryResponse response = fetchSummary(gameId);
 
-        com.example.collegefootball.EspnSummaryResponse.Competition competition = null;
+        EspnSummaryResponse.Competition competition = null;
         if (response != null && response.header() != null
                 && response.header().competitions() != null
                 && !response.header().competitions().isEmpty()) {
@@ -107,9 +106,9 @@ public class EspnCollegeFootballClient {
             return new GameScore(gameId, null, null, null, null, null, null, false);
         }
 
-        com.example.collegefootball.EspnSummaryResponse.Competitor home = summaryCompetitor(competition, "home");
-        com.example.collegefootball.EspnSummaryResponse.Competitor away = summaryCompetitor(competition, "away");
-        com.example.collegefootball.EspnSummaryResponse.Type type = competition.status() == null
+        EspnSummaryResponse.Competitor home = summaryCompetitor(competition, "home");
+        EspnSummaryResponse.Competitor away = summaryCompetitor(competition, "away");
+        EspnSummaryResponse.Type type = competition.status() == null
                 ? null
                 : competition.status().type();
 
@@ -133,7 +132,7 @@ public class EspnCollegeFootballClient {
      * not included.
      */
     public List<GameEvent> getGameTimeline(String gameId) {
-        com.example.collegefootball.EspnSummaryResponse response = fetchSummary(gameId);
+        EspnSummaryResponse response = fetchSummary(gameId);
         if (response == null) {
             return List.of();
         }
@@ -142,7 +141,7 @@ public class EspnCollegeFootballClient {
         java.util.Set<String> seen = new java.util.HashSet<>();
 
         if (response.scoringPlays() != null) {
-            for (com.example.collegefootball.EspnSummaryResponse.ScoringPlay play : response.scoringPlays()) {
+            for (EspnSummaryResponse.ScoringPlay play : response.scoringPlays()) {
                 if (play.text() == null || !seen.add("score:" + play.text())) {
                     continue;
                 }
@@ -157,7 +156,7 @@ public class EspnCollegeFootballClient {
             }
         }
 
-        List<com.example.collegefootball.EspnSummaryResponse.Drive> drives = new java.util.ArrayList<>();
+        List<EspnSummaryResponse.Drive> drives = new java.util.ArrayList<>();
         if (response.drives() != null) {
             if (response.drives().previous() != null) {
                 drives.addAll(response.drives().previous());
@@ -166,11 +165,11 @@ public class EspnCollegeFootballClient {
                 drives.add(response.drives().current());
             }
         }
-        for (com.example.collegefootball.EspnSummaryResponse.Drive drive : drives) {
+        for (EspnSummaryResponse.Drive drive : drives) {
             if (drive.plays() == null) {
                 continue;
             }
-            for (com.example.collegefootball.EspnSummaryResponse.Play play : drive.plays()) {
+            for (EspnSummaryResponse.Play play : drive.plays()) {
                 String kind = classify(play);
                 String key = kind + ":" + (play.id() != null
                         ? play.id()
@@ -198,7 +197,7 @@ public class EspnCollegeFootballClient {
         return events;
     }
 
-    private String classify(com.example.collegefootball.EspnSummaryResponse.Play play) {
+    private String classify(EspnSummaryResponse.Play play) {
         String type = play.type() == null || play.type().text() == null
                 ? ""
                 : play.type().text();
@@ -225,17 +224,17 @@ public class EspnCollegeFootballClient {
         }
     }
 
-    private com.example.collegefootball.EspnSummaryResponse fetchSummary(String gameId) {
+    private EspnSummaryResponse fetchSummary(String gameId) {
         return restClient.get()
                 .uri(uri -> uri.path("/summary")
                         .queryParam("event", gameId)
                         .build())
                 .retrieve()
-                .body(com.example.collegefootball.EspnSummaryResponse.class);
+                .body(EspnSummaryResponse.class);
     }
 
-    private com.example.collegefootball.EspnSummaryResponse.Competitor summaryCompetitor(
-            com.example.collegefootball.EspnSummaryResponse.Competition competition, String homeAway) {
+    private EspnSummaryResponse.Competitor summaryCompetitor(
+            EspnSummaryResponse.Competition competition, String homeAway) {
         if (competition.competitors() == null) {
             return null;
         }
@@ -245,7 +244,7 @@ public class EspnCollegeFootballClient {
                 .orElse(null);
     }
 
-    private String summaryTeamName(com.example.collegefootball.EspnSummaryResponse.Competitor competitor) {
+    private String summaryTeamName(EspnSummaryResponse.Competitor competitor) {
         return competitor == null || competitor.team() == null
                 ? null
                 : competitor.team().displayName();

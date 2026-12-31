@@ -1,0 +1,221 @@
+# College football schedule from a Spring Boot app
+
+Uses ESPN's unofficial scoreboard API, as documented in
+https://gist.github.com/akeaswaran/b48b02f1c94f873c6655e7129910fc3b
+
+```
+GET https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?dates=20260905&groups=80&limit=400
+```
+
+No API key is required. It is not an official ESPN API: it can change,
+throttle (HTTP 403/429), or disappear without notice. Cache results.
+
+## Dependency
+
+Spring Boot 3.2+ (for `RestClient`), with the web starter, which also
+brings in Jackson for JSON parsing:
+
+```xml
+<dependency>
+  <groupId>org.springframework.boot</groupId>
+  <artifactId>spring-boot-starter-web</artifactId>
+</dependency>
+```
+
+On Spring Boot 4 the Java code is unchanged, but the starters are
+modular: `spring-boot-starter-web` becomes
+`spring-boot-starter-webmvc`, and the auto-configured
+`RestClient.Builder` bean now comes from its own starter, which must
+be added explicitly:
+
+```xml
+<dependency>
+  <groupId>org.springframework.boot</groupId>
+  <artifactId>spring-boot-starter-webmvc</artifactId>
+</dependency>
+<dependency>
+<groupId>org.springframework.boot</groupId>
+<artifactId>spring-boot-starter-restclient</artifactId>
+</dependency>
+```
+
+Boot 4 uses Jackson 3 internally, but the annotations used here
+(`@JsonIgnoreProperties`) stayed in `com.fasterxml.jackson.annotation`,
+so no import changes are needed.
+
+For the per-game chatrooms, add the WebSocket starter (same name on
+Boot 3 and Boot 4):
+
+```xml
+<dependency>
+  <groupId>org.springframework.boot</groupId>
+  <artifactId>spring-boot-starter-websocket</artifactId>
+</dependency>
+```
+
+Chat history is stored in PostgreSQL via Spring Data JPA:
+
+```xml
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-data-jpa</artifactId>
+</dependency>
+<dependency>
+    <groupId>org.postgresql</groupId>
+    <artifactId>postgresql</artifactId>
+    <scope>runtime</scope>
+</dependency>
+```
+
+Optional but recommended in development, for automatic restart on
+classpath changes (pair it with your IDE's build-on-save):
+
+```xml
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-devtools</artifactId>
+    <optional>true</optional>
+</dependency>
+```
+
+Copy the classes in `src/main/java/com/example/collegefootball/`
+into your app (adjust the package name to yours). Spring Boot provides
+the `RestClient.Builder` bean the client constructor asks for.
+
+## Usage
+
+Inject `EspnCollegeFootballClient` and call:
+
+```java
+List<GameSchedule> games = client.getGamesOn(LocalDate.of(2026, 9, 5));
+List<GameSchedule> season = client.getSeasonSchedule(2026);
+```
+
+Or use the included controller:
+
+```
+GET /api/college-football/schedule?date=2026-09-05
+GET /api/college-football/schedule?date=2026-09-05&groups=80
+GET /api/college-football/schedule/season?year=2026
+GET /api/college-football/games/{gameId}/score
+GET /api/college-football/games/{gameId}/timeline
+GET /api/college-football/games/{gameId}/chat/history
+```
+
+## Frontend
+
+`src/main/resources/static/index.html` and `main.js` are a small
+schedule page (date picker, division selector, team filter). Spring
+Boot serves them at `http://localhost:8080/`, same origin as the API,
+so the relative `fetch("/api/college-football/schedule?...")` in
+`main.js` works with no CORS setup. If you move the frontend to a
+separate dev server, set `API_BASE` in `main.js` to your Spring Boot
+origin and add `@CrossOrigin` to the controller.
+
+## Per-game chatrooms (WebSocket/STOMP)
+
+Each game card links to `chat.html?gameId=<ESPN event id>`. That id is
+the room key — rooms need no setup; subscribing creates one.
+
+- `WebSocketConfig` registers the STOMP endpoint at `/ws`, application
+  prefix `/app`, and an in-memory broker on `/topic`
+  (`registry.enableSimpleBroker("/topic")` — without it subscriptions
+  are accepted but nothing is ever delivered).
+- `GameChatController` handles `@MessageMapping("/games/{gameId}/chat")`,
+  saves the message to Postgres, then broadcasts explicitly with
+  `SimpMessagingTemplate.convertAndSend("/topic/games/{gameId}", ...)`.
+  The broadcast carries the database id so clients can de-duplicate
+  against loaded history.
+- `chat.js` connects with `@stomp/stompjs`, subscribes to
+  `/topic/games/<gameId>`, and publishes to `/app/games/<gameId>/chat`
+  with a `content-type: application/json` header (required, or Spring
+  silently drops the message instead of converting it).
+- `GameChatPresence` counts who is in each room from subscribe /
+  unsubscribe / disconnect events and broadcasts the headcount to
+  `/topic/games/<gameId>/presence`; `chat.js` shows it in the status
+  line. Disconnect handling matters: a closed tab sends no
+  unsubscribe, so without it the count would only ever go up.
+
+Everyone who clicks the same game subscribes to the same topic, so
+they share a room; different games are isolated topics. The in-memory
+broker only works on a single instance — behind a load balancer with
+multiple instances, use a broker relay (e.g. RabbitMQ) or Redis
+pub/sub instead.
+
+Messages are stored in PostgreSQL (`StoredChatMessage` entity,
+`ChatMessageRepository`). `chat.js` loads the last 50 from
+`GET /api/college-football/games/{gameId}/chat/history` on join, so
+late joiners see recent scrollback. If the database is down, sending
+fails rather than broadcasting unsaved. Consider a retention job
+(e.g. delete messages a few days after the game) to keep the table
+small.
+
+Configuration (see `application.properties.example`): datasource
+settings come from environment variables (`DB_HOST`, `DB_PORT`,
+`DB_NAME`, `DB_USERNAME`, `DB_PASSWORD`) with local defaults, and
+`server.port=${PORT:8088}` so hosts that assign a port work too.
+Local Postgres via Docker:
+
+```bash
+docker run --name betbuddy-db -e POSTGRES_DB=betbuddy \
+  -e POSTGRES_USER=betbuddy -e POSTGRES_PASSWORD=betbuddy \
+  -p 5432:5432 -v betbuddy-data:/var/lib/postgresql/data \
+  -d postgres:17
+```
+
+The chat page header shows the current/final score: `chat.js` polls
+`GET /api/college-football/games/{gameId}/score` every 30 seconds
+(backed by ESPN's `summary?event={gameId}` endpoint) and stops
+polling once the game is final. Live games show a red LIVE status,
+the final score stays up with the winner highlighted.
+
+Below the scoreboard, Chat and Timeline are separate tabs sharing
+the space; the scoreboard and message composer stay visible on
+both. A red dot on the inactive tab marks new messages or events.
+
+The event timeline (scoring plays with how they were scored,
+penalties, turnovers — newest first) is polled from
+`GET /api/college-football/games/{gameId}/timeline`, built server-side
+from the summary endpoint's `scoringPlays` and `drives.*.plays[]`,
+on the same 30-second beat as the score. Injuries are not included:
+ESPN's summary feed does not carry them in a reliable form.
+
+The composer has a mic button for voice dictation (Web Speech API):
+tap, talk, and the transcript fills the message box; the user still
+hits Send. It requires HTTPS or localhost and hides itself in
+unsupported browsers.
+
+Mobile layout: fixed app-style page (`100dvh`, internal scrolling,
+composer pinned at the bottom), compact scoreboard under 600px,
+16px inputs so iOS Safari doesn't auto-zoom on focus, and a
+cache-busting `js/chat.js?v=N` script reference — bump `N` whenever
+`chat.js` changes so phones don't run a cached copy. (In this repo
+`chat.js` sits in the static root; adjust the path if yours lives
+in a `js/` subfolder.)
+
+## Deployment (Render)
+
+`Dockerfile` (Java 17, multi-stage Maven build) and `render.yaml`
+(Blueprint: free web service + free Postgres, credentials wired via
+`fromDatabase`) are included. In the Render dashboard:
+New + → Blueprint → pick the repo. Notes: free web services sleep
+after inactivity (first load takes ~30–60s), and free Postgres
+expires after a limited period (check the date on the database
+page) unless upgraded.
+
+## The two parameters that matter
+
+- `groups` selects the division: `80` = FBS, `81` = FCS. ESPN has
+  no single id for all of Division I, so this code treats `90` as
+  its own sentinel: the client makes the `80` and `81` requests,
+  merges them, and de-duplicates by event id. `90` is never sent
+  to ESPN. Without a `groups` value, ESPN silently returns only a
+  small featured subset.
+- `limit=400` raises the default cap so a full Saturday slate
+  (100+ Division I games) is not truncated.
+
+`dates` takes one day as `YYYYMMDD`. Date ranges
+(`dates=YYYYMMDD-YYYYMMDD`) are rejected with HTTP 400, which is why
+`getSeasonSchedule` loops day by day and de-duplicates by event id.
+That is roughly 330 requests (FBS + FCS per day) for a season — run it on a schedule and
+store/cache the result rather than calling it per user request.

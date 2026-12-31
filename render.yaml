@@ -1,0 +1,30 @@
+# Render Blueprint: web service + Postgres, wired together.
+# In the Render dashboard: New + -> Blueprint -> pick this repo.
+services:
+  - type: web
+    name: betbuddy
+    runtime: docker
+    plan: free
+    envVars:
+      - key: DB_HOST
+        fromDatabase:
+          name: betbuddy-db
+          property: host
+      - key: DB_NAME
+        fromDatabase:
+          name: betbuddy-db
+          property: database
+      - key: DB_USERNAME
+        fromDatabase:
+          name: betbuddy-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: betbuddy-db
+          property: password
+
+databases:
+  - name: betbuddy-db
+    plan: free
+    databaseName: betbuddy
+    user: betbuddy

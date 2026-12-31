@@ -1,6 +1,6 @@
 package com.betbuddy.chat.collegefootball;
 
-
+import com.betbuddy.chat.collegefootball.EspnCollegeFootballClient;
 import com.betbuddy.chat.gamechat.GameEvent;
 import com.betbuddy.chat.gamechat.GameSchedule;
 import com.betbuddy.chat.gamechat.GameScore;
@@ -55,5 +55,4 @@ public class CollegeFootballController {
     public List<GameEvent> gameTimeline(@PathVariable String gameId) {
         return client.getGameTimeline(gameId);
     }
-
 }
