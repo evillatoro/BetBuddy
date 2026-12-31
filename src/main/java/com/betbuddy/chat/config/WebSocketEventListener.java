@@ -26,7 +26,7 @@ public class WebSocketEventListener {
             log.info("User disconnected: {}", username);
             var chatMessage = ChatMessage.builder()
                     .type(MessageType.LEAVE)
-                    .sender(username)
+                    .senderId(username)
                     .build();
             messageTemplate.convertAndSend("/topic/public", chatMessage);
         }

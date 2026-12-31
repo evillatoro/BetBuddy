@@ -1,4 +1,4 @@
-package com.betbuddy.chat.collegefootball;
+package com.betbuddy.chat.gamechat;
 
 import java.time.Instant;
 
@@ -14,6 +14,7 @@ public record GameSchedule(
         String awayScore,
         String venue,
         String city,
-        String state
+        String state,
+        boolean neutralSite
 ) {
 }

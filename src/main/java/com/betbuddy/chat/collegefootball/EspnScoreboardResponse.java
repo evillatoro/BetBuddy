@@ -8,7 +8,6 @@ import java.util.List;
  * Only the fields we need from ESPN's unofficial scoreboard JSON.
  * Everything else in the (very large) response is ignored.
  */
-
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record EspnScoreboardResponse(List<Event> events) {
 
@@ -32,7 +31,7 @@ public record EspnScoreboardResponse(List<Event> events) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Competition(Venue venue, List<Competitor> competitors) {
+    public record Competition(boolean neutralSite, Venue venue, List<Competitor> competitors) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

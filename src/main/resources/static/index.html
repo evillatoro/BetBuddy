@@ -62,13 +62,17 @@
         #search { flex: 1 1 200px; }
         #message { color: var(--muted); margin: 16px 0; }
         #message.error { color: #dc2626; }
-        .game {
+        .game, .game:visited {
+          display: block;
           background: var(--card);
           border: 1px solid var(--border);
           border-radius: 12px;
           padding: 14px 16px;
           margin-bottom: 10px;
+          color: inherit;
+          text-decoration: none;
         }
+        .game:hover { border-color: var(--accent); }
         .matchup { font-size: 17px; font-weight: 650; }
         .meta { margin-top: 4px; color: var(--muted); font-size: 14px; }
         .status { color: var(--accent); font-weight: 600; }

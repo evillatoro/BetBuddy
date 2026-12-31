@@ -1,10 +1,9 @@
 package com.betbuddy.chat.collegefootball;
 
+import com.betbuddy.chat.gamechat.GameSchedule;
+import com.betbuddy.chat.gamechat.GameScore;
 import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -29,5 +28,10 @@ public class CollegeFootballController {
             @RequestParam(defaultValue = "2026-12-29") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam(defaultValue = "90") int groups) {
         return client.getGamesOn(date, groups);
+    }
+
+    @GetMapping("/games/{gameId}/score")
+    public GameScore gameScore(@PathVariable String gameId) {
+        return client.getGameScore(gameId);
     }
 }

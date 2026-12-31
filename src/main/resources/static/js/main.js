@@ -77,12 +77,18 @@ function renderGames() {
 }
 
 function gameCard(game) {
-    const card = document.createElement("article");
+    const card = document.createElement("a");
     card.className = "game";
+    const separator = game.neutralSite ? "vs." : "at";
+    const matchupText = `${game.awayTeam ?? "TBD"} ${separator} ${game.homeTeam ?? "TBD"}`;
+    const chatParams = new URLSearchParams({ gameId: game.id, title: matchupText });
+    card.href = `chat.html?${chatParams}`;
 
     const matchup = document.createElement("div");
     matchup.className = "matchup";
-    matchup.textContent = `${game.awayTeam ?? "TBD"} at ${game.homeTeam ?? "TBD"}`;
+    // Bowl/playoff games are neutral-site: ESPN still labels one team
+    // "home", but nobody is hosting, so say "vs." instead of "at".
+    matchup.textContent = matchupText;
     card.append(matchup);
 
     const meta = document.createElement("div");

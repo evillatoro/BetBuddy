@@ -1,5 +1,7 @@
 package com.betbuddy.chat.collegefootball;
 
+import com.betbuddy.chat.gamechat.GameSchedule;
+import com.betbuddy.chat.gamechat.GameScore;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -58,6 +60,63 @@ public class EspnCollegeFootballClient {
                 .toList();
     }
 
+    /**
+     * Current or final score for one game, by ESPN event id.
+     * Uses the summary endpoint: GET /summary?event={gameId}
+     */
+    public GameScore getGameScore(String gameId) {
+        EspnSummaryResponse response = restClient.get()
+                .uri(uri -> uri.path("/summary")
+                        .queryParam("event", gameId)
+                        .build())
+                .retrieve()
+                .body(EspnSummaryResponse.class);
+
+        EspnSummaryResponse.Competition competition = null;
+        if (response != null && response.header() != null
+                && response.header().competitions() != null
+                && !response.header().competitions().isEmpty()) {
+            competition = response.header().competitions().get(0);
+        }
+        if (competition == null) {
+            return new GameScore(gameId, null, null, null, null, null, null, false);
+        }
+
+        EspnSummaryResponse.Competitor home = summaryCompetitor(competition, "home");
+        EspnSummaryResponse.Competitor away = summaryCompetitor(competition, "away");
+        EspnSummaryResponse.Type type = competition.status() == null
+                ? null
+                : competition.status().type();
+
+        return new GameScore(
+                gameId,
+                summaryTeamName(home),
+                summaryTeamName(away),
+                home == null ? null : home.score(),
+                away == null ? null : away.score(),
+                type == null ? null : type.detail(),
+                type == null ? null : type.state(),
+                type != null && type.completed()
+        );
+    }
+
+    private EspnSummaryResponse.Competitor summaryCompetitor(
+            EspnSummaryResponse.Competition competition, String homeAway) {
+        if (competition.competitors() == null) {
+            return null;
+        }
+        return competition.competitors().stream()
+                .filter(c -> homeAway.equals(c.homeAway()))
+                .findFirst()
+                .orElse(null);
+    }
+
+    private String summaryTeamName(EspnSummaryResponse.Competitor competitor) {
+        return competitor == null || competitor.team() == null
+                ? null
+                : competitor.team().displayName();
+    }
+
     private GameSchedule toGameSchedule(EspnScoreboardResponse.Event event) {
         EspnScoreboardResponse.Competition competition =
                 (event.competitions() == null || event.competitions().isEmpty())
@@ -82,7 +141,8 @@ public class EspnCollegeFootballClient {
                 away == null ? null : away.score(),
                 venue == null ? null : venue.fullName(),
                 venue == null || venue.address() == null ? null : venue.address().city(),
-                venue == null || venue.address() == null ? null : venue.address().state()
+                venue == null || venue.address() == null ? null : venue.address().state(),
+                competition != null && competition.neutralSite()
         );
     }
 
@@ -103,6 +163,10 @@ public class EspnCollegeFootballClient {
                 : competitor.team().displayName();
     }
 
+    /**
+     * ESPN sometimes omits the seconds: "2026-09-05T16:30Z".
+     * Instant.parse requires them, so insert ":00" when they're missing.
+     */
     private Instant parseKickoff(String date) {
         if (date == null) {
             return null;
