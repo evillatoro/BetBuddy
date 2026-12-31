@@ -173,13 +173,19 @@ dateInput.value = todayAsInputValue();
 loadButton.addEventListener("click", loadSchedule);
 dateInput.addEventListener("change", loadSchedule);
 groupsSelect.addEventListener("change", loadSchedule);
+const LEAGUE_UI = {
+    "college-football": { title: "College Football Schedule", placeholder: "e.g. Georgia", division: true },
+    "nfl": { title: "NFL Schedule", placeholder: "e.g. Falcons", division: false },
+    "la-liga": { title: "La Liga Schedule", placeholder: "e.g. Barcelona", division: false },
+};
+
 leagueSelect.addEventListener("change", () => {
-  const soccer = leagueSelect.value === "la-liga";
-  divisionLabel.hidden = soccer;
-  heading.textContent = soccer ? "La Liga Schedule" : "College Football Schedule";
-  document.title = soccer ? "La Liga Schedule" : "College Football Schedule";
-  filterInput.placeholder = soccer ? "e.g. Barcelona" : "e.g. Georgia";
-  loadNextSchedule();
+    const ui = LEAGUE_UI[leagueSelect.value];
+    divisionLabel.hidden = !ui.division;
+    heading.textContent = ui.title;
+    document.title = ui.title;
+    filterInput.placeholder = ui.placeholder;
+    loadNextSchedule();
 });
 filterInput.addEventListener("input", renderGames);
 
