@@ -30,12 +30,12 @@ be added explicitly:
 
 ```xml
 <dependency>
-  <groupId>org.springframework.boot</groupId>
-  <artifactId>spring-boot-starter-webmvc</artifactId>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-webmvc</artifactId>
 </dependency>
 <dependency>
-<groupId>org.springframework.boot</groupId>
-<artifactId>spring-boot-starter-restclient</artifactId>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-restclient</artifactId>
 </dependency>
 ```
 
@@ -48,8 +48,8 @@ Boot 3 and Boot 4):
 
 ```xml
 <dependency>
-  <groupId>org.springframework.boot</groupId>
-  <artifactId>spring-boot-starter-websocket</artifactId>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-websocket</artifactId>
 </dependency>
 ```
 
@@ -188,20 +188,57 @@ unsupported browsers.
 Mobile layout: fixed app-style page (`100dvh`, internal scrolling,
 composer pinned at the bottom), compact scoreboard under 600px,
 16px inputs so iOS Safari doesn't auto-zoom on focus, and a
-cache-busting `js/chat.js?v=N` script reference — bump `N` whenever
+cache-busting `js/chat.js?v=5` script reference — bump `N` whenever
 `chat.js` changes so phones don't run a cached copy. (In this repo
-`chat.js` sits in the static root; adjust the path if yours lives
-in a `js/` subfolder.)
+the JS files sit in the static root; eddie's copies live in a
+`js/` subfolder, so his HTML references `js/chat.js` and
+`js/main.js`.)
 
 ## Deployment (Render)
 
 `Dockerfile` (Java 17, multi-stage Maven build) and `render.yaml`
 (Blueprint: free web service + free Postgres, credentials wired via
-`fromDatabase`) are included. In the Render dashboard:
-New + → Blueprint → pick the repo. Notes: free web services sleep
-after inactivity (first load takes ~30–60s), and free Postgres
-expires after a limited period (check the date on the database
-page) unless upgraded.
+`fromDatabase`) are included. Both live in the repo root; the file
+must be named `render.yaml` (not `.yml`) or Render won't find it.
+One repo holds everything — the database is a service Render
+provisions from the Blueprint, not a separate repo. In the Render
+dashboard: New + → Blueprint → pick the repo; the preview should
+list both the web service and the database before you apply.
+
+Details worth knowing:
+
+- **Region** is set to `virginia` for both the web service and the
+  database. They must match or the internal database connection
+  fails, and region can't be changed after creation.
+- **Domain**: the service `name` becomes the free
+  `<name>.onrender.com` URL (with a random suffix if taken). A
+  custom domain can be declared via `domains:` in `render.yaml`
+  or added in the dashboard; Render issues HTTPS automatically,
+  which the mic dictation button needs on phones.
+- **Cold starts**: `JAVA_TOOL_OPTIONS` in `render.yaml` sets
+  `-XX:TieredStopAtLevel=1 -Xmx400m` for faster boot and a heap
+  cap that fits the free instance. Free web services still sleep
+  after inactivity (first load takes ~30–60s); only a paid
+  always-on instance removes that.
+- **Free Postgres expires** after a limited period (check the date
+  on the database page) unless upgraded.
+- If the app logs `Connection to localhost:5432 refused` on
+  Render, the `DB_HOST`/`DB_NAME`/`DB_USERNAME`/`DB_PASSWORD`
+  variables didn't reach the service — check that the Blueprint
+  created the database and that the variables exist under the web
+  service's Environment tab.
+
+## La Liga
+
+The schedule, score, and timeline endpoints accept
+`?league=la-liga` (default `college-football`), backed by ESPN's
+soccer endpoints (`sports/soccer/esp.1/...`). The schedule page has
+a league selector; the division selector only applies to college
+football. Soccer chatrooms work identically, with room keys
+prefixed `la-liga-` so ESPN event ids can't collide across leagues
+in topics or stored history. The soccer timeline is built from the
+summary's `keyEvents` (goals, yellow/red cards, substitutions)
+instead of scoring plays/drives.
 
 ## The two parameters that matter
 

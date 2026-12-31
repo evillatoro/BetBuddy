@@ -4,6 +4,10 @@ import { Client } from "https://cdn.jsdelivr.net/npm/@stomp/stompjs/+esm";
 const params = new URLSearchParams(location.search);
 const gameId = params.get("gameId");
 const title = params.get("title");
+const league = params.get("league") ?? "college-football";
+// Prefix soccer room keys so ESPN event ids can't collide
+// across leagues in topics or stored history.
+const roomId = league === "college-football" ? gameId : `${league}-${gameId}`;
 
 const titleEl = document.querySelector("#title");
 const statusEl = document.querySelector("#status");
@@ -47,7 +51,7 @@ if (!gameId) {
 async function loadHistory() {
   try {
     const response = await fetch(
-      `/api/college-football/games/${gameId}/chat/history`);
+      `/api/college-football/games/${roomId}/chat/history`);
     if (!response.ok) {
       return;
     }
@@ -91,7 +95,7 @@ function startScoreboard() {
 
 async function loadScore() {
   try {
-    const response = await fetch(`/api/college-football/games/${gameId}/score`);
+    const response = await fetch(`/api/college-football/games/${gameId}/score?league=${league}`);
     if (!response.ok) {
       throw new Error(`Score request failed: ${response.status}`);
     }
@@ -155,7 +159,7 @@ function startTimeline() {
 
 async function loadTimeline() {
   try {
-    const response = await fetch(`/api/college-football/games/${gameId}/timeline`);
+    const response = await fetch(`/api/college-football/games/${gameId}/timeline?league=${league}`);
     if (!response.ok) {
       throw new Error(`Timeline request failed: ${response.status}`);
     }
@@ -165,7 +169,10 @@ async function loadTimeline() {
   }
 }
 
-const EVENT_ICONS = { score: "🏈", penalty: "🚩", turnover: "🔁" };
+const EVENT_ICONS = {
+  score: "🏈", penalty: "🚩", turnover: "🔁",
+  goal: "⚽", "yellow-card": "🟨", "red-card": "🟥", substitution: "🔄",
+};
 
 function renderTimeline(events) {
   if (events.length > knownEventCount && activeTab !== "timeline"
@@ -187,7 +194,9 @@ function eventRow(event) {
 
   const when = document.createElement("span");
   when.className = "when";
-  when.textContent = event.period
+  when.textContent = league === "la-liga"
+  ? (event.clock ?? "")
+  : event.period
   ? `Q${event.period} ${event.clock ?? ""}`.trim()
   : (event.clock ?? "");
 
@@ -271,7 +280,7 @@ function connect() {
       sendButton.disabled = false;
       // Presence first, so the headcount broadcast triggered by
       // joining the room below reaches us too.
-      client.subscribe(`/topic/games/${gameId}/presence`, (frame) => {
+      client.subscribe(`/topic/games/${roomId}/presence`, (frame) => {
         const { count } = JSON.parse(frame.body);
         statusEl.textContent =
         count === 1
@@ -281,7 +290,7 @@ function connect() {
       // Subscribe to this game's topic. Everyone who opens the same
       // game subscribes to the same topic, so they all see each
       // other's messages — and no other game's.
-      client.subscribe(`/topic/games/${gameId}`, (frame) => {
+      client.subscribe(`/topic/games/${roomId}`, (frame) => {
         renderMessage(JSON.parse(frame.body));
       });
     },
@@ -302,7 +311,7 @@ function connect() {
     }
     localStorage.setItem("chat-username", usernameInput.value.trim());
     client.publish({
-      destination: `/app/games/${gameId}/chat`,
+      destination: `/app/games/${roomId}/chat`,
       // Without this header Spring won't convert the JSON body into
       // the ChatMessageRequest record and silently drops the message.
       headers: { "content-type": "application/json" },

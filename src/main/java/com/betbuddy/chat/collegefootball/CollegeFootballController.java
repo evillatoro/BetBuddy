@@ -1,9 +1,9 @@
 package com.betbuddy.chat.collegefootball;
 
-import com.betbuddy.chat.collegefootball.EspnCollegeFootballClient;
 import com.betbuddy.chat.gamechat.GameEvent;
 import com.betbuddy.chat.gamechat.GameSchedule;
 import com.betbuddy.chat.gamechat.GameScore;
+import com.betbuddy.chat.league.League;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -31,9 +31,25 @@ public class CollegeFootballController {
      */
     @GetMapping("/schedule")
     public List<GameSchedule> schedule(
-            @RequestParam(defaultValue = "2026-12-29")  @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(defaultValue = "90") int groups,
+            @RequestParam(defaultValue = "college-football") String league) {
+        return client.getGamesOn(League.fromId(league), date, groups);
+    }
+
+    /**
+     * Next date with games in the league, for auto-setting the
+     * date picker. Scans up to 30 days ahead (covers La Liga
+     * international breaks); returns today + empty list in the
+     * offseason.
+     * Example:
+     *   GET /api/college-football/schedule/next?league=la-liga
+     */
+    @GetMapping("/schedule/next")
+    public NextGames nextGames(
+            @RequestParam(defaultValue = "college-football") String league,
             @RequestParam(defaultValue = "90") int groups) {
-        return client.getGamesOn(date, groups);
+        return client.getNextGames(League.fromId(league), LocalDate.now(), groups, 30);
     }
 
     /**
@@ -42,8 +58,9 @@ public class CollegeFootballController {
      *   GET /api/college-football/games/401874427/score
      */
     @GetMapping("/games/{gameId}/score")
-    public GameScore gameScore(@PathVariable String gameId) {
-        return client.getGameScore(gameId);
+    public GameScore gameScore(@PathVariable String gameId,
+                               @RequestParam(defaultValue = "college-football") String league) {
+        return client.getGameScore(League.fromId(league), gameId);
     }
 
     /**
@@ -52,7 +69,8 @@ public class CollegeFootballController {
      *   GET /api/college-football/games/401874429/timeline
      */
     @GetMapping("/games/{gameId}/timeline")
-    public List<GameEvent> gameTimeline(@PathVariable String gameId) {
-        return client.getGameTimeline(gameId);
+    public List<GameEvent> gameTimeline(@PathVariable String gameId,
+                                        @RequestParam(defaultValue = "college-football") String league) {
+        return client.getGameTimeline(League.fromId(league), gameId);
     }
 }
