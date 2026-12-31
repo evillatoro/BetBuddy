@@ -1,4 +1,4 @@
-package com.betbuddy.chat.collegefootball;
+package com.example.collegefootball;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
@@ -7,11 +7,14 @@ import java.util.List;
 /**
  * The parts of ESPN's summary response we need:
  * GET /summary?event={gameId}
- * Only header.competitions[0] is read; everything else is ignored.
- * Fields are treated as optional — this is an unofficial API.
+ * header.competitions[0] for the score, scoringPlays and
+ * drives.*.plays[] for the event timeline. Everything else is
+ * ignored. Fields are treated as optional — unofficial API.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
-public record EspnSummaryResponse(Header header) {
+public record EspnSummaryResponse(Header header,
+                                  List<ScoringPlay> scoringPlays,
+                                  Drives drives) {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Header(String id, List<Competition> competitions) {
@@ -34,6 +37,39 @@ public record EspnSummaryResponse(Header header) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Team(String displayName) {
+    public record Team(String id, String displayName, String abbreviation) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record ScoringPlay(String id, PlayType type, String text,
+                              Team team, Period period, Clock clock,
+                              Integer awayScore, Integer homeScore) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Drives(Drive current, List<Drive> previous) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Drive(List<Play> plays) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Play(String id, PlayType type, String text,
+                       Period period, Clock clock,
+                       Integer awayScore, Integer homeScore,
+                       boolean scoringPlay, boolean priority) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record PlayType(String text) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Period(Integer number) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Clock(String displayValue) {
     }
 }
