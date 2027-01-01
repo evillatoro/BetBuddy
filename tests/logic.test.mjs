@@ -42,3 +42,26 @@ test("weightPhrase plain words",()=>{
 test("remix strings exist EN ES",()=>{
   for(const lang of ["en","es"]) assert.ok(t("remixNote",{username:"eddie"},lang).includes("eddie"));
 });
+
+const groupGamesByDay=eval(`(${extract(main,"groupGamesByDay")})`);
+test("groupGamesByDay groups consecutive days in order",()=>{
+  const games=[
+    {id:"1",kickoff:"2027-01-01T21:00:00"},
+    {id:"2",kickoff:"2027-01-01T23:30:00"},
+    {id:"3",kickoff:"2027-01-08T21:00:00"},
+    {id:"4",kickoff:null},
+  ];
+  const groups=groupGamesByDay(games);
+  assert.equal(groups.length,3);
+  assert.deepEqual(groups[0][1].map(g=>g.id),["1","2"]);
+  assert.deepEqual(groups[1][1].map(g=>g.id),["3"]);
+  assert.equal(groups[2][0],"tbd");
+  assert.deepEqual(groupGamesByDay([]),[]);
+});
+test("search strings exist EN ES",()=>{
+  for(const lang of ["en","es"]){
+    assert.ok(t("searchingGames",{query:"uga"},lang).includes("uga"));
+    assert.ok(t("searchResultsMany",{count:3,query:"uga"},lang).includes("3"));
+    assert.ok(t("noGamesMatchNext30",{query:"uga"},lang).includes("uga"));
+  }
+});

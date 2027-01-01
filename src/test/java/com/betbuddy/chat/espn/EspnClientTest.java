@@ -12,6 +12,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -64,8 +65,6 @@ class EspnClientTest {
         GameSchedule game = games.get(0);
         assertThat(game.homeTeam()).isEqualTo("Georgia Bulldogs");
         assertThat(game.awayTeam()).isEqualTo("BYU Cougars");
-        assertThat(game.homeAbbr()).isEqualTo("UGA");
-        assertThat(game.awayAbbr()).isEqualTo("BYU");
         assertThat(game.neutralSite()).isTrue();
         assertThat(game.kickoff()).isNotNull();
         server.verify();
@@ -111,7 +110,6 @@ class EspnClientTest {
         assertThat(games.get(0).homeScore()).isEqualTo("2");
         assertThat(games.get(0).awayScore()).isEqualTo("1");
         assertThat(games.get(0).neutralSite()).isFalse();
-        assertThat(games.get(0).homeAbbr()).isEqualTo("BAR");
         server.verify();
     }
 
@@ -237,5 +235,46 @@ class EspnClientTest {
         assertThat(odds.homeMoneyline()).isEqualTo(-250);
         assertThat(odds.drawMoneyline()).isEqualTo(380);
         server.verify();
+    }
+
+    @Test
+    void teamMatchesNameAbbreviationAndAliases() {
+        TeamInfo georgia = new TeamInfo("61", "Georgia Bulldogs", "UGA");
+        assertThat(EspnClient.teamMatches(georgia, "georgia")).isTrue();
+        assertThat(EspnClient.teamMatches(georgia, "geo")).isTrue();
+        assertThat(EspnClient.teamMatches(georgia, "UGA")).isTrue();
+        assertThat(EspnClient.teamMatches(georgia, "ug")).isTrue();
+        assertThat(EspnClient.teamMatches(georgia, "uga ")).isTrue();
+        assertThat(EspnClient.teamMatches(georgia, "byu")).isFalse();
+        assertThat(EspnClient.teamMatches(georgia, "")).isFalse();
+        assertThat(EspnClient.teamMatches(georgia, null)).isFalse();
+
+        assertThat(EspnClient.teamMatches(
+                new TeamInfo("333", "Alabama Crimson Tide", "ALA"), "bama")).isTrue();
+        assertThat(EspnClient.teamMatches(
+                new TeamInfo("153", "North Carolina Tar Heels", "UNC"), "unc")).isTrue();
+        // Accents are stripped, and the barca alias hits Barcelona.
+        assertThat(EspnClient.teamMatches(
+                new TeamInfo("83", "Barcelona", "BAR"), "barça")).isTrue();
+        assertThat(EspnClient.teamMatches(
+                new TeamInfo("83", "Barcelona", "BAR"), "barca")).isTrue();
+    }
+
+    @Test
+    void searchWindowCoversLiveThroughThirtyDays() {
+        Instant now = Instant.parse("2027-01-01T17:00:00Z");
+        LocalDate from = LocalDate.of(2027, 1, 1);
+        assertThat(EspnClient.withinSearchWindow(
+                Instant.parse("2027-01-01T21:00:00Z"), now, from, 30)).isTrue();
+        // Live game kicked off 3 hours ago: still shown.
+        assertThat(EspnClient.withinSearchWindow(
+                Instant.parse("2027-01-01T14:00:00Z"), now, from, 30)).isTrue();
+        assertThat(EspnClient.withinSearchWindow(
+                Instant.parse("2026-12-30T21:00:00Z"), now, from, 30)).isFalse();
+        assertThat(EspnClient.withinSearchWindow(
+                Instant.parse("2027-01-31T21:00:00Z"), now, from, 30)).isTrue();
+        assertThat(EspnClient.withinSearchWindow(
+                Instant.parse("2027-02-15T21:00:00Z"), now, from, 30)).isFalse();
+        assertThat(EspnClient.withinSearchWindow(null, now, from, 30)).isFalse();
     }
 }
