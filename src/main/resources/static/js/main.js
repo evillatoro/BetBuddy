@@ -40,7 +40,7 @@ function todayAsInputValue() {
 // On first load and league switch: ask the API for the next date
 // that has games (today counts) and set the picker to it.
 async function loadNextSchedule() {
-    showMessage("Finding next games…");
+    showMessage("Finding next games…"); showSkeletons();
     try {
         const params = new URLSearchParams({
             league: leagueSelect.value,
@@ -125,7 +125,7 @@ async function loadSchedule(quiet = false) {
     }
 
     if (!quiet) {
-        showMessage("Loading games…");
+        showMessage("Loading games…"); showSkeletons();
     }
 
     try {
@@ -144,6 +144,16 @@ async function loadSchedule(quiet = false) {
         }
     } finally {
     }
+}
+
+function showSkeletons() {
+    gamesSection.replaceChildren(...Array.from({ length: 3 }, () => {
+        const card = document.createElement("div");
+        card.className = "skeleton";
+        card.setAttribute("aria-hidden", "true");
+        card.innerHTML = '<div class="bar"></div><div class="bar short"></div>';
+        return card;
+    }));
 }
 
 function renderGames() {
