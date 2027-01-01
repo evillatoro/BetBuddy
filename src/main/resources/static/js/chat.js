@@ -440,3 +440,211 @@ function eventRow(event) {
   }
   return row;
 }
+
+function connect() {
+  const protocol = location.protocol === "https:" ? "wss" : "ws";
+  const client = stompClient = new Client({
+    brokerURL: `${protocol}://${location.host}/ws`,
+    reconnectDelay: 3000,
+    onConnect: () => {
+      statusEl.textContent = "Connected — you're in this game's chatroom.";
+      sendButton.disabled = false;
+      // Presence first, so the headcount broadcast triggered by
+      // joining the room below reaches us too.
+      client.subscribe(`/topic/games/${roomId}/presence`, (frame) => {
+        const { count } = JSON.parse(frame.body);
+        statusEl.textContent =
+        count === 1
+        ? "Connected — you're the only one in this game's chatroom."
+        : `Connected — ${count} people in this game's chatroom.`;
+      });
+      // Subscribe to this game's topic. Everyone who opens the same
+      // game subscribes to the same topic, so they all see each
+      // other's messages — and no other game's.
+      client.subscribe(`/topic/games/${roomId}`, (frame) => {
+        renderMessage(JSON.parse(frame.body));
+      });
+    },
+    onDisconnect: () => {
+      statusEl.textContent = "Disconnected. Reconnecting…";
+      sendButton.disabled = true;
+    },
+    onStompError: (frame) => {
+      statusEl.textContent = `Chat error: ${frame.headers.message ?? "unknown"}`;
+    },
+  });
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const text = textInput.value.trim();
+    if (!text || !client.connected) {
+      return;
+    }
+    localStorage.setItem("chat-username", usernameInput.value.trim());
+    client.publish({
+      destination: `/app/games/${roomId}/chat`,
+      // Without this header Spring won't convert the JSON body into
+      // the ChatMessageRequest record and silently drops the message.
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username: usernameInput.value.trim(), text }),
+    });
+    textInput.value = "";
+    textInput.focus();
+  });
+
+  client.activate();
+}
+
+function brier(probPct, outcome) {
+  if (probPct == null) return null;
+  const p = probPct / 100;
+  return (p - outcome) ** 2;
+}
+
+function renderRecap() {
+  if (!finalScore || postedScenarios.length === 0) return;
+  const home = Number(finalScore.homeScore);
+  const away = Number(finalScore.awayScore);
+  const outcome = home > away ? 1 : home < away ? 0 : 0.5;
+  document.querySelector("#recap")?.remove();
+  const panel = document.createElement("div");
+  panel.id = "recap";
+  panel.className = "recap";
+  const title = document.createElement("strong");
+  title.textContent = "Postgame recap — how did your model do?";
+  panel.append(title);
+  const note = document.createElement("div");
+  note.textContent = "Brier score: lower is better (0 perfect, 0.25 coin flip).";
+  panel.append(note);
+  for (const sc of postedScenarios) {
+    const row = document.createElement("div");
+    const fmt = (v) => v == null ? "—" : v.toFixed(3);
+    row.textContent =
+      `${sc.username}: you ${fmt(brier(sc.home, outcome))}` +
+      ` · standard ${fmt(brier(sc.std, outcome))}` +
+      ` · market ${fmt(brier(sc.market, outcome))}`;
+    panel.append(row);
+  }
+  messagesEl.prepend(panel);
+}
+
+function renderMessage(message) {
+  if (typeof message.text === "string" && message.text.startsWith("📊SCENARIO|")) {
+    try {
+      const data = JSON.parse(message.text.slice("📊SCENARIO|".length));
+      postedScenarios.push({ username: message.username, ...data });
+      renderRecap();
+    } catch { /* malformed scenario still renders as card/text */ }
+  }
+  if (message.id != null) {
+    if (seenMessageIds.has(message.id)) {
+      return;
+    }
+    seenMessageIds.add(message.id);
+  }
+  messagesEl.querySelector(".empty")?.remove();
+  document.querySelector("#chat-skeleton")?.remove();
+
+  const row = document.createElement("div");
+  row.className = "msg";
+
+  const who = document.createElement("span");
+  who.className = "who";
+  who.textContent = message.username;
+
+  const when = document.createElement("span");
+  when.className = "when";
+  when.textContent = new Date(message.sentAt).toLocaleTimeString([], {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+
+  const body = document.createElement("div");
+  if (message.text.startsWith("📊SCENARIO|")) {
+    body.append(scenarioCard(message.text.slice("📊SCENARIO|".length)));
+  } else {
+    body.textContent = message.text;
+  }
+
+  row.append(who, when, body);
+  const nearBottom = messagesEl.scrollHeight - messagesEl.scrollTop
+      - messagesEl.clientHeight < 120;
+  const mine = message.username === usernameInput.value.trim();
+  messagesEl.append(row);
+  if (nearBottom || mine) {
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+    hideNewPill();
+  } else if (activeTab === "chat") {
+    unreadBelow += 1;
+    showNewPill();
+  }
+  if (activeTab !== "chat") {
+    chatTabButton.classList.add("has-new");
+  }
+}
+
+let unreadBelow = 0;
+const newPill = document.createElement("button");
+newPill.className = "new-messages-pill";
+newPill.hidden = true;
+newPill.addEventListener("click", () => {
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+  hideNewPill();
+});
+messagesEl.parentElement.append(newPill);
+function showNewPill() {
+  newPill.textContent = `↓ ${unreadBelow} new`;
+  newPill.hidden = false;
+}
+function hideNewPill() { unreadBelow = 0; newPill.hidden = true; }
+messagesEl.addEventListener("scroll", () => {
+  if (messagesEl.scrollHeight - messagesEl.scrollTop
+      - messagesEl.clientHeight < 120) hideNewPill();
+});
+
+function scenarioCard(json) {
+  const card = document.createElement("div");
+  card.className = "scenario-card";
+  let data;
+  try { data = JSON.parse(json); } catch { card.textContent = json; return card; }
+  const head = document.createElement("div");
+  head.className = "scenario-head";
+  head.textContent = `📊 My model: home ${data.home}% (fair ${data.fair})`
+  + (data.market != null ? ` vs market ${data.market}%` : "")
+  + ` · standard ${data.std}%`;
+  card.append(head);
+  const table = document.createElement("table");
+  const header = table.insertRow();
+  ["Factor", "Fact", "My weight"].forEach((t) => {
+    const th = document.createElement("th"); th.textContent = t; header.append(th);
+  });
+  (data.factors ?? []).forEach((f) => {
+    const row = table.insertRow();
+    if (f.weight !== 1) row.className = "scenario-belief";
+    [f.name, String(f.fact), f.weight.toFixed(1) + "×"].forEach((t) => {
+      const td = row.insertCell(); td.textContent = t;
+    });
+  });
+  card.append(table);
+  const share = document.createElement("button");
+  share.type = "button";
+  share.className = "scenario-share";
+  share.textContent = "Share";
+  share.addEventListener("click", async () => {
+    const text = `${title ?? "BetBuddy"} — my model: home ${data.home}%`
+      + (data.market != null ? ` vs market ${data.market}%` : "")
+      + ` · standard ${data.std}%. Disagreement, made visible.`;
+    const url = location.href;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: "BetBuddy scenario", text, url });
+      } else {
+        await navigator.clipboard.writeText(text + " " + url);
+        share.textContent = "Copied";
+        setTimeout(() => { share.textContent = "Share"; }, 2000);
+      }
+    } catch { /* user cancelled share sheet */ }
+  });
+  card.append(share);
+  return card;
+}
