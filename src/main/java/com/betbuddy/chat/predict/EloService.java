@@ -70,7 +70,7 @@ public class EloService {
 
     private CachedRatings buildRatings(League league) {
         Map<String, Double> ratings = new HashMap<>();
-        Map<String, Integer> games = new HashMap<>();
+        Map<String, Integer> gamesCounted = new HashMap<>();
         LocalDate today = LocalDate.now();
         for (int daysAgo = LOOKBACK_DAYS; daysAgo >= 1; daysAgo--) {
             List<GameSchedule> games;
@@ -80,10 +80,10 @@ public class EloService {
                 continue; // one bad day should not sink the whole build
             }
             for (GameSchedule game : games) {
-                applyResult(ratings, games, game);
+                applyResult(ratings, gamesCounted, game);
             }
         }
-        return new CachedRatings(ratings, games, Instant.now());
+        return new CachedRatings(ratings, gamesCounted, Instant.now());
     }
 
     private void applyResult(Map<String, Double> ratings,
