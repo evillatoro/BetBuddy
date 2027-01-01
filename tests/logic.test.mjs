@@ -1,5 +1,5 @@
 import test from "node:test"; import assert from "node:assert"; import fs from "node:fs";
-import { I18N, t } from "../src/main/resources/static/js/i18n.js";
+import { I18N, t, translateStatus, translateEventText } from "../src/main/resources/static/js/i18n.js";
 const main=fs.readFileSync("src/main/resources/static/js/main.js","utf8");
 const chat=fs.readFileSync("src/main/resources/static/js/chat.js","utf8");
 function extract(src,name){const i=src.indexOf(`function ${name}`);let d=0,j=src.indexOf("{",i);for(let k=j;k<src.length;k++){if(src[k]==="{")d++;if(src[k]==="}"&&--d===0)return src.slice(i,k+1);}throw new Error(name);}
@@ -134,4 +134,149 @@ test("pinFeatured with no/unknown featured leaves list untouched",()=>{
   assert.deepEqual(pinFeatured(games,null),{featured:null,rest:games});
   assert.deepEqual(pinFeatured(games,"missing"),{featured:null,rest:games});
   assert.deepEqual(pinFeatured([],"a"),{featured:null,rest:[]});
+});
+
+// Regression: scenario-label code once landed in predictRow(), where
+// `card` is undefined. Module init crashed before the new-messages
+// pill existed, so loadHistory threw after rendering message #1 and
+// only one history message ever showed.
+const document={
+  createElement(tag){
+    const el={tag,children:[],dataset:{},style:{},
+      append(...kids){this.children.push(...kids);},
+      prepend(...kids){this.children.unshift(...kids);},
+      addEventListener(){},
+      setAttribute(){},
+      classList:{add(){},remove(){},toggle(){}},
+      querySelector(){return null;},
+      closest(){return null;},
+      insertRow(){const row=document.createElement("tr");this.children.push(row);return row;},
+      insertCell(){const cell=document.createElement("td");this.children.push(cell);return cell;}};
+    return el;
+  },
+  querySelector(){return null;},
+  querySelectorAll(){return [];},
+};
+const translateFactorName=(name)=>name;
+const remixScenario=()=>{};
+const predictRow=eval(`(${extract(chat,"predictRow")})`);
+const scenarioCard=eval(`(${extract(chat,"scenarioCard")})`);
+test("predictRow builds a slider row without throwing",()=>{
+  const parent=document.createElement("div");
+  predictRow(parent,"factorHomeAdvantage",2.5,0,6,0.5,(v)=>v,()=>{});
+  assert.equal(parent.children.length,1);
+  assert.equal(parent.children[0].className,"predict-row");
+});
+test("scenarioCard carries the username scenario label",()=>{
+  const card=scenarioCard(JSON.stringify({
+    home:73.5,fair:-278,market:86,std:73.5,
+    factors:[{name:"Home advantage",fact:2.5,weight:2}],
+  }),"eddie");
+  assert.equal(card.children[0].className,"scenario-label");
+  assert.equal(card.children[0].textContent,"eddie · scenario");
+});
+
+
+// --- Crash audit regressions ---------------------------------------
+// Startup must run after all module consts exist; a sync init throw
+// previously left history/timeline running against TDZ consts.
+test("chat startup is after pill/icons/predict init, no static STOMP import",()=>{
+  const startup=chat.lastIndexOf("loadHistory, connect, startScoreboard, startTimeline");
+  assert.ok(startup>chat.indexOf("const newPill"));
+  assert.ok(startup>chat.indexOf("const EVENT_ICONS"));
+  assert.ok(startup>chat.indexOf("const predictWeightSliders"));
+  assert.ok(!chat.includes('import { Client }'));
+  assert.ok(chat.includes('await import('));
+});
+test("weightPhrase tolerates malformed weights",()=>{
+  assert.equal(weightPhrase(undefined),t("weightStandardRest"));
+  assert.equal(weightPhrase("x"),t("weightStandardRest"));
+  assert.equal(weightPhrase("2"),t("weightTwice"));
+});
+const americanOdds=eval(`(${extract(chat,"americanOdds")})`);
+const impliedProb=eval(`(${extract(chat,"impliedProb")})`);
+test("odds helpers stay finite on edge input",()=>{
+  assert.ok(Number.isFinite(americanOdds(0)));
+  assert.ok(Number.isFinite(americanOdds(1)));
+  assert.ok(Number.isFinite(americanOdds(NaN)));
+  assert.equal(impliedProb(0),null);
+  assert.equal(impliedProb("x"),null);
+  assert.equal(impliedProb(-100),0.5);
+});
+test("scenarioCard tolerates null/malformed payloads",()=>{
+  assert.doesNotThrow(()=>scenarioCard("null","eddie"));
+  assert.doesNotThrow(()=>scenarioCard("not json","eddie"));
+  const card=scenarioCard(JSON.stringify({
+    home:60,fair:-150,market:null,std:55,
+    factors:[null,{name:"Home advantage",fact:2.5,weight:"x"},
+             {name:"Key injuries",fact:1,weight:2}],
+  }),"eddie");
+  assert.equal(card.children[0].className,"scenario-label");
+});
+test("i18n translators tolerate non-strings",()=>{
+  assert.equal(translateStatus(123),123);
+  assert.equal(translateStatus(null),null);
+  assert.equal(translateEventText(123),123);
+  assert.equal(translateEventText(null),null);
+});
+
+// Timeline/history with fake DOM + fetch.
+const league="college-football";
+const EVENT_ICONS={score:"x"};
+const activeTab="chat";
+let knownEventCount=0;
+let lastEvents=null;
+const timelineTabButton=document.createElement("button");
+const timelineEmptyEl={hidden:false};
+const timelineListEl={rows:[],replaceChildren(...rows){this.rows=rows;}};
+const quoteTimelineEvent=()=>{};
+const eventRow=eval(`(${extract(chat,"eventRow")})`);
+const renderTimeline=eval(`(${extract(chat,"renderTimeline")})`);
+test("renderTimeline tolerates non-array and malformed events",()=>{
+  assert.doesNotThrow(()=>renderTimeline(null));
+  assert.doesNotThrow(()=>renderTimeline({error:"x"}));
+  renderTimeline([null,{kind:"score",text:"TD",period:1,clock:"1:00"},42,{}]);
+  assert.equal(timelineListEl.rows.length,2);
+  assert.equal(timelineEmptyEl.hidden,true);
+  assert.doesNotThrow(()=>eventRow(null));
+  assert.doesNotThrow(()=>eventRow({text:123,team:"Georgia"}));
+});
+
+const seenMessageIds=new Set();
+const postedScenarios=[];
+let finalScore=null;
+const renderRecap=()=>{};
+const getLang=()=>"en";
+const usernameInput={value:"eddie"};
+const chatTabButton=document.createElement("button");
+let unreadBelow=0;
+const showNewPill=()=>{};
+const hideNewPill=()=>{unreadBelow=0;};
+const messagesEl={
+  children:[],scrollHeight:100,scrollTop:100,clientHeight:100,
+  append(row){this.children.push(row);},
+  querySelector(){return null;},
+};
+const renderMessage=eval(`(${extract(chat,"renderMessage")})`);
+test("renderMessage tolerates malformed messages, dedupes scenarios",()=>{
+  assert.doesNotThrow(()=>renderMessage(null));
+  assert.doesNotThrow(()=>renderMessage({id:1,username:"a",text:null,sentAt:"junk"}));
+  const scenario={id:2,username:"eddie",sentAt:Date.now(),
+    text:'📊SCENARIO|{"home":60,"fair":-150,"market":55,"std":58,"factors":[]}'};
+  renderMessage(scenario);
+  renderMessage(scenario); // history/live overlap
+  assert.equal(postedScenarios.length,1);
+});
+const roomId="401874342";
+const fetch=async()=>({ok:true,json:async()=>[
+  {id:10,username:"a",text:"one",sentAt:Date.now()},
+  null,
+  {id:11,username:"b",text:null,sentAt:"junk"},
+  {id:12,username:"c",text:"three",sentAt:Date.now()},
+]});
+const loadHistory=eval(`(async ${extract(chat,"loadHistory")})`);
+test("loadHistory renders past malformed messages",async()=>{
+  const before=messagesEl.children.length;
+  await loadHistory();
+  assert.equal(messagesEl.children.length,before+3);
 });
