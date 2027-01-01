@@ -615,7 +615,9 @@ public class EspnClient {
                 home == null || home.team() == null ? null : home.team().color(),
                 away == null || away.team() == null ? null : away.team().color(),
                 rank(home),
-                rank(away)
+                rank(away),
+                home == null || home.team() == null ? null : home.team().abbreviation(),
+                away == null || away.team() == null ? null : away.team().abbreviation()
         );
     }
 
