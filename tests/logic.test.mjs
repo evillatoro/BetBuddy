@@ -135,3 +135,36 @@ test("pinFeatured with no/unknown featured leaves list untouched",()=>{
   assert.deepEqual(pinFeatured(games,"missing"),{featured:null,rest:games});
   assert.deepEqual(pinFeatured([],"a"),{featured:null,rest:[]});
 });
+
+// Regression: scenario-label code once landed in predictRow(), where
+// `card` is undefined. Module init crashed before the new-messages
+// pill existed, so loadHistory threw after rendering message #1 and
+// only one history message ever showed.
+const document={
+  createElement(tag){
+    const el={tag,children:[],dataset:{},style:{},
+      append(...kids){this.children.push(...kids);},
+      addEventListener(){},
+      insertRow(){const row=document.createElement("tr");this.children.push(row);return row;},
+      insertCell(){const cell=document.createElement("td");this.children.push(cell);return cell;}};
+    return el;
+  },
+};
+const translateFactorName=(name)=>name;
+const remixScenario=()=>{};
+const predictRow=eval(`(${extract(chat,"predictRow")})`);
+const scenarioCard=eval(`(${extract(chat,"scenarioCard")})`);
+test("predictRow builds a slider row without throwing",()=>{
+  const parent=document.createElement("div");
+  predictRow(parent,"factorHomeAdvantage",2.5,0,6,0.5,(v)=>v,()=>{});
+  assert.equal(parent.children.length,1);
+  assert.equal(parent.children[0].className,"predict-row");
+});
+test("scenarioCard carries the username scenario label",()=>{
+  const card=scenarioCard(JSON.stringify({
+    home:73.5,fair:-278,market:86,std:73.5,
+    factors:[{name:"Home advantage",fact:2.5,weight:2}],
+  }),"eddie");
+  assert.equal(card.children[0].className,"scenario-label");
+  assert.equal(card.children[0].textContent,"eddie · scenario");
+});
