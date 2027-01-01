@@ -192,33 +192,28 @@
   .prob-fill.market { background: var(--market); }
   .prob-fill.standard { background: var(--standard); }
   .prob-fill.yours { background: var(--yours); }
-  main { position: relative; }
-  .settings { position: absolute; top: 12px; right: 16px; }
-  #settings-button { border: none; background: none; font-size: 1.3rem; cursor: pointer; padding: 4px; }
-  #settings-menu { position: absolute; right: 0; top: 2.2rem; z-index: 10;
-    background: var(--card); border: 1px solid var(--border);
-    border-radius: 10px; padding: 0.8rem; box-shadow: 0 4px 16px #0002; }
-  #settings-menu label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
-  #settings-menu select { font: inherit; font-size: 16px; padding: 9px 12px;
-    border: 1px solid var(--border); border-radius: 8px;
-    background: var(--card); color: var(--text); }
+  .page-header { display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 12px; flex-wrap: nowrap; }
+  .page-header h1 { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  .lang-toggle { display: inline-flex; flex: none; border: 1px solid var(--border);
+    border-radius: 999px; overflow: hidden; }
+  .lang-toggle button { background: transparent; border: none; border-radius: 0;
+    color: var(--muted); padding: 6px 12px; font-weight: 700; cursor: pointer; }
+  .lang-toggle button.active, .lang-toggle button[aria-pressed="true"] {
+    background: var(--accent); color: var(--on-accent); }
+  .page-header { flex: none; }
 </style>
 </head>
 <body>
 <main>
-  <div class="settings">
-    <button id="settings-button" type="button" data-i18n-aria="settings" aria-label="Settings">⚙️</button>
-    <div id="settings-menu" hidden>
-      <label><span data-i18n="language">Language</span>
-        <select id="language">
-          <option value="en">English</option>
-          <option value="es">Español</option>
-        </select>
-      </label>
+  <a class="back" href="index.html" data-i18n="allGames">← All games</a>
+  <div class="page-header">
+    <h1 id="title">Game chat</h1>
+    <div class="lang-toggle" role="group" data-i18n-aria="language" aria-label="Language">
+      <button type="button" data-lang="en" aria-pressed="true" class="active">EN</button>
+      <button type="button" data-lang="es" aria-pressed="false">ES</button>
     </div>
   </div>
-  <a class="back" href="index.html" data-i18n="allGames">← All games</a>
-  <h1 id="title">Game chat</h1>
   <p id="status" data-i18n="connecting">Connecting…</p>
 
   <section id="scoreboard" aria-live="polite" hidden>

@@ -68,13 +68,6 @@ function renderStatus() {
       ? t("chatError", { message: chatErrorMessage ?? t("unknown") }) :
     t("connecting");
 }
-const settingsMenu = document.querySelector("#settings-menu");
-document.querySelector("#settings-button").addEventListener("click", () => {
-  settingsMenu.hidden = !settingsMenu.hidden;
-});
-document.addEventListener("click", (event) => {
-  if (!event.target.closest(".settings")) settingsMenu.hidden = true;
-});
 initI18n(() => {
   applyTitle();
   renderStatus();

@@ -79,12 +79,15 @@
     align-self: center; animation: live-pulse 1.6s ease-in-out infinite; }
   @keyframes live-pulse { 50% { opacity: 0.35; } }
   input, select { font-size: 16px; }
-  main { position: relative; }
-  .settings { position: absolute; top: 0; right: 0; }
-  #settings-button { border: none; background: none; font-size: 1.3rem; cursor: pointer; }
-  #settings-menu { position: absolute; right: 0; top: 2.2rem; z-index: 10;
-    background: var(--card); border: 1px solid var(--border);
-    border-radius: 10px; padding: 0.8rem; box-shadow: 0 4px 16px #0002; }
+  .page-header { display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 12px; flex-wrap: nowrap; }
+  .page-header h1 { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  .lang-toggle { display: inline-flex; flex: none; border: 1px solid var(--border);
+    border-radius: 999px; overflow: hidden; }
+  .lang-toggle button { background: transparent; border: none; border-radius: 0;
+    color: var(--muted); padding: 6px 12px; font-weight: 700; cursor: pointer; }
+  .lang-toggle button.active, .lang-toggle button[aria-pressed="true"] {
+    background: var(--accent); color: var(--on-accent); }
   .skeleton { border-radius: 12px; padding: 1rem; margin-bottom: 0.8rem;
     background: var(--card); border: 1px solid var(--border); }
   .skeleton .bar { height: 1rem; border-radius: 6px; margin: 0.5rem 0;
@@ -112,18 +115,13 @@
     <p class="splash-tagline" data-i18n="tagline">Disagreement, made visible.</p>
 </div>
 <main>
-    <div class="settings">
-        <button id="settings-button" type="button" data-i18n-aria="settings" aria-label="Settings">⚙️</button>
-        <div id="settings-menu" hidden>
-            <label><span data-i18n="language">Language</span>
-                <select id="language">
-                    <option value="en">English</option>
-                    <option value="es">Español</option>
-                </select>
-            </label>
+    <div class="page-header">
+        <h1 id="heading">College Football Schedule</h1>
+        <div class="lang-toggle" role="group" data-i18n-aria="language" aria-label="Language">
+            <button type="button" data-lang="en" aria-pressed="true" class="active">EN</button>
+            <button type="button" data-lang="es" aria-pressed="false">ES</button>
         </div>
     </div>
-    <h1 id="heading">College Football Schedule</h1>
 
     <div class="controls">
         <label>
