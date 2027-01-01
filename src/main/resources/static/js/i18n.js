@@ -364,7 +364,7 @@ const STATUS_ES = [
   [/^Half Time$/i, "Medio tiempo"],
 ];
 export function translateStatus(status) {
-  if (!status || currentLang !== "es") return status;
+  if (typeof status !== "string" || !status || currentLang !== "es") return status;
   for (const [pattern, replacement] of STATUS_ES) {
     if (pattern.test(status.trim())) return status.trim().replace(pattern, replacement);
   }
@@ -395,7 +395,7 @@ const EVENT_ES = [
   [/\bfrom\b/g, "de"],
 ];
 export function translateEventText(text) {
-  if (!text || currentLang !== "es") return text;
+  if (typeof text !== "string" || !text || currentLang !== "es") return text;
   return EVENT_ES.reduce((acc, [pattern, replacement]) =>
     acc.replace(pattern, replacement), text);
 }
