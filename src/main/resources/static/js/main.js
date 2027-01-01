@@ -221,6 +221,27 @@ function groupGamesByDay(games) {
     return groups;
 }
 
+// Highest-scoring game that is not final/postponed, or null.
+// Applies in every mode: browse, grouped browse, and search.
+function pickFeaturedId(games) {
+    const candidates = games.filter((g) => gamePhase(g) < 2);
+    return candidates.length
+        ? candidates.reduce((best, g) =>
+            featuredScore(g) > featuredScore(best) ? g : best).id
+        : null;
+}
+
+// Split out the featured game so it can pin to the top while the
+// rest keep their incoming (kickoff) order for date grouping.
+// Pure, for tests.
+function pinFeatured(games, id) {
+    const featured = id ? games.find((g) => g.id === id) ?? null : null;
+    return {
+        featured,
+        rest: featured ? games.filter((g) => g.id !== id) : games,
+    };
+}
+
 function dayHeading(game) {
     if (!game.kickoff) return t("tbd");
     return new Intl.DateTimeFormat(getLang() === "es" ? "es" : undefined, {
@@ -284,28 +305,24 @@ function renderGames() {
       game.awayTeam?.toLowerCase().includes(ALIASES[filter]))))
         .sort((a, b) => (searching ? 0 : gamePhase(a) - gamePhase(b))
             || new Date(a.kickoff) - new Date(b.kickoff));
-    const featuredCandidates = games.filter((g) => gamePhase(g) < 2);
-    featuredId = (!searching && featuredCandidates.length)
-        ? featuredCandidates.reduce((best, g) =>
-            featuredScore(g) > featuredScore(best) ? g : best).id
-        : null;
+    featuredId = pickFeaturedId(games);
     // Group by actual kickoff day whenever the list spans days
     // (search always; browse when a postponed game moved dates).
     // Grouped lists sort by kickoff only, so a rescheduled game
-    // sits under its new date, not the planned one.
+    // sits under its new date, not the planned one. The featured
+    // game always pins above the groups; its card meta already
+    // shows its full kickoff date, so it needs no heading.
     const grouped = searching || groupGamesByDay(games).length > 1;
     if (grouped) {
         games.sort((a, b) =>
             (a.kickoff ? new Date(a.kickoff) : Infinity)
             - (b.kickoff ? new Date(b.kickoff) : Infinity));
-    } else {
-        games.sort((a, b) =>
-            (b.id === featuredId) - (a.id === featuredId));
     }
+    const { featured, rest } = pinFeatured(games, featuredId);
 
     if (grouped) {
-        const children = [];
-        for (const [, dayGames] of groupGamesByDay(games)) {
+        const children = featured ? [gameCard(featured)] : [];
+        for (const [, dayGames] of groupGamesByDay(rest)) {
             const headingEl = document.createElement("h2");
             headingEl.className = "date-heading";
             headingEl.textContent = dayHeading(dayGames[0]);
@@ -313,7 +330,8 @@ function renderGames() {
         }
         gamesSection.replaceChildren(...children);
     } else {
-        gamesSection.replaceChildren(...games.map(gameCard));
+        gamesSection.replaceChildren(
+            ...[featured, ...rest].filter(Boolean).map(gameCard));
     }
     loadChatCounts();
 

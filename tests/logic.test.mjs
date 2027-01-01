@@ -95,3 +95,43 @@ test("postponed strings EN ES",()=>{
   assert.ok(t("postponedNewKickoff",{date:"sáb"},"es").includes("sáb"));
   assert.ok(t("postponedTbd",{},"es").length>0);
 });
+
+const pickFeaturedId=eval(`(${extract(main,"pickFeaturedId")})`);
+const pinFeatured=eval(`(${extract(main,"pinFeatured")})`);
+test("pickFeaturedId picks best non-final game, null when none",()=>{
+  chatCounts={};
+  assert.equal(pickFeaturedId([
+    {id:"a",phase:1},
+    {id:"b",homeRank:1,awayRank:8,phase:1},
+    {id:"c",homeRank:2,phase:1},
+  ]),"b");
+  // Final/postponed never featured, even if ranked.
+  assert.equal(pickFeaturedId([
+    {id:"a",homeRank:1,awayRank:2,phase:2},
+    {id:"b",homeRank:1,awayRank:2,phase:3},
+    {id:"c",phase:1},
+  ]),"c");
+  assert.equal(pickFeaturedId([{id:"a",phase:2}]),null);
+  assert.equal(pickFeaturedId([]),null);
+});
+test("pinFeatured pins featured, rest keep order for date grouping",()=>{
+  const games=[
+    {id:"early",kickoff:"2027-01-01T17:00:00",phase:1},
+    {id:"same-day",kickoff:"2027-01-01T21:00:00",phase:1},
+    {id:"featured",kickoff:"2027-01-02T21:00:00",phase:1},
+    {id:"later",kickoff:"2027-01-08T21:00:00",phase:1},
+  ];
+  const {featured,rest}=pinFeatured(games,"featured");
+  assert.equal(featured.id,"featured");
+  assert.deepEqual(rest.map(g=>g.id),["early","same-day","later"]);
+  const groups=groupGamesByDay(rest);
+  assert.equal(groups.length,2);
+  assert.deepEqual(groups[0][1].map(g=>g.id),["early","same-day"]);
+  assert.deepEqual(groups[1][1].map(g=>g.id),["later"]);
+});
+test("pinFeatured with no/unknown featured leaves list untouched",()=>{
+  const games=[{id:"a"},{id:"b"}];
+  assert.deepEqual(pinFeatured(games,null),{featured:null,rest:games});
+  assert.deepEqual(pinFeatured(games,"missing"),{featured:null,rest:games});
+  assert.deepEqual(pinFeatured([],"a"),{featured:null,rest:[]});
+});
