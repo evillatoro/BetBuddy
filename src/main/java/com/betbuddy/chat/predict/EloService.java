@@ -51,7 +51,9 @@ public class EloService {
     /** Build all leagues in the background once the app is up. */
     @EventListener(ApplicationReadyEvent.class)
     public void warmCache() {
-        Thread.ofVirtual().start(this::refreshAll);
+        Thread warmUp = new Thread(this::refreshAll, "elo-warm-up");
+        warmUp.setDaemon(true);
+        warmUp.start();
     }
 
     /** Keep the cache warm so TTL expiry never lands on a user. */
