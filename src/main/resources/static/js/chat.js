@@ -569,8 +569,13 @@ function renderMessage(message) {
   }
 
   row.append(who, when, body);
+  const nearBottom = messagesEl.scrollHeight - messagesEl.scrollTop
+      - messagesEl.clientHeight < 120;
+  const mine = message.username === usernameInput.value.trim();
   messagesEl.append(row);
-  messagesEl.scrollTop = messagesEl.scrollHeight;
+  if (nearBottom || mine) {
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
   if (activeTab !== "chat") {
     chatTabButton.classList.add("has-new");
   }
