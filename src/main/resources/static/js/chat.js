@@ -682,5 +682,25 @@ function scenarioCard(json) {
     });
   });
   card.append(table);
+  const share = document.createElement("button");
+  share.type = "button";
+  share.className = "scenario-share";
+  share.textContent = "Share";
+  share.addEventListener("click", async () => {
+    const text = `${title ?? "BetBuddy"} — my model: home ${data.home}%`
+      + (data.market != null ? ` vs market ${data.market}%` : "")
+      + ` · standard ${data.std}%. Disagreement, made visible.`;
+    const url = location.href;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: "BetBuddy scenario", text, url });
+      } else {
+        await navigator.clipboard.writeText(text + " " + url);
+        share.textContent = "Copied";
+        setTimeout(() => { share.textContent = "Share"; }, 2000);
+      }
+    } catch { /* user cancelled share sheet */ }
+  });
+  card.append(share);
   return card;
 }
