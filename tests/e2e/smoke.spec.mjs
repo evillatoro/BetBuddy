@@ -136,6 +136,10 @@ test("remix shows My scenario chip and restores my weights", async ({ page }) =>
   await page.locator(".scenario-card").click();
   await expect(page.locator("#predict")).toBeVisible();
   await expect(page.locator("#predict-remix")).toContainText("eddie");
+  const remixName = page.locator("#predict-remix .remix-username");
+  await expect(remixName).toHaveText("eddie's");
+  await expect(remixName).toHaveCSS("color", "rgb(251, 191, 36)");
+  await expect(remixName).toHaveCSS("font-weight", "700");
   await expect(homeWeight).toHaveValue("2");
   const chip = page.locator("#my-scenario-chip");
   await expect(chip).toBeVisible();
