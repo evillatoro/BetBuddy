@@ -448,15 +448,22 @@ public class EspnClient {
                 ? null
                 : competition.status().type();
 
+        String status = type == null ? null
+                : statusLabel(type.name(), type.detail(), type.description());
+        boolean postponedOrCancelled = isPostponedOrCancelled(status);
         return new GameScore(
                 gameId,
                 summaryTeamName(home),
                 summaryTeamName(away),
                 home == null ? null : scoreText(home.score()),
                 away == null ? null : scoreText(away.score()),
-                type == null ? null : type.detail(),
-                type == null ? null : type.state(),
-                type != null && Boolean.TRUE.equals(type.completed())
+                status,
+                // A postponed game has not been played: keep it "pre"
+                // so chat/Predict stay open and no recap is graded.
+                postponedOrCancelled ? "pre"
+                        : type == null ? null : type.state(),
+                !postponedOrCancelled && type != null
+                        && Boolean.TRUE.equals(type.completed())
         );
     }
 
@@ -681,6 +688,41 @@ public class EspnClient {
                 : competitor.team().displayName();
     }
 
+
+    /**
+     * Canonical status label. ESPN's detail for a postponed game is
+     * not reliable (it may show the new date or "Postponed"), but
+     * type.name is ("STATUS_POSTPONED"), so normalize from the name
+     * and fall back to detail/description for everything else.
+     */
+    static String statusLabel(String name, String detail, String description) {
+        String n = name == null ? "" : name.toUpperCase(Locale.ROOT);
+        if (n.contains("POSTPONED")) return "Postponed";
+        if (n.contains("CANCEL")) return "Cancelled";
+        if (detail != null && !detail.isBlank()) return detail;
+        if (description != null && !description.isBlank()) return description;
+        return name;
+    }
+
+    static boolean isPostponedOrCancelled(String status) {
+        return status != null
+                && (status.equalsIgnoreCase("Postponed")
+                || status.equalsIgnoreCase("Cancelled"));
+    }
+
+    private static String statusLabel(EspnScoreboardResponse.Event event,
+                                      EspnScoreboardResponse.Competition competition) {
+        // Status appears at event level and inside the competition;
+        // either may be the only one present.
+        EspnScoreboardResponse.StatusType type =
+                event.status() != null && event.status().type() != null
+                        ? event.status().type()
+                        : competition != null && competition.status() != null
+                                ? competition.status().type() : null;
+        return type == null ? null
+                : statusLabel(type.name(), type.detail(), type.description());
+    }
+
     private GameSchedule toGameSchedule(EspnScoreboardResponse.Event event) {
         EspnScoreboardResponse.Competition competition =
                 (event.competitions() == null || event.competitions().isEmpty())
@@ -695,10 +737,10 @@ public class EspnClient {
                 event.id(),
                 event.name(),
                 event.shortName(),
+                // ESPN moves event.date to the rescheduled kickoff, so
+                // grouping/sorting by kickoff uses the actual date.
                 parseKickoff(event.date()),
-                event.status() == null || event.status().type() == null
-                        ? null
-                        : event.status().type().detail(),
+                statusLabel(event, competition),
                 teamName(home),
                 teamName(away),
                 home == null ? null : scoreText(home.score()),
