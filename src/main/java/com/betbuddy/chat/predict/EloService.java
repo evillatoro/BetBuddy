@@ -111,10 +111,6 @@ public class EloService {
                 applyResult(ratings, gamesCounted, game);
             }
         }
-            for (GameSchedule game : games) {
-                applyResult(ratings, gamesCounted, game);
-            }
-        }
         return new CachedRatings(ratings, gamesCounted, Instant.now());
     }
 
