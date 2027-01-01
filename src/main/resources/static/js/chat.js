@@ -497,8 +497,33 @@ function renderTimeline(events) {
   timelineListEl.replaceChildren(...[...events].reverse().map(eventRow));
 }
 
+// Clicking a timeline event quotes it in the chat composer so
+// users can reference the exact play without retyping it. The
+// label prefix follows the UI language; the event text itself
+// is quoted as-is.
+function quoteTimelineEvent(event, whenText) {
+  const parts = [whenText,
+    event.team ? `${event.team} — ${event.text}` : event.text,
+    event.awayScore != null && event.homeScore != null
+      ? `${event.awayScore}–${event.homeScore}` : null,
+  ].filter(Boolean);
+  const draft = textInput.value.trim();
+  const max = Number(textInput.maxLength) > 0 ? Number(textInput.maxLength) : 500;
+  let quote = t("timelineQuote", { event: parts.join(" · ") });
+  if (quote.length + draft.length > max) {
+    quote = quote.slice(0, Math.max(0, max - draft.length - 1)) + " ";
+  }
+  textInput.value = draft ? quote + draft : quote;
+  showTab("chat");
+  textInput.focus();
+  textInput.setSelectionRange(textInput.value.length, textInput.value.length);
+}
+
 function eventRow(event) {
   const row = document.createElement("li");
+  row.title = t("timelineQuoteHint");
+  row.tabIndex = 0;
+  row.setAttribute("role", "button");
 
   const icon = document.createElement("span");
   icon.className = "icon";
@@ -524,6 +549,13 @@ function eventRow(event) {
     scoreAfter.textContent = `${event.awayScore}–${event.homeScore}`;
     row.append(scoreAfter);
   }
+  row.addEventListener("click", () => quoteTimelineEvent(event, when.textContent));
+  row.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      quoteTimelineEvent(event, when.textContent);
+    }
+  });
   return row;
 }
 

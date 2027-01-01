@@ -116,7 +116,9 @@
     #timeline-list li {
       display: flex; gap: 10px; padding: 8px 0;
       border-top: 1px solid var(--border);
+      cursor: pointer;
     }
+    #timeline-list li:hover { background: var(--bubble, var(--card)); }
     #timeline-list li:first-child { border-top: none; }
     #timeline-list .icon { flex: 0 0 auto; }
     #timeline-list .when {
