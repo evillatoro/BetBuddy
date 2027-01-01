@@ -100,16 +100,19 @@ public class EloService {
     private CachedRatings buildRatings(League league) {
         Map<String, Double> ratings = new HashMap<>();
         Map<String, Integer> gamesCounted = new HashMap<>();
-        java.time.YearMonth current = java.time.YearMonth.now();
-        int monthsBack = LOOKBACK_DAYS / 30 + 1;
-        for (int i = monthsBack; i >= 0; i--) {
-            List<GameSchedule> monthGames;
+        // Daily queries, not month form: dates=YYYYMM returns a
+        // capped subset for college football (verified 2026-12-31:
+        // Georgia 0 games, BYU 6). Slow, but warm-up runs it in the
+        // background so users never wait on it.
+        LocalDate today = LocalDate.now();
+        for (int daysAgo = LOOKBACK_DAYS; daysAgo >= 1; daysAgo--) {
+            List<GameSchedule> games;
             try {
-                monthGames = client.getGamesInMonth(league, current.minusMonths(i));
+                games = client.getGamesOn(league, today.minusDays(daysAgo), 90);
             } catch (RuntimeException e) {
-                continue; // one bad month should not sink the whole build
+                continue; // one bad day should not sink the whole build
             }
-            for (GameSchedule game : monthGames) {
+            for (GameSchedule game : games) {
                 applyResult(ratings, gamesCounted, game);
             }
         }
