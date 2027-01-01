@@ -31,7 +31,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @Service
 public class EloService {
 
-    private static final int LOOKBACK_DAYS = 120;
+    private static final int LOOKBACK_DAYS = 240;
     private static final Duration CACHE_TTL = Duration.ofHours(12);
 
     private static final Logger log = LoggerFactory.getLogger(EloService.class);
@@ -180,9 +180,9 @@ public class EloService {
             return;
         }
         double homeRating = ratings.getOrDefault(
-                game.homeTeam(), EloCalculator.DEFAULT_RATING);
+                game.homeTeam(), priorFor(game.homeRank()));
         double awayRating = ratings.getOrDefault(
-                game.awayTeam(), EloCalculator.DEFAULT_RATING);
+                game.awayTeam(), priorFor(game.awayRank()));
         double score = home > away ? 1.0 : home < away ? 0.0 : 0.5;
         double[] updated = EloCalculator.update(homeRating, awayRating, score,
                         Math.abs(home - away), kFor(league));
@@ -190,6 +190,19 @@ public class EloService {
         ratings.put(game.awayTeam(), updated[1]);
         games.merge(game.homeTeam(), 1, Integer::sum);
         games.merge(game.awayTeam(), 1, Integer::sum);
+    }
+
+    /**
+     * Preseason prior: ranked teams start above 1500 so elite
+     * programs do not have to earn their reputation from scratch
+     * every replay. #1 seeds 1750, #25 seeds 1510, unranked 1500.
+     * Independent of market odds by design.
+     */
+    static double priorFor(Integer rank) {
+        if (rank == null || rank < 1 || rank > 25) {
+            return EloCalculator.DEFAULT_RATING;
+        }
+        return EloCalculator.DEFAULT_RATING + (26 - rank) * 10.0;
     }
 
     /** College seasons are short, so ratings must move faster. */
