@@ -392,7 +392,23 @@ leagueSelect.addEventListener("change", () => {
         }, 30000);
     }
 });
-filterInput.addEventListener("input", renderGames);
+filterInput.addEventListener("input", () => { savePrefs(); renderGames(); });
+
+function savePrefs() {
+    try {
+        localStorage.setItem("betbuddy-prefs", JSON.stringify({
+            league: leagueSelect.value, mode: modeSelect.value,
+            filter: filterInput.value }));
+    } catch { /* private mode */ }
+}
+leagueSelect.addEventListener("change", savePrefs);
+modeSelect.addEventListener("change", savePrefs);
+try {
+    const prefs = JSON.parse(localStorage.getItem("betbuddy-prefs") ?? "{}");
+    if (prefs.league) leagueSelect.value = prefs.league;
+    if (prefs.mode) modeSelect.value = prefs.mode;
+    if (prefs.filter) filterInput.value = prefs.filter;
+} catch { /* ignore corrupt prefs */ }
 
 loadNextSchedule();
 

@@ -575,11 +575,34 @@ function renderMessage(message) {
   messagesEl.append(row);
   if (nearBottom || mine) {
     messagesEl.scrollTop = messagesEl.scrollHeight;
+    hideNewPill();
+  } else if (activeTab === "chat") {
+    unreadBelow += 1;
+    showNewPill();
   }
   if (activeTab !== "chat") {
     chatTabButton.classList.add("has-new");
   }
 }
+
+let unreadBelow = 0;
+const newPill = document.createElement("button");
+newPill.className = "new-messages-pill";
+newPill.hidden = true;
+newPill.addEventListener("click", () => {
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+  hideNewPill();
+});
+messagesEl.parentElement.append(newPill);
+function showNewPill() {
+  newPill.textContent = `↓ ${unreadBelow} new`;
+  newPill.hidden = false;
+}
+function hideNewPill() { unreadBelow = 0; newPill.hidden = true; }
+messagesEl.addEventListener("scroll", () => {
+  if (messagesEl.scrollHeight - messagesEl.scrollTop
+      - messagesEl.clientHeight < 120) hideNewPill();
+});
 
 function scenarioCard(json) {
   const card = document.createElement("div");
