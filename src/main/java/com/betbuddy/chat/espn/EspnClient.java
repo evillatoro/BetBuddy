@@ -10,6 +10,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -17,6 +18,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 /**
  * Client for ESPN's unofficial ("hidden") college football scoreboard API,
@@ -46,12 +48,26 @@ public class EspnClient {
     /** ESPN group id for FCS only. */
     public static final int GROUP_FCS = 81;
 
+    static final Duration SCHEDULE_TTL = Duration.ofSeconds(60);
+    static final Duration SUMMARY_TTL = Duration.ofSeconds(15);
+
     private final RestClient restClient;
+    private final TtlCache<Object> cache = new TtlCache<>();
+
+    @SuppressWarnings("unchecked")
+    private <T> T cached(String url, Duration ttl, Supplier<T> loader) {
+        return (T) cache.get(url, ttl, loader::get);
+    }
 
     public EspnClient(RestClient.Builder builder) {
         this.restClient = builder
                 .baseUrl("https://site.api.espn.com/apis/site/v2/sports")
-                .defaultHeader(HttpHeaders.USER_AGENT, "college-football-schedule/1.0")
+                .defaultHeader(HttpHeaders.USER_AGENT,
+                        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+                                + "AppleWebKit/537.36 (KHTML, like Gecko) "
+                                + "Chrome/131.0.0.0 Safari/537.36")
+                .defaultHeader(HttpHeaders.ACCEPT, "application/json")
+                .defaultHeader(HttpHeaders.ACCEPT_LANGUAGE, "en-US,en;q=0.9")
                 .build();
     }
 
@@ -79,7 +95,10 @@ public class EspnClient {
                             Comparator.nullsLast(Comparator.naturalOrder())))
                     .toList();
         }
-        EspnScoreboardResponse response = restClient.get()
+        String url = league.path() + "/scoreboard?dates="
+                + date.format(DateTimeFormatter.BASIC_ISO_DATE)
+                + "&limit=400&groups=" + groups;
+        EspnScoreboardResponse response = cached(url, SCHEDULE_TTL, () -> restClient.get()
                 .uri(uri -> {
                     uri.path(league.path() + "/scoreboard")
                             .queryParam("dates", date.format(DateTimeFormatter.BASIC_ISO_DATE))
@@ -90,7 +109,7 @@ public class EspnClient {
                     return uri.build();
                 })
                 .retrieve()
-                .body(EspnScoreboardResponse.class);
+                .body(EspnScoreboardResponse.class));
 
         if (response == null || response.events() == null) {
             return List.of();
@@ -119,7 +138,10 @@ public class EspnClient {
     }
 
     private List<GameSchedule> fetchMonth(League league, java.time.YearMonth month, int groups) {
-        EspnScoreboardResponse response = restClient.get()
+        String url = league.path() + "/scoreboard?dates="
+                + month.format(DateTimeFormatter.ofPattern("yyyyMM"))
+                + "&limit=1000&groups=" + groups;
+        EspnScoreboardResponse response = cached(url, SCHEDULE_TTL, () -> restClient.get()
                 .uri(uri -> {
                     uri.path(league.path() + "/scoreboard")
                             .queryParam("dates", month.format(
@@ -131,7 +153,7 @@ public class EspnClient {
                     return uri.build();
                 })
                 .retrieve()
-                .body(EspnScoreboardResponse.class);
+                .body(EspnScoreboardResponse.class));
         if (response == null || response.events() == null) {
             return List.of();
         }
@@ -161,12 +183,13 @@ public class EspnClient {
 
     /** All teams in a league, for team-name search/autocomplete. */
     public List<TeamInfo> getTeams(League league) {
-        EspnTeamsResponse response = restClient.get()
+        EspnTeamsResponse response = cached(league.path() + "/teams?limit=1000",
+                SCHEDULE_TTL, () -> restClient.get()
                 .uri(uri -> uri.path(league.path() + "/teams")
                         .queryParam("limit", 1000)
                         .build())
                 .retrieve()
-                .body(EspnTeamsResponse.class);
+                .body(EspnTeamsResponse.class));
         if (response == null || response.sports() == null || response.sports().isEmpty()
                 || response.sports().get(0).leagues() == null
                 || response.sports().get(0).leagues().isEmpty()
@@ -187,12 +210,15 @@ public class EspnClient {
      * first.
      */
     public List<GameSchedule> getTeamSchedule(League league, String teamId) {
-        EspnScoreboardResponse response = restClient.get()
+        int season = currentSeasonYear(league);
+        EspnScoreboardResponse response = cached(
+                league.path() + "/teams/" + teamId + "/schedule?season=" + season,
+                SCHEDULE_TTL, () -> restClient.get()
                 .uri(uri -> uri.path(league.path() + "/teams/" + teamId + "/schedule")
-                        .queryParam("season", currentSeasonYear(league))
+                        .queryParam("season", season)
                         .build())
                 .retrieve()
-                .body(EspnScoreboardResponse.class);
+                .body(EspnScoreboardResponse.class));
         if (response == null || response.events() == null) {
             return List.of();
         }
@@ -221,7 +247,10 @@ public class EspnClient {
         for (int m = 0; m < 2; m++) {
             LocalDate month = today.plusMonths(m);
             String yearMonth = month.format(DateTimeFormatter.ofPattern("yyyyMM"));
-            EspnScoreboardResponse response = restClient.get()
+            EspnScoreboardResponse response = cached(
+                    league.path() + "/scoreboard?dates=" + yearMonth
+                            + "&limit=1000&groups=" + GROUP_FBS,
+                    SCHEDULE_TTL, () -> restClient.get()
                     .uri(uri -> {
                         uri.path(league.path() + "/scoreboard")
                                 .queryParam("dates", yearMonth)
@@ -232,7 +261,7 @@ public class EspnClient {
                         return uri.build();
                     })
                     .retrieve()
-                    .body(EspnScoreboardResponse.class);
+                    .body(EspnScoreboardResponse.class));
             if (response == null || response.events() == null) {
                 continue;
             }
@@ -510,12 +539,13 @@ public class EspnClient {
     }
 
     private EspnSummaryResponse fetchSummary(League league, String gameId) {
-        return restClient.get()
+        return cached(league.path() + "/summary?event=" + gameId,
+                SUMMARY_TTL, () -> restClient.get()
                 .uri(uri -> uri.path(league.path() + "/summary")
                         .queryParam("event", gameId)
                         .build())
                 .retrieve()
-                .body(EspnSummaryResponse.class);
+                .body(EspnSummaryResponse.class));
     }
 
     private EspnSummaryResponse.Competitor summaryCompetitor(
