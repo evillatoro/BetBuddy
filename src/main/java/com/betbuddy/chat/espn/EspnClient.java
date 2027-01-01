@@ -579,7 +579,11 @@ public class EspnClient {
                 venue == null ? null : venue.fullName(),
                 venue == null || venue.address() == null ? null : venue.address().city(),
                 venue == null || venue.address() == null ? null : venue.address().state(),
-                competition != null && Boolean.TRUE.equals(competition.neutralSite())
+                competition != null && Boolean.TRUE.equals(competition.neutralSite()),
+                home == null || home.team() == null ? null : home.team().logo(),
+                away == null || away.team() == null ? null : away.team().logo(),
+                home == null || home.team() == null ? null : home.team().color(),
+                away == null || away.team() == null ? null : away.team().color()
         );
     }
 

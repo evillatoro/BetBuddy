@@ -189,7 +189,22 @@ function gameCard(game) {
     // Bowl/playoff games are neutral-site: ESPN still labels one team
     // "home", but nobody is hosting, so say "vs." instead of "at".
     matchup.textContent = matchupText;
-    card.append(matchup);
+    const logos = document.createElement("div");
+    logos.className = "team-logos";
+    for (const [logo, name] of [[game.awayLogo, game.awayTeam],
+                                [game.homeLogo, game.homeTeam]]) {
+        if (!logo) continue;
+        const img = document.createElement("img");
+        img.src = logo;
+        img.alt = name ?? "";
+        img.loading = "lazy";
+        img.onerror = () => img.remove();
+        logos.append(img);
+    }
+    if (game.homeColor) {
+        card.style.borderLeft = `6px solid #${game.homeColor}`;
+    }
+    card.append(logos, matchup);
 
     const meta = document.createElement("div");
     meta.className = "meta";
