@@ -35,6 +35,9 @@ public class EloRating {
     @Column(nullable = false)
     private Instant builtAt;
 
+    /** Model math version; stale versions force full rebuild. */
+    private int modelVersion;
+
     protected EloRating() {
     }
 
@@ -45,6 +48,7 @@ public class EloRating {
         this.rating = rating;
         this.games = games;
         this.builtAt = builtAt;
+        this.modelVersion = EloService.MODEL_VERSION;
     }
 
     public String getLeague() {
@@ -65,5 +69,9 @@ public class EloRating {
 
     public Instant getBuiltAt() {
         return builtAt;
+    }
+
+    public int getModelVersion() {
+        return modelVersion;
     }
 }
