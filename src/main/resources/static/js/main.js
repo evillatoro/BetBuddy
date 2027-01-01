@@ -167,6 +167,7 @@ function renderGames() {
             || new Date(a.kickoff) - new Date(b.kickoff));
 
     gamesSection.replaceChildren(...games.map(gameCard));
+    loadChatCounts();
 
     if (allGames.length === 0) {
         showMessage("No games scheduled on this date.");
@@ -175,6 +176,24 @@ function renderGames() {
     } else {
         showMessage(`${games.length} game${games.length === 1 ? "" : "s"}`);
     }
+}
+
+async function loadChatCounts() {
+    const hints = [...document.querySelectorAll(".chat-hint")];
+    if (hints.length === 0) return;
+    try {
+        const ids = hints.map((h) => h.dataset.room).join(",");
+        const response = await fetch(
+            `/api/espn-data/chat/counts?ids=${encodeURIComponent(ids)}`);
+        if (!response.ok) return;
+        const counts = await response.json();
+        for (const hint of hints) {
+            const count = counts[hint.dataset.room] ?? 0;
+            hint.textContent = count > 0
+                ? `💬 ${count} comment${count === 1 ? "" : "s"} · Join chat · 📊 Predict`
+                : "💬 Be the first to comment · 📊 Predict";
+        }
+    } catch { /* hints stay generic */ }
 }
 
 function gamePhase(game) {
@@ -262,7 +281,12 @@ function gameCard(game) {
         card.append(score);
     }
 
-    card.append(meta);
+    const hint = document.createElement("div");
+    hint.className = "meta chat-hint";
+    hint.dataset.room = leagueSelect.value === "college-football"
+        ? game.id : `${leagueSelect.value}-${game.id}`;
+    hint.textContent = "💬 Join chat · 📊 Predict";
+    card.append(meta, hint);
     return card;
 }
 
