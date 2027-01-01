@@ -19,6 +19,8 @@ const filterInput = document.querySelector("#filter");
 const message = document.querySelector("#message");
 const gamesSection = document.querySelector("#games");
 
+const ALIASES = { uga: "georgia", bama: "alabama", unc: "north carolina",
+  barca: "barcelona" };
 let allGames = [];
 
 const kickoffFormat = new Intl.DateTimeFormat(undefined, {
@@ -197,7 +199,11 @@ function renderGames() {
         .filter((game) =>
     !filter ||
     game.homeTeam?.toLowerCase().includes(filter) ||
-    game.awayTeam?.toLowerCase().includes(filter))
+    game.awayTeam?.toLowerCase().includes(filter) ||
+    game.homeAbbr?.toLowerCase() === filter ||
+    game.awayAbbr?.toLowerCase() === filter ||
+    (ALIASES[filter] && (game.homeTeam?.toLowerCase().includes(ALIASES[filter]) ||
+      game.awayTeam?.toLowerCase().includes(ALIASES[filter]))))
         .sort((a, b) => gamePhase(a) - gamePhase(b)
             || new Date(a.kickoff) - new Date(b.kickoff));
     featuredId = games.length
