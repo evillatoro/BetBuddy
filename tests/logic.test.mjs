@@ -274,7 +274,7 @@ const fetch=async()=>({ok:true,json:async()=>[
   {id:11,username:"b",text:null,sentAt:"junk"},
   {id:12,username:"c",text:"three",sentAt:Date.now()},
 ]});
-const loadHistory=eval(`(${extract(chat,"loadHistory")})`);
+const loadHistory=eval(`(async ${extract(chat,"loadHistory")})`);
 test("loadHistory renders past malformed messages",async()=>{
   const before=messagesEl.children.length;
   await loadHistory();
