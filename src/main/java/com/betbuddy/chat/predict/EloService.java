@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +34,11 @@ public class EloService {
 
     private static final int LOOKBACK_DAYS = 240;
     private static final Duration CACHE_TTL = Duration.ofHours(12);
+    private static final Duration FULL_REBUILD_AFTER = Duration.ofDays(7);
+    // Bump when model math changes (prior/K/window) to force a
+    // full rebuild instead of incrementally updating stale math.
+    private static final Instant MODEL_EPOCH =
+            Instant.parse("2027-01-01T08:00:00Z");
 
     private static final Logger log = LoggerFactory.getLogger(EloService.class);
 
@@ -64,7 +70,7 @@ public class EloService {
     public void refreshAll() {
         for (League league : League.values()) {
             try {
-                CachedRatings built = buildRatings(league);
+                CachedRatings built = buildOrUpdate(league);
                 cache.put(league, built);
                 persist(league, built);
                 log.info("Elo ratings refreshed for {}", league);
@@ -147,6 +153,49 @@ public class EloService {
         return built;
     }
 
+    /**
+     * Incremental when possible: persisted/cached ratings younger
+     * than a week and built with current model math only need
+     * finals since the build date replayed (usually one day).
+     * Full 240-day rebuild weekly or after a model change.
+     */
+    CachedRatings buildOrUpdate(League league) {
+        CachedRatings cached = cache.get(league);
+        Instant now = Instant.now();
+        if (cached == null || cached.ratings().isEmpty()
+                || cached.builtAt().isBefore(MODEL_EPOCH)
+                || cached.builtAt().plus(FULL_REBUILD_AFTER).isBefore(now)) {
+            return buildRatings(league);
+        }
+        Map<String, Double> ratings = new HashMap<>(cached.ratings());
+        Map<String, Integer> gamesCounted = new HashMap<>(cached.games());
+        LocalDate from = LocalDate.ofInstant(
+                cached.builtAt(), ZoneId.systemDefault());
+        LocalDate yesterday = LocalDate.now().minusDays(1);
+        replay(league, ratings, gamesCounted, from, yesterday);
+        return new CachedRatings(ratings, gamesCounted, now);
+    }
+
+    private void replay(League league, Map<String, Double> ratings,
+                        Map<String, Integer> gamesCounted,
+                        LocalDate from, LocalDate to) {
+        for (LocalDate date = from; !date.isAfter(to);
+             date = date.plusDays(1)) {
+            List<GameSchedule> games;
+            try {
+                games = client.getGamesOn(league, date, 90);
+            } catch (RuntimeException e) {
+                continue;
+            }
+            if (games == null) {
+                continue;
+            }
+            for (GameSchedule game : games) {
+                applyResult(league, ratings, gamesCounted, game);
+            }
+        }
+    }
+
     private CachedRatings buildRatings(League league) {
         Map<String, Double> ratings = new HashMap<>();
         Map<String, Integer> gamesCounted = new HashMap<>();
@@ -155,17 +204,8 @@ public class EloService {
         // Georgia 0 games, BYU 6). Slow, but warm-up runs it in the
         // background so users never wait on it.
         LocalDate today = LocalDate.now();
-        for (int daysAgo = LOOKBACK_DAYS; daysAgo >= 1; daysAgo--) {
-            List<GameSchedule> games;
-            try {
-                games = client.getGamesOn(league, today.minusDays(daysAgo), 90);
-            } catch (RuntimeException e) {
-                continue; // one bad day should not sink the whole build
-            }
-            for (GameSchedule game : games) {
-                applyResult(league, ratings, gamesCounted, game);
-            }
-        }
+        replay(league, ratings, gamesCounted,
+                today.minusDays(LOOKBACK_DAYS), today.minusDays(1));
         return new CachedRatings(ratings, gamesCounted, Instant.now());
     }
 
