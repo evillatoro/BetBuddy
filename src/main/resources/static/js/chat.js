@@ -30,6 +30,8 @@ let activeTab = "chat";
 let stompClient = null;
 let knownEventCount = 0;
 const seenMessageIds = new Set();
+const postedScenarios = [];
+let finalScore = null;
 
 if (title) {
   titleEl.textContent = title;
@@ -349,6 +351,8 @@ function renderScore(score) {
   score.state === "in" ? "live" : score.completed ? "final" : "";
 
   if (score.completed) {
+    finalScore = score;
+    renderRecap();
     // No predicting a finished game: hide the Predict button and
     // close the drawer if it happens to be open at the final whistle.
     document.querySelector("#open-predict").hidden = true;
@@ -543,7 +547,47 @@ function connect() {
   client.activate();
 }
 
+function brier(probPct, outcome) {
+  if (probPct == null) return null;
+  const p = probPct / 100;
+  return (p - outcome) ** 2;
+}
+
+function renderRecap() {
+  if (!finalScore || postedScenarios.length === 0) return;
+  const home = Number(finalScore.homeScore);
+  const away = Number(finalScore.awayScore);
+  const outcome = home > away ? 1 : home < away ? 0 : 0.5;
+  document.querySelector("#recap")?.remove();
+  const panel = document.createElement("div");
+  panel.id = "recap";
+  panel.className = "recap";
+  const title = document.createElement("strong");
+  title.textContent = "Postgame recap — how did your model do?";
+  panel.append(title);
+  const note = document.createElement("div");
+  note.textContent = "Brier score: lower is better (0 perfect, 0.25 coin flip).";
+  panel.append(note);
+  for (const sc of postedScenarios) {
+    const row = document.createElement("div");
+    const fmt = (v) => v == null ? "—" : v.toFixed(3);
+    row.textContent =
+      `${sc.username}: you ${fmt(brier(sc.home, outcome))}` +
+      ` · standard ${fmt(brier(sc.std, outcome))}` +
+      ` · market ${fmt(brier(sc.market, outcome))}`;
+    panel.append(row);
+  }
+  messagesEl.prepend(panel);
+}
+
 function renderMessage(message) {
+  if (typeof message.text === "string" && message.text.startsWith("📊SCENARIO|")) {
+    try {
+      const data = JSON.parse(message.text.slice("📊SCENARIO|".length));
+      postedScenarios.push({ username: message.username, ...data });
+      renderRecap();
+    } catch { /* malformed scenario still renders as card/text */ }
+  }
   if (message.id != null) {
     if (seenMessageIds.has(message.id)) {
       return;
