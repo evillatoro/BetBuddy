@@ -16,7 +16,6 @@ const form = document.querySelector("#send-form");
 const usernameInput = document.querySelector("#username");
 const textInput = document.querySelector("#text");
 const sendButton = document.querySelector("#send");
-const micButton = document.querySelector("#mic");
 const scoreboardEl = document.querySelector("#scoreboard");
 const scoreStatusEl = document.querySelector("#score-status");
 let scoreTimer = null;
