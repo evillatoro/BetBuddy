@@ -169,6 +169,27 @@ function hideSplash() {
     }, 500);
 }
 
+let chatCounts = {};
+let featuredId = null;
+
+function featuredScore(game) {
+    let score = 0;
+    if (game.homeRank) score += 26 - game.homeRank;
+    if (game.awayRank) score += 26 - game.awayRank;
+    if (game.homeRank && game.awayRank) score += 20;
+    const room = leagueSelect.value === "college-football"
+        ? game.id : `${leagueSelect.value}-${game.id}`;
+    score += Math.min(30, 10 * Math.log10(1 + (chatCounts[room] ?? 0)));
+    const phase = gamePhase(game);
+    if (phase === 0) score += 25;
+    if (phase === 1 && game.kickoff) {
+        const hours = (new Date(game.kickoff) - Date.now()) / 3600000;
+        if (hours >= 0 && hours <= 12) score += 15;
+    }
+    if (phase >= 2) score -= 1000;
+    return score;
+}
+
 function renderGames() {
     hideSplash();
     const filter = modeSelect.value === "team" ? "" : filterInput.value.trim().toLowerCase();
@@ -179,6 +200,12 @@ function renderGames() {
     game.awayTeam?.toLowerCase().includes(filter))
         .sort((a, b) => gamePhase(a) - gamePhase(b)
             || new Date(a.kickoff) - new Date(b.kickoff));
+    featuredId = games.length
+        ? games.reduce((best, g) =>
+            featuredScore(g) > featuredScore(best) ? g : best).id
+        : null;
+    games.sort((a, b) =>
+        (b.id === featuredId) - (a.id === featuredId));
 
     gamesSection.replaceChildren(...games.map(gameCard));
     loadChatCounts();
@@ -201,6 +228,9 @@ async function loadChatCounts() {
             `/api/espn-data/chat/counts?ids=${encodeURIComponent(ids)}`);
         if (!response.ok) return;
         const counts = await response.json();
+        const changed = JSON.stringify(counts) !== JSON.stringify(chatCounts);
+        chatCounts = counts;
+        if (changed) { renderGames(); return; }
         for (const hint of hints) {
             const count = counts[hint.dataset.room] ?? 0;
             hint.textContent = count > 0
@@ -251,6 +281,13 @@ function gameCard(game) {
     }
     if (game.homeColor) {
         card.style.borderLeft = `6px solid #${game.homeColor}`;
+    }
+    if (game.id === featuredId) {
+        const badge = document.createElement("span");
+        badge.className = "featured-badge";
+        badge.textContent = "Featured";
+        logos.append(badge);
+        card.classList.add("featured");
     }
     if (gamePhase(game) === 0) {
         const badge = document.createElement("span");
