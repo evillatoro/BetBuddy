@@ -326,10 +326,13 @@ Team strength starts from **computed Elo ratings**
 - Response includes `homeGames`/`awayGames` counted; 0 means the
   rating defaulted to 1500. The drawer shows ratings with games
   counted, or "Elo unavailable — using even".
-- Ratings cache in memory per league for 12 hours. First request
-  per league after a restart pays the 120-day scan (est. 30-70s);
-  the drawer shows "Elo calculating…" and auto-updates when done.
-  Background warm-up + month queries are tracked in issue #16.
+- Ratings cache in memory per league, built in the background on
+  startup and refreshed every 6 hours, so users never wait on the
+  120-day scan. Replay uses daily queries: ESPN's month form
+  (dates=YYYYMM) returns a capped subset for college football
+  (verified 2026-12-31). The drawer shows "Elo calculating…" only
+  if opened before warm-up finishes, then auto-updates. Persisting
+  ratings in Postgres across restarts is tracked in issue #17.
 - Known limits: no margin-of-victory weighting, no preseason prior,
   same parameters for every league for now.
 
