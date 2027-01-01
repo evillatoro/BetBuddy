@@ -136,6 +136,8 @@ async function loadEloBaseline() {
     eloLoaded = false;
     return;
   }
+  const sourceEl = document.querySelector("#predict-odds-source");
+  sourceEl.textContent += " · Elo calculating…";
   try {
     const params = new URLSearchParams({ league, home, away });
     const response = await fetch(`/api/espn-data/elo?${params}`);
@@ -152,10 +154,12 @@ async function loadEloBaseline() {
       ? " · Elo unavailable — using even"
       : ` · Elo ${away} ${Math.round(elo.awayRating)} (${elo.awayGames}g)`
         + ` @ ${home} ${Math.round(elo.homeRating)} (${elo.homeGames}g)`;
-    document.querySelector("#predict-odds-source").textContent += eloNote;
+    sourceEl.textContent = sourceEl.textContent
+      .replace(" · Elo calculating…", "") + eloNote;
     updatePredict();
   } catch {
-    // Slider stays manual if ratings are unavailable.
+    sourceEl.textContent = sourceEl.textContent
+      .replace(" · Elo calculating…", " · Elo unavailable — using even");
   }
 }
 document.querySelector("#close-predict")
