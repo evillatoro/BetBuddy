@@ -79,12 +79,19 @@ test("remix snapshots my scenario, chip restores it",()=>{
     closest(){const label=this.label;return{querySelector:()=>label};}});
   const predictFactSliders=Array.from({length:5},makeSlider);
   const predictWeightSliders=Array.from({length:5},makeSlider);
+  const remixNote={hidden:true,children:[],
+    replaceChildren(...children){this.children=children;},
+    append(...children){this.children.push(...children);}};
   const elements={
     "#predict-market":{value:"-900"},
-    "#predict-remix":{hidden:true,textContent:""},
+    "#predict-remix":remixNote,
     "#my-scenario-chip":{hidden:true,textContent:""},
   };
-  const document={querySelector:(s)=>elements[s]??null};
+  const document={
+    querySelector:(s)=>elements[s]??null,
+    createElement:(tag)=>({tagName:tag.toUpperCase(),className:"",textContent:""}),
+    createTextNode:(text)=>({nodeType:3,textContent:text}),
+  };
   const predictTabButton={hidden:false};
   let activeTab="chat";
   let api;
@@ -115,6 +122,9 @@ test("remix snapshots my scenario, chip restores it",()=>{
   assert.equal(chip.hidden,false);
   assert.equal(chip.textContent,"My scenario");
   assert.equal(elements["#predict-remix"].hidden,false);
+  assert.equal(remixNote.children[1].tagName,"STRONG");
+  assert.equal(remixNote.children[1].className,"remix-username");
+  assert.equal(remixNote.children[1].textContent,"Gary's");
   // Remixing someone else must not overwrite my snapshot.
   elements["#predict-market"].value="-110";
   api.remixScenario({factors:[{fact:0,weight:1}]},"Sally Ann");
@@ -130,10 +140,37 @@ test("remix snapshots my scenario, chip restores it",()=>{
   assert.equal(api.snapshot,null);
   assert.equal(api.remixUsername,null);
   assert.equal(elements["#predict-remix"].hidden,true);
+  assert.deepEqual(remixNote.children,[]);
   assert.equal(chip.hidden,true);
   assert.ok(updates>=3);
   // Restoring with no snapshot is a no-op.
   assert.doesNotThrow(()=>api.restoreMyScenario());
+});
+test("remix username is amber bold and XSS-safe",()=>{
+  const malicious='<img src=x onerror="alert(1)">';
+  const note={hidden:true,children:[],
+    replaceChildren(...children){this.children=children;},
+    append(...children){this.children.push(...children);}};
+  const document={
+    querySelector:()=>note,
+    createElement:(tag)=>({tagName:tag.toUpperCase(),className:"",textContent:""}),
+    createTextNode:(text)=>({nodeType:3,textContent:text}),
+  };
+  const renderRemixNote=eval(`(()=>{let remixUsername=${JSON.stringify(malicious)};
+    ${extract(chat,"renderRemixNote")}
+    return renderRemixNote;})()`);
+  renderRemixNote();
+  assert.equal(note.hidden,false);
+  assert.equal(note.children.length,3);
+  assert.equal(note.children[0].textContent,"Remixing ");
+  assert.equal(note.children[1].tagName,"STRONG");
+  assert.equal(note.children[1].className,"remix-username");
+  // Markup stays literal text inside the strong element.
+  assert.equal(note.children[1].textContent,malicious+"'s");
+  assert.ok(note.children[2].textContent.startsWith(" scenario"));
+  assert.ok(!extract(chat,"renderRemixNote").includes("innerHTML"));
+  assert.ok(chatHtml.includes(
+    ".remix-username { color: var(--featured); font-weight: 700; }"));
 });
 
 const groupGamesByDay=eval(`(${extract(main,"groupGamesByDay")})`);
