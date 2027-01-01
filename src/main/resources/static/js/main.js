@@ -333,7 +333,8 @@ function gameCard(game) {
             const h = Math.floor(mins / 60);
             const m = mins % 60;
             statusText = t("startsIn", { time: (h ? h + "h " : "") + m + "m" });
-        } else if (mins >= 1440) {
+        } else {
+            // Kickoff already shown in meta; don't duplicate as status.
             statusText = "";
         }
     }
