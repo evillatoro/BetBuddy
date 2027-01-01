@@ -16,7 +16,6 @@ const teamInput = document.querySelector("#team");
 const teamList = document.querySelector("#team-list");
 let leagueTeams = [];
 const filterInput = document.querySelector("#filter");
-const loadButton = document.querySelector("#load");
 const message = document.querySelector("#message");
 const gamesSection = document.querySelector("#games");
 
@@ -41,7 +40,6 @@ function todayAsInputValue() {
 // On first load and league switch: ask the API for the next date
 // that has games (today counts) and set the picker to it.
 async function loadNextSchedule() {
-    loadButton.disabled = true;
     showMessage("Finding next games…");
     try {
         const params = new URLSearchParams({
@@ -64,7 +62,6 @@ async function loadNextSchedule() {
     } catch (error) {
         showMessage(`Could not load games. Is the Spring Boot app running? (${error.message})`, true);
     } finally {
-        loadButton.disabled = false;
     }
 }
 
@@ -98,7 +95,6 @@ async function loadTeamSchedule(quiet = false) {
     }
     teamInput.value = team.displayName;
     if (!quiet) {
-        loadButton.disabled = true;
         showMessage(`Loading ${team.displayName} games…`);
     }
     try {
@@ -118,7 +114,6 @@ async function loadTeamSchedule(quiet = false) {
             showMessage(`Could not load games. Is the Spring Boot app running? (${error.message})`, true);
         }
     } finally {
-        loadButton.disabled = false;
     }
 }
 
@@ -130,7 +125,6 @@ async function loadSchedule(quiet = false) {
     }
 
     if (!quiet) {
-        loadButton.disabled = true;
         showMessage("Loading games…");
     }
 
@@ -149,7 +143,6 @@ async function loadSchedule(quiet = false) {
             showMessage(`Could not load games. Is the Spring Boot app running? (${error.message})`, true);
         }
     } finally {
-        loadButton.disabled = false;
     }
 }
 
@@ -269,11 +262,9 @@ function showMessage(text, isError = false) {
 }
 
 dateInput.value = todayAsInputValue();
-loadButton.addEventListener("click", () => {
-    if (modeSelect.value === "team") {
+teamInput.addEventListener("change", () => {
+    if (modeSelect.value === "team" && teamInput.value.trim()) {
         loadTeamSchedule();
-    } else {
-        loadSchedule();
     }
 });
 modeSelect.addEventListener("change", async () => {
@@ -283,7 +274,7 @@ modeSelect.addEventListener("change", async () => {
     teamLabel.hidden = !byTeam;
     document.querySelector("#search").hidden = byTeam;
     if (byTeam) {
-        showMessage("Type a team name, then Load games.");
+        showMessage("Type a team name to see its games.");
         try {
             await loadTeams();
         } catch (error) {
@@ -361,7 +352,7 @@ leagueSelect.addEventListener("change", () => {
     filterInput.placeholder = ui.placeholder;
     if (modeSelect.value === "team") {
         loadTeams().catch((error) => showMessage(`Could not load teams. (${error.message})`, true));
-        showMessage("Type a team name, then Load games.");
+        showMessage("Type a team name to see its games.");
     } else {
         loadNextSchedule();
 
