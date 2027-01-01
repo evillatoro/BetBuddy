@@ -17,6 +17,10 @@ public interface ChatMessageRepository extends JpaRepository<StoredChatMessage, 
             + "where m.gameId in :gameIds group by m.gameId")
     List<Object[]> countByGameIds(@Param("gameIds") List<String> gameIds);
 
+    /** Admin clear of one room; returns how many rows were deleted. */
+    @Modifying
+    long deleteByGameId(String gameId);
+
     /** Retention cleanup; returns how many rows were deleted. */
     @Modifying
     long deleteByCreatedAtBefore(Instant cutoff);
