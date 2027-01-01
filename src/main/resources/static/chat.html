@@ -162,20 +162,13 @@
     input { font-size: 16px; }
     #username { width: 160px; max-width: 55%; }
     #text { flex: 1; min-width: 0; }
-    #mic, #send { flex: 0 0 auto; }
+    #send { flex: 0 0 auto; }
     button {
       background: var(--accent); border-color: var(--accent);
       color: #fff; font-weight: 600; cursor: pointer;
     }
     @media (prefers-color-scheme: dark) { button { color: #0b1510; } }
     button:disabled { opacity: 0.6; cursor: wait; }
-    #mic {
-      background: var(--card); border-color: var(--border);
-      color: var(--text); font-size: 17px; line-height: 1;
-    }
-    #mic.listening {
-      background: #dc2626; border-color: #dc2626; color: #fff;
-    }
     /* Phones: compact everything so scoreboard, timeline, chat,
        and composer all fit the initial screen without scrolling. */
     @media (max-width: 600px) {
@@ -289,7 +282,6 @@
     <input id="username" placeholder="Your name" maxlength="30" autocomplete="nickname">
     <div class="composer">
       <input id="text" placeholder="Message this game's chatroom…" maxlength="500" autocomplete="off">
-      <button id="mic" type="button" aria-label="Dictate message" title="Dictate message">🎤</button>
       <button id="send" type="submit" disabled>Send</button>
     </div>
   </form>
