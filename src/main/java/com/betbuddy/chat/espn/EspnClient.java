@@ -583,7 +583,9 @@ public class EspnClient {
                 home == null || home.team() == null ? null : home.team().logo(),
                 away == null || away.team() == null ? null : away.team().logo(),
                 home == null || home.team() == null ? null : home.team().color(),
-                away == null || away.team() == null ? null : away.team().color()
+                away == null || away.team() == null ? null : away.team().color(),
+                rank(home),
+                rank(away)
         );
     }
 
@@ -591,6 +593,15 @@ public class EspnClient {
      * ESPN sometimes omits the seconds: "2026-09-05T16:30Z".
      * Instant.parse requires them, so insert ":00" when they're missing.
      */
+    private Integer rank(EspnScoreboardResponse.Competitor competitor) {
+        if (competitor == null || competitor.curatedRank() == null
+                || competitor.curatedRank().current() == null
+                || competitor.curatedRank().current() >= 99) {
+            return null;
+        }
+        return competitor.curatedRank().current();
+    }
+
     private Instant parseKickoff(String date) {
         if (date == null) {
             return null;
