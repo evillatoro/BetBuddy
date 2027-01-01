@@ -64,6 +64,8 @@ class EspnClientTest {
         GameSchedule game = games.get(0);
         assertThat(game.homeTeam()).isEqualTo("Georgia Bulldogs");
         assertThat(game.awayTeam()).isEqualTo("BYU Cougars");
+        assertThat(game.homeAbbr()).isEqualTo("UGA");
+        assertThat(game.awayAbbr()).isEqualTo("BYU");
         assertThat(game.neutralSite()).isTrue();
         assertThat(game.kickoff()).isNotNull();
         server.verify();
@@ -109,6 +111,7 @@ class EspnClientTest {
         assertThat(games.get(0).homeScore()).isEqualTo("2");
         assertThat(games.get(0).awayScore()).isEqualTo("1");
         assertThat(games.get(0).neutralSite()).isFalse();
+        assertThat(games.get(0).homeAbbr()).isEqualTo("BAR");
         server.verify();
     }
 
