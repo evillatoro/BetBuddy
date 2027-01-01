@@ -336,7 +336,8 @@ beliefs:
   (`📊SCENARIO|` + JSON) rendered as an embedded message bubble with
   plain-word beliefs ("Home advantage matters twice as much to
   me"), defaults hidden. Clicking someone's scenario loads their
-  beliefs into your Predict tab to remix and post your own; your
+  beliefs into your Predict tab to remix and post your own, with
+  their username highlighted amber bold in the remix note; your
   own scenario is snapshotted first, and a purple-outline
   "My scenario" chip (no emoji), inline at the right of the
   "Your beliefs, priced" heading, restores it. Remixing a second
@@ -356,15 +357,17 @@ replay of final results, incremental refresh persisted in Postgres
 
 - Java tests (`./mvnw test`, 49): ESPN parsing, controllers, chat,
   history, Elo math, TTL cache, postponed status, admin endpoint.
-- JS logic tests (`node --test tests/logic.test.mjs`, 34):
+- JS logic tests (`node --test tests/logic.test.mjs`, 35):
   featured scoring, Brier, i18n dictionary parity, plain-word
   weights, postponed/grouping, chat-init regression, remix
-  snapshot/"My scenario" restore, shared panel-heading style,
-  chip inline beside the Predict heading.
+  snapshot/"My scenario" restore, XSS-safe amber-bold remix
+  username, shared panel-heading style, chip inline beside the
+  Predict heading.
 - **E2E smoke (Playwright, `tests/e2e/`)**: real Chromium with
   mocked APIs — homepage games + featured pin, card click into
   chat with full history rendering, timeline, Predict sliders
-  repricing, remix -> "My scenario" chip restore, and zero
+  repricing, remix username highlight -> "My scenario" chip
+  restore, and zero
   console/page errors. Run `npm install &&
   npx playwright install chromium && npm run test:e2e`.
 - CI (`.github/workflows/ci.yml`) runs Java tests (Postgres 16
