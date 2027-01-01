@@ -85,15 +85,32 @@
     align-self: center; animation: live-pulse 1.6s ease-in-out infinite; }
   @keyframes live-pulse { 50% { opacity: 0.35; } }
   input, select { font-size: 16px; }
+  main { position: relative; }
+  .settings { position: absolute; top: 0; right: 0; }
+  #settings-button { border: none; background: none; font-size: 1.3rem; cursor: pointer; }
+  #settings-menu { position: absolute; right: 0; top: 2.2rem; z-index: 10;
+    background: var(--card, #fff); border: 1px solid var(--border, #ddd);
+    border-radius: 10px; padding: 0.8rem; box-shadow: 0 4px 16px #0002; }
 </style>
 </head>
 <body>
 <main>
+    <div class="settings">
+        <button id="settings-button" type="button" aria-label="Settings">⚙️</button>
+        <div id="settings-menu" hidden>
+            <label><span data-i18n="language">Language</span>
+                <select id="language">
+                    <option value="en">English</option>
+                    <option value="es">Español</option>
+                </select>
+            </label>
+        </div>
+    </div>
     <h1 id="heading">College Football Schedule</h1>
 
     <div class="controls">
         <label>
-            League
+            <span data-i18n="league">League</span>
             <select id="league">
                 <option value="college-football" selected>College Football</option>
                 <option value="nfl">NFL</option>
@@ -101,23 +118,23 @@
             </select>
         </label>
         <label>
-            View
+            <span data-i18n="view">View</span>
             <select id="mode">
-                <option value="date" selected>By date</option>
-                <option value="team">By team</option>
+                <option value="date" selected data-i18n="byDate">By date</option>
+                <option value="team" data-i18n="byTeam">By team</option>
             </select>
         </label>
         <label id="date-label">
-            Date
+            <span data-i18n="date">Date</span>
             <input type="date" id="date">
         </label>
         <label id="team-label" hidden>
-            Team
+            <span data-i18n="team">Team</span>
             <input type="search" id="team" list="team-list" placeholder="Start typing a team name">
             <datalist id="team-list"></datalist>
         </label>
         <label id="division-label">
-            Division
+            <span data-i18n="division">Division</span>
             <select id="groups">
                 <option value="90" selected>Division I (FBS + FCS)</option>
                 <option value="80">FBS only</option>
@@ -125,7 +142,7 @@
             </select>
         </label>
         <label id="search">
-            Filter by team
+            <span data-i18n="filter">Filter by team</span>
             <input type="search" id="filter" placeholder="e.g. Georgia">
         </label>
         

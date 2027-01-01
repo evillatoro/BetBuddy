@@ -283,7 +283,40 @@ modeSelect.addEventListener("change", async () => {
         // No auto-focus: on phones it pops the keyboard open and,
         // combined with the datalist, can freeze Safari.
     } else {
-        loadNextSchedule();
+        const I18N = {
+    en: { league: "League", view: "View", date: "Date", team: "Team",
+        division: "Division", filter: "Filter by team", byDate: "By date",
+        byTeam: "By team", language: "Language" },
+    es: { league: "Liga", view: "Vista", date: "Fecha", team: "Equipo",
+        division: "División", filter: "Filtrar por equipo", byDate: "Por fecha",
+        byTeam: "Por equipo", language: "Idioma" },
+};
+const languageSelect = document.querySelector("#language");
+function applyLanguage(lang) {
+    const dict = I18N[lang] ?? I18N.en;
+    document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const text = dict[el.dataset.i18n];
+        if (text) el.textContent = text;
+    });
+    document.documentElement.lang = lang;
+    try { localStorage.setItem("betbuddy-lang", lang); } catch { /* ignore */ }
+}
+let savedLang = null;
+try { savedLang = localStorage.getItem("betbuddy-lang"); } catch { /* ignore */ }
+const initialLang = savedLang
+    ?? (navigator.language?.toLowerCase().startsWith("es") ? "es" : "en");
+languageSelect.value = initialLang;
+applyLanguage(initialLang);
+languageSelect.addEventListener("change", () => applyLanguage(languageSelect.value));
+const settingsMenu = document.querySelector("#settings-menu");
+document.querySelector("#settings-button").addEventListener("click", () => {
+    settingsMenu.hidden = !settingsMenu.hidden;
+});
+document.addEventListener("click", (event) => {
+    if (!event.target.closest(".settings")) settingsMenu.hidden = true;
+});
+
+loadNextSchedule();
 
         // Live refresh: every 30 seconds, quietly reload the current view
         // if any shown game is live or about to kick off, so scores update
