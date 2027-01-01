@@ -1,7 +1,14 @@
-# BetBuddy — sports schedules, live scores, and per-game chatrooms
+# BetBuddy — Disagreement, made visible.
 
-Spring Boot app covering college football, NFL, and La Liga, using
-ESPN's unofficial API as documented in
+The tutor fans wish existed: predict with your beliefs, post your
+scenario, discuss in the room, get graded after the game. No betting
+in the app. Live: https://betbuddy-knkw.onrender.com/
+
+Spring Boot app (Java 17) covering college football, NFL, and
+La Liga: schedules, live scores, per-game chatrooms, a Predict tab,
+full English/Spanish UI, dark mode for everyone.
+
+Data comes from ESPN's unofficial API as documented in
 https://gist.github.com/akeaswaran/b48b02f1c94f873c6655e7129910fc3b
 
 ```
@@ -9,7 +16,11 @@ GET https://site.api.espn.com/apis/site/v2/sports/football/college-football/scor
 ```
 
 No API key is required. It is not an official ESPN API: it can change,
-throttle (HTTP 403/429), or disappear without notice. Cache results.
+throttle (HTTP 403/429), or disappear without notice. All ESPN calls
+go through an in-memory TTL cache (`TtlCache`): schedule/scoreboard/
+teams 60s, summary (score/timeline/odds) 15s, and stale data is
+served when ESPN fails or 403s after a successful fetch. The cache
+is per-instance and cold-starts empty on deploy, then refills.
 
 ## Dependency
 
@@ -123,17 +134,26 @@ GET /api/espn-data/games/{gameId}/chat/history
 
 ## Frontend
 
-`src/main/resources/static/index.html` and `js/main.js` are the
-schedule page: league selector (College Football / NFL / La Liga),
-view selector (By date / By team), date picker that auto-jumps to
-the next date with games for the league (including today), division
-selector (college football only), team filter, and team search with
-autocomplete for upcoming fixtures. Spring Boot serves them at
-`http://localhost:8088/`, same origin as the API,
-so the relative `fetch("/api/espn-data/schedule?...")` in
-`main.js` works with no CORS setup. If you move the frontend to a
-separate dev server, set `API_BASE` in `main.js` to your Spring Boot
-origin and add `@CrossOrigin` to the controller.
+`src/main/resources/static/index.html` + `js/main.js` is the schedule
+page; `chat.html` + `js/chat.js` is the game page; `js/i18n.js` is
+the shared EN/ES dictionary. Plain script references (no `?v=`
+cache-busters; `spring.web.resources.cache.cachecontrol.no-cache=true`).
+
+Schedule page: league selector (College Football / NFL / La Liga),
+date picker that auto-jumps to the next date with games, inline
+EN | ES toggle, and **multi-date team search** — type 2+ characters
+(name, abbreviation, or alias like `uga`/`bama`/`barca`,
+accent-insensitive) and it searches the next 30 days in the selected
+league, grouped by date; clearing restores the date browse. The
+featured game (ranked matchup, comment heat, live, soon kickoff) is
+always pinned first, including in search. Kickoff countdown shows
+only within 24 hours. Language, league/filter, and username persist
+in `localStorage`; the date deliberately does not.
+
+**Postponed/cancelled games** (`STATUS_POSTPONED`/`STATUS_CANCELED`)
+show an amber Postponed/Aplazado badge with the new kickoff (or
+"New date TBD"), group under their actual rescheduled date, are
+never featured or graded, and keep chat/Predict open.
 
 ## Per-game chatrooms (WebSocket/STOMP)
 
@@ -192,9 +212,9 @@ The chat page header shows the current/final score: `chat.js` polls
 polling once the game is final. Live games show a red LIVE status,
 the final score stays up with the winner highlighted.
 
-Below the scoreboard, Chat and Timeline are separate tabs sharing
-the space; the scoreboard and message composer stay visible on
-both. A red dot on the inactive tab marks new messages or events.
+Below the scoreboard are Chat / Timeline / Predict tabs; the
+scoreboard and message composer stay visible. Timeline events are
+clickable to quote the play into chat.
 
 The event timeline (scoring plays with how they were scored,
 penalties, turnovers — newest first) is polled from
@@ -203,17 +223,25 @@ from the summary endpoint's `scoringPlays` and `drives.*.plays[]`,
 on the same 30-second beat as the score. Injuries are not included:
 ESPN's summary feed does not carry them in a reliable form.
 
-The composer has a mic button for voice dictation (Web Speech API):
-tap, talk, and the transcript fills the message box; the user still
-hits Send. It requires HTTPS or localhost and hides itself in
-unsupported browsers.
+No built-in dictation — users use their device keyboard's.
+
+**Spanish:** the whole UI translates via the EN | ES toggle
+(`js/i18n.js`, dictionary-parity tested); user chat messages and
+team names are never translated. ESPN free text without a
+dictionary equivalent (play narrative, odds provider strings) stays
+as-is.
+
+**Admin:** `DELETE /api/admin/games/{roomId}/chat` clears a room's
+stored messages. `/api/admin/**` and Swagger UI
+(`/swagger-ui.html`) are HTTP-Basic protected via
+`ADMIN_USERNAME`/`ADMIN_PASSWORD` env vars; with no password set,
+nobody can log in.
 
 Mobile layout: fixed app-style page (`100dvh`, internal scrolling,
 composer pinned at the bottom), compact scoreboard under 600px,
 16px inputs so iOS Safari doesn't auto-zoom on focus, and a
-cache-busting script references (`js/chat.js?v=16`,
-`js/main.js?v=16` — kept in sync; bump both together whenever
-either JS file changes) so phones don't run cached copies.
+plain script references with no-cache headers so phones don't run
+stale copies.
 
 ## Deployment (Render)
 
@@ -235,7 +263,7 @@ Details worth knowing:
   `<name>.onrender.com` URL (with a random suffix if taken). A
   custom domain can be declared via `domains:` in `render.yaml`
   or added in the dashboard; Render issues HTTPS automatically,
-  which the mic dictation button needs on phones.
+  which phones expect.
 - **Cold starts**: `JAVA_TOOL_OPTIONS` in `render.yaml` sets
   `-XX:TieredStopAtLevel=1 -Xmx400m` for faster boot and a heap
   cap that fits the free instance. Free web services still sleep
@@ -254,25 +282,21 @@ Details worth knowing:
 All endpoints accept `?league=` (`college-football` default, `nfl`,
 `la-liga`), mapped by the `League` enum to ESPN paths
 (`football/college-football`, `football/nfl`, `soccer/esp.1`). The
-division selector only applies to college football. Chatrooms work
+Chatrooms work
 identically per league, with room keys prefixed (`nfl-`, `la-liga-`)
 so ESPN event ids can't collide across leagues in topics or stored
 history. The soccer timeline is built from the summary's
 `keyEvents` (goals, yellow/red cards, substitutions) instead of
 scoring plays/drives.
 
-Team search: `GET /teams` lists a league's teams;
-`GET /teams/{teamId}/schedule` returns upcoming games. ESPN's
-team-schedule endpoint only returns past matches for soccer, so
-when it yields nothing upcoming the client falls back to scanning
-the scoreboard by month (`dates=YYYYMM&limit=1000`, current + next
-month) and filtering by team id — that is how next-year La Liga
-fixtures (e.g. Barcelona in January) are found.
+Team search: `GET /schedule/search?q=uga&league=...&date=...`
+searches the next 30 days (see Frontend). It reuses the cached
+teams list + per-team schedules — never a month scan, which ESPN
+caps for college football.
 
 Market odds: `GET /games/{gameId}/odds` reads the summary
 endpoint's `pickcenter` block (provider, spread, over/under,
-moneylines). The prediction panel that used it is on hold; the
-endpoint stays for when it returns.
+moneylines) and auto-fills the Predict tab.
 
 ESPN DTO lesson: fields are omitted and shapes vary across sports
 and endpoints (score as string vs object, missing `neutralSite`),
@@ -296,62 +320,53 @@ so DTO fields are nullable/forgiving by design.
 That is roughly 330 requests (FBS + FCS per day) for a season — run it on a schedule and
 store/cache the result rather than calling it per user request.
 
-## Predict drawer and Elo baseline
+## Predict tab and Elo model
 
-Each game chat has a **📊 Predict** slide-over drawer. No betting in
-the app — it prices your beliefs:
+Each game chat has a **Predict tab**. No betting — it prices your
+beliefs:
 
-- **Game facts** (team strength, home advantage, weather, injuries,
-  rest) × **your belief weights** (1x = market-standard; set weather
-  to 2x if you think books underweight it).
-- Three numbers: market-implied probability, standard model, your
-  model, each with fair American odds and a plain-English verdict.
-- Market odds auto-fill from ESPN summary `pickcenter`
-  (`GET /api/espn-data/games/{gameId}/odds?league=...`); manual entry
-  is the fallback when no line exists (finished games, some soccer).
-- **Post my scenario to chat** sends a structured card
-  (`📊SCENARIO|` + JSON) rendered as a factor table; belief rows
-  differing from 1x are highlighted. Machine-readable on purpose —
-  the future "how did your model do?" postgame recap reads these.
-- The Predict button hides once a game is final.
+- **Game facts** (team strength/Elo edge, home advantage, weather,
+  injuries, rest) × **your belief weights** (1x = market-standard).
+- Three numbers: market, standard model (all weights 1x, kept
+  independent of the market so grading isn't circular), and your
+  model — each with fair American odds and a plain-English verdict.
+- Market odds auto-fill from ESPN `pickcenter`; manual entry is the
+  fallback.
+- **Post scenario to chat** sends a structured card
+  (`📊SCENARIO|` + JSON) rendered as an embedded message bubble with
+  plain-word beliefs ("Home advantage matters twice as much to
+  me"), defaults hidden. Clicking someone's scenario loads their
+  beliefs into your Predict tab to remix and post your own.
+- **Postgame recap** grades posted scenarios against the winner
+  alongside market/standard with Brier score (lower is better,
+  0 perfect, 0.25 coin flip), with a beginner-friendly tooltip.
+- Predict hides once a game is final (postponed games stay open).
 
-Team strength starts from **computed Elo ratings**
-(`GET /api/espn-data/elo?league=...&home=...&away=...`):
-
-- ClubElo's API was unreachable when checked (2026-12-31) and
-  eloratings.net covers national teams only, so ratings are computed
-  in-house: replay the last 120 days of final results oldest-first,
-  every team starting at 1500, K=20, home advantage +65 Elo points,
-  draws count as half a win. Zero-sum updates; 400-point edge ≈ 91%.
-- Response includes `homeGames`/`awayGames` counted; 0 means the
-  rating defaulted to 1500. The drawer shows ratings with games
-  counted, or "Elo unavailable — using even".
-- Ratings cache in memory per league, built in the background on
-  startup and refreshed every 6 hours, so users never wait on the
-  120-day scan. Replay uses daily queries: ESPN's month form
-  (dates=YYYYMM) returns a capped subset for college football
-  (verified 2026-12-31). The drawer shows "Elo calculating…" only
-  if opened before warm-up finishes, then auto-updates. Persisting
-  ratings in Postgres across restarts is tracked in issue #17.
-- Known limits: no margin-of-victory weighting, no preseason prior,
-  same parameters for every league for now.
+Team strength is **computed Elo** (`GET /api/espn-data/elo?...`):
+margin-weighted (log-capped), per-league K (college 35, NFL/La Liga
+20), ranking-seeded prior (#1 = 1750 … unranked 1500), 240-day
+replay of final results, incremental refresh persisted in Postgres
+— it does not recalculate from scratch on every deploy.
 
 ## Testing
 
-Unit and integration tests are kept separate:
-
-- `./mvnw test` — unit tests only (Surefire, `*Test.java`): ESPN
-  payload parsing quirks, controller slices, chat save/broadcast,
-  history ordering, cleanup cutoff, league mapping, Elo math.
-- `./mvnw verify` — unit + integration tests (Failsafe, `*IT.java`).
-  `GameChatWebSocketIT` boots the real app with a real Postgres via
-  Testcontainers and round-trips a STOMP chat message; it catches
-  wiring bugs unit tests cannot (e.g. missing
-  `registry.enableSimpleBroker("/topic")`). **Docker must be running.**
-- Testcontainers dependencies need explicit versions in `pom.xml`
-  (not managed by the Boot parent in this project).
-- Every bug gets a regression test; every new behavior gets a unit
-  test. CI (GitHub Actions) is planned but not yet set up.
+- Java tests (`./mvnw test`, 49): ESPN parsing, controllers, chat,
+  history, Elo math, TTL cache, postponed status, admin endpoint.
+- JS logic tests (`node --test tests/logic.test.mjs`, 30):
+  featured scoring, Brier, i18n dictionary parity, plain-word
+  weights, postponed/grouping, chat-init regression.
+- **E2E smoke (Playwright, `tests/e2e/`)**: real Chromium with
+  mocked APIs — homepage games + featured pin, card click into
+  chat with full history rendering, timeline, Predict sliders
+  repricing, and zero console/page errors. Run `npm install &&
+  npx playwright install chromium && npm run test:e2e`.
+- CI (`.github/workflows/ci.yml`) runs Java tests (Postgres 16
+  service), `node --check`, and the JS logic tests on PRs and
+  `main` pushes; merge only on green. The E2E step's exact YAML is
+  in `tests/e2e/README.md` for the workflow file. Render
+  auto-deploys `main`, so branch protection requiring the `test`
+  check is the gate. Verify deploys via
+  `GET /api/espn-data/version`, then send the live link.
 
 ## Workflow
 
@@ -361,8 +376,8 @@ Unit and integration tests are kept separate:
    `fix/13-next-games-utc-date`. `main` stays deployable.
 3. Commit messages start with the feature number:
    `[14] add EloCalculator with unit tests`.
-4. Code + tests together; `./mvnw test` constantly,
-   `./mvnw verify` before PR; manual smoke on phone for UI changes.
+4. Code + tests together; CI is the test gate (merge only on
+   green). Update this README in the same PR when features change.
 5. PR to `main` with `Closes #<issue>`; merge deploys via Render;
    smoke-test the live site after deploy.
 

@@ -1,0 +1,92 @@
+import { test, expect } from "@playwright/test";
+import { mockApis, watchConsole, GAME_ID, HISTORY, TIMELINE } from "./mocks.mjs";
+
+// E2E smoke: real pages + real JS in Chromium, mocked APIs.
+// Guards the 2027-01-01 regression where a module-init crash left
+// chat history at one message and the timeline blank — unit tests
+// can't see that class of bug; these can.
+
+test.beforeEach(async ({ page }) => {
+  await mockApis(page);
+});
+
+test("homepage loads games, pins featured first, no console errors", async ({ page }) => {
+  const errors = watchConsole(page);
+  await page.goto("/index.html");
+
+  await expect(page.locator("#heading")).toHaveText("College Football Schedule");
+  const cards = page.locator("#games .game");
+  await expect(cards).toHaveCount(2);
+  // Featured (live, #8 vs #1) pins above the earlier-listed game.
+  await expect(cards.first()).toContainText("Georgia Bulldogs");
+  await expect(cards.first().locator(".featured-badge")).toBeVisible();
+  await expect(cards.first()).toContainText(`${HISTORY.length} comments`);
+  await expect(page.locator("#message")).toContainText("2 games");
+
+  expect(errors).toEqual([]);
+});
+
+test("homepage card opens the game chat with full history", async ({ page }) => {
+  const errors = watchConsole(page);
+  await page.goto("/index.html");
+  await page.locator("#games .game").first().click();
+
+  await expect(page).toHaveURL(new RegExp(`chat\\.html\\?gameId=${GAME_ID}`));
+  // All history renders — not just the first message.
+  await expect(page.locator("#messages .msg")).toHaveCount(HISTORY.length);
+  await expect(page.locator("#messages")).toContainText("go dawgs!");
+  await expect(page.locator("#messages")).toContainText("what a block!");
+  // Scenario bubble keeps its username label (the original crash site).
+  await expect(page.locator(".scenario-card .scenario-label"))
+    .toContainText("eddie");
+
+  expect(errors).toEqual([]);
+});
+
+test("chat page: scoreboard, timeline, and predict all render", async ({ page }) => {
+  const errors = watchConsole(page);
+  await page.goto(
+    `/chat.html?gameId=${GAME_ID}` +
+    `&title=${encodeURIComponent("#8 BYU Cougars vs. #1 Georgia Bulldogs")}` +
+    `&league=college-football`);
+
+  // Scoreboard + history.
+  await expect(page.locator("#scoreboard")).toBeVisible();
+  await expect(page.locator("#home-name")).toHaveText("Georgia Bulldogs");
+  await expect(page.locator("#home-score")).toHaveText("14");
+  await expect(page.locator("#away-score")).toHaveText("0");
+  await expect(page.locator("#score-status")).toContainText("LIVE");
+  await expect(page.locator("#messages .msg")).toHaveCount(HISTORY.length);
+  await expect(page.locator("#status")).toContainText("Connected");
+
+  // Timeline tab: every event, newest first.
+  await page.locator("#tab-timeline").click();
+  const events = page.locator("#timeline-list li");
+  await expect(events).toHaveCount(TIMELINE.length);
+  await expect(events.first()).toContainText("Touchdown pass");
+  await expect(events.first()).toContainText("0–14");
+  await expect(page.locator("#timeline-empty")).toBeHidden();
+
+  // Predict tab: sliders built, all three probabilities priced,
+  // market odds + Elo auto-filled from the mocked endpoints.
+  await page.locator("#tab-predict").click();
+  await expect(page.locator("#predict")).toBeVisible();
+  await expect(page.locator('#predict-facts input[type="range"]')).toHaveCount(5);
+  await expect(page.locator('#predict-weights input[type="range"]')).toHaveCount(5);
+  await expect(page.locator("#predict-market")).toHaveValue("-900");
+  await expect(page.locator("#predict-mkt")).toContainText("%");
+  await expect(page.locator("#predict-std")).toContainText("%");
+  await expect(page.locator("#predict-you")).toContainText("%");
+  await expect(page.locator("#predict-odds-source")).toContainText("Elo");
+
+  // Moving a belief weight reprices "your model".
+  const before = await page.locator("#predict-you").textContent();
+  const homeWeight = page.locator('#predict-weights input[type="range"]').nth(1);
+  await homeWeight.evaluate((slider) => {
+    slider.value = "3";
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await expect(page.locator("#predict-you")).not.toHaveText(before ?? "");
+
+  expect(errors).toEqual([]);
+});
