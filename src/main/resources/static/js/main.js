@@ -408,6 +408,8 @@ try {
     if (prefs.league) leagueSelect.value = prefs.league;
     if (prefs.mode) modeSelect.value = prefs.mode;
     if (prefs.filter) filterInput.value = prefs.filter;
+    if (prefs.league) leagueSelect.dispatchEvent(new Event("change"));
+    if (prefs.mode) modeSelect.dispatchEvent(new Event("change"));
 } catch { /* ignore corrupt prefs */ }
 
 loadNextSchedule();
