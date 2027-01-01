@@ -5,7 +5,11 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import org.springframework.web.bind.annotation.RequestParam;
+
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 
 /**
@@ -35,5 +39,18 @@ public class ChatHistoryController {
                         m.getId(), m.getGameId(), m.getUsername(), m.getText(),
                         m.getCreatedAt().toString()))
                 .toList();
+    }
+
+    /** GET /api/espn-data/chat/counts?ids=room1,room2 */
+    @GetMapping("/chat/counts")
+    public Map<String, Long> counts(@RequestParam List<String> ids) {
+        Map<String, Long> result = new HashMap<>();
+        if (ids.isEmpty()) {
+            return result;
+        }
+        for (Object[] row : repository.countByGameIds(ids)) {
+            result.put((String) row[0], (Long) row[1]);
+        }
+        return result;
     }
 }
