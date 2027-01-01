@@ -284,14 +284,26 @@ function renderGames() {
       game.awayTeam?.toLowerCase().includes(ALIASES[filter]))))
         .sort((a, b) => (searching ? 0 : gamePhase(a) - gamePhase(b))
             || new Date(a.kickoff) - new Date(b.kickoff));
-    featuredId = (!searching && games.length)
-        ? games.reduce((best, g) =>
+    const featuredCandidates = games.filter((g) => gamePhase(g) < 2);
+    featuredId = (!searching && featuredCandidates.length)
+        ? featuredCandidates.reduce((best, g) =>
             featuredScore(g) > featuredScore(best) ? g : best).id
         : null;
-    games.sort((a, b) =>
-        (b.id === featuredId) - (a.id === featuredId));
+    // Group by actual kickoff day whenever the list spans days
+    // (search always; browse when a postponed game moved dates).
+    // Grouped lists sort by kickoff only, so a rescheduled game
+    // sits under its new date, not the planned one.
+    const grouped = searching || groupGamesByDay(games).length > 1;
+    if (grouped) {
+        games.sort((a, b) =>
+            (a.kickoff ? new Date(a.kickoff) : Infinity)
+            - (b.kickoff ? new Date(b.kickoff) : Infinity));
+    } else {
+        games.sort((a, b) =>
+            (b.id === featuredId) - (a.id === featuredId));
+    }
 
-    if (searching) {
+    if (grouped) {
         const children = [];
         for (const [, dayGames] of groupGamesByDay(games)) {
             const headingEl = document.createElement("h2");
@@ -341,6 +353,10 @@ async function loadChatCounts() {
     } catch { /* hints stay generic */ }
 }
 
+function isPostponed(game) {
+    return /postpon/i.test(game?.status ?? "");
+}
+
 function gamePhase(game) {
     const status = (game.status ?? "").toLowerCase();
     if (/postponed|cancelled|canceled/.test(status)) return 3;
@@ -361,7 +377,8 @@ function gameCard(game) {
     const chatParams = new URLSearchParams({ gameId: game.id, title: matchupText, league: leagueSelect.value });
     card.href = `chat.html?${chatParams}`;
     if (gamePhase(game) === 0) card.classList.add("live");
-    if (gamePhase(game) >= 2) card.classList.add("final");
+    if (gamePhase(game) === 2) card.classList.add("final");
+    if (isPostponed(game)) card.classList.add("postponed");
 
     const matchup = document.createElement("div");
     matchup.className = "matchup";
@@ -396,13 +413,25 @@ function gameCard(game) {
         badge.textContent = t("live");
         logos.append(badge);
     }
+    if (isPostponed(game)) {
+        const badge = document.createElement("span");
+        badge.className = "postponed-badge";
+        badge.textContent = t("postponed");
+        logos.append(badge);
+    }
     card.append(logos, matchup);
 
     const meta = document.createElement("div");
     meta.className = "meta";
 
     const parts = [];
-    if (game.kickoff) {
+    if (isPostponed(game)) {
+        // kickoff is the rescheduled time when ESPN provides one.
+        parts.push(game.kickoff
+            ? t("postponedNewKickoff",
+                { date: kickoffFormat().format(new Date(game.kickoff)) })
+            : t("postponedTbd"));
+    } else if (game.kickoff) {
         parts.push(kickoffFormat().format(new Date(game.kickoff)));
     }
     const venue = [game.venue, [game.city, game.state].filter(Boolean).join(", ")]
@@ -416,7 +445,7 @@ function gameCard(game) {
     // ESPN status for upcoming games is just the kickoff time
     // again, so show a countdown instead of duplicating it.
     const phase = gamePhase(game);
-    let statusText = translateStatus(game.status);
+    let statusText = isPostponed(game) ? "" : translateStatus(game.status);
     if (phase === 1 && game.kickoff) {
         const mins = Math.round((new Date(game.kickoff) - Date.now()) / 60000);
         if (mins > 0 && mins < 1440) {
