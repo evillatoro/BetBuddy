@@ -37,20 +37,23 @@ public class EloService {
     private static final Logger log = LoggerFactory.getLogger(EloService.class);
 
     private final EspnClient client;
+    private final EloRatingRepository repository;
     private final Map<League, CachedRatings> cache = new ConcurrentHashMap<>();
 
     private record CachedRatings(Map<String, Double> ratings,
                                  Map<String, Integer> games, Instant builtAt) {
     }
 
-    public EloService(EspnClient client) {
+    public EloService(EspnClient client, EloRatingRepository repository) {
         this.client = client;
+        this.repository = repository;
     }
 
 
     /** Build all leagues in the background once the app is up. */
     @EventListener(ApplicationReadyEvent.class)
     public void warmCache() {
+        loadPersisted();
         Thread warmUp = new Thread(this::refreshAll, "elo-warm-up");
         warmUp.setDaemon(true);
         warmUp.start();
@@ -61,11 +64,58 @@ public class EloService {
     public void refreshAll() {
         for (League league : League.values()) {
             try {
-                cache.put(league, buildRatings(league));
+                CachedRatings built = buildRatings(league);
+                cache.put(league, built);
+                persist(league, built);
                 log.info("Elo ratings refreshed for {}", league);
             } catch (RuntimeException e) {
                 log.warn("Elo refresh failed for {}: {}", league, e.getMessage());
             }
+        }
+    }
+
+
+    /** Load last saved ratings so Predict is instant after restart. */
+    void loadPersisted() {
+        try {
+            for (League league : League.values()) {
+                List<EloRating> rows = repository.findByLeague(league.name());
+                if (rows.isEmpty()) {
+                    continue;
+                }
+                Map<String, Double> ratings = new HashMap<>();
+                Map<String, Integer> games = new HashMap<>();
+                Instant builtAt = Instant.EPOCH;
+                for (EloRating row : rows) {
+                    ratings.put(row.getTeam(), row.getRating());
+                    games.put(row.getTeam(), row.getGames());
+                    if (row.getBuiltAt().isAfter(builtAt)) {
+                        builtAt = row.getBuiltAt();
+                    }
+                }
+                cache.put(league, new CachedRatings(ratings, games, builtAt));
+                log.info("Loaded {} persisted Elo ratings for {}",
+                        rows.size(), league);
+            }
+        } catch (RuntimeException e) {
+            log.warn("Could not load persisted Elo ratings: {}",
+                    e.getMessage());
+        }
+    }
+
+    private void persist(League league, CachedRatings built) {
+        try {
+            List<EloRating> rows = built.ratings().entrySet().stream()
+                    .map(e -> new EloRating(league.name(), e.getKey(),
+                            e.getValue(),
+                            built.games().getOrDefault(e.getKey(), 0),
+                            built.builtAt()))
+                    .toList();
+            repository.deleteByLeague(league.name());
+            repository.saveAll(rows);
+        } catch (RuntimeException e) {
+            log.warn("Could not persist Elo ratings for {}: {}",
+                    league, e.getMessage());
         }
     }
 
