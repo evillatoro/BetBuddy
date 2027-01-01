@@ -26,8 +26,21 @@ public final class EloCalculator {
      * 0.0 away win. Returns {newHome, newAway}; zero-sum.
      */
     public static double[] update(double homeRating, double awayRating, double score) {
+        return update(homeRating, awayRating, score, 0, K_FACTOR);
+    }
+
+    /**
+     * Margin-aware update: bigger wins move ratings more, log-capped
+     * so blowouts (and college OT possession scoring) cannot explode
+     * ratings. margin 1 -> ~1.17x, 7 -> ~1.52x, 21 -> ~1.76x, cap 2x.
+     * k lets short seasons (college) move faster than long ones.
+     */
+    public static double[] update(double homeRating, double awayRating,
+                                  double score, int margin, double k) {
         double expected = homeWinProbability(homeRating, awayRating);
-        double delta = K_FACTOR * (score - expected);
+        double multiplier = Math.min(2.0,
+                1.0 + 0.25 * Math.log1p(Math.max(0, margin)));
+        double delta = k * multiplier * (score - expected);
         return new double[]{homeRating + delta, awayRating - delta};
     }
 }

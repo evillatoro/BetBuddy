@@ -184,11 +184,20 @@ public class EloService {
         double awayRating = ratings.getOrDefault(
                 game.awayTeam(), EloCalculator.DEFAULT_RATING);
         double score = home > away ? 1.0 : home < away ? 0.0 : 0.5;
-        double[] updated = EloCalculator.update(homeRating, awayRating, score);
+        double[] updated = EloCalculator.update(homeRating, awayRating, score,
+                        Math.abs(home - away), kFor(league));
         ratings.put(game.homeTeam(), updated[0]);
         ratings.put(game.awayTeam(), updated[1]);
         games.merge(game.homeTeam(), 1, Integer::sum);
         games.merge(game.awayTeam(), 1, Integer::sum);
+    }
+
+    /** College seasons are short, so ratings must move faster. */
+    private static double kFor(League league) {
+        return switch (league) {
+            case COLLEGE_FOOTBALL -> 35.0;
+            case NFL, LA_LIGA -> 20.0;
+        };
     }
 
     private Integer parseScore(String score) {

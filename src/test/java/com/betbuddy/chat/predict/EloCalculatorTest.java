@@ -35,6 +35,27 @@ class EloCalculatorTest {
     }
 
     @Test
+    void blowoutMovesMoreThanNarrowWin() {
+        double[] narrow = EloCalculator.update(1500, 1500, 1.0, 1, 20.0);
+        double[] blowout = EloCalculator.update(1500, 1500, 1.0, 35, 20.0);
+        assertThat(blowout[0]).isGreaterThan(narrow[0]);
+    }
+
+    @Test
+    void marginMultiplierIsCapped() {
+        double[] huge = EloCalculator.update(1500, 1500, 1.0, 200, 20.0);
+        double[] capped = EloCalculator.update(1500, 1500, 1.0, 60, 20.0);
+        assertThat(huge[0]).isCloseTo(capped[0], within(1.0));
+    }
+
+    @Test
+    void higherKMovesFaster() {
+        double[] slow = EloCalculator.update(1500, 1500, 1.0, 7, 20.0);
+        double[] fast = EloCalculator.update(1500, 1500, 1.0, 7, 35.0);
+        assertThat(fast[0]).isGreaterThan(slow[0]);
+    }
+
+    @Test
     void drawBetweenEqualsBarelyMoves() {
         double[] result = EloCalculator.update(1500, 1500, 0.5);
         // Home was favored, so a draw costs home a little.
