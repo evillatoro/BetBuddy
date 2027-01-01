@@ -47,6 +47,7 @@ public record EspnScoreboardResponse(List<Event> events) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Team(String id, String displayName, String abbreviation) {
+    public record Team(String id, String displayName, String abbreviation,
+                       String logo, String color) {
     }
 }

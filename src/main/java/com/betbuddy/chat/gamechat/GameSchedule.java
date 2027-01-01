@@ -15,6 +15,10 @@ public record GameSchedule(
         String venue,
         String city,
         String state,
-        boolean neutralSite
+        boolean neutralSite,
+        String homeLogo,
+        String awayLogo,
+        String homeColor,
+        String awayColor
 ) {
 }
