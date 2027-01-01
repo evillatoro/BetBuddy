@@ -31,7 +31,8 @@ public record EspnSummaryResponse(Header header,
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Type(String detail, String shortDetail, String state, Boolean completed) {
+    public record Type(String name, String detail, String shortDetail,
+                       String description, String state, Boolean completed) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
