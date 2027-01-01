@@ -8,12 +8,12 @@
     :root {
       color-scheme: light dark;
       --bg: #f6f7f9; --card: #ffffff; --text: #171a21;
-      --muted: #68707d; --border: #dde1e8; --accent: #166534;
+      --muted: #68707d; --border: #dde1e8; --accent: #171a21; --on-accent: #ffffff;
     }
     @media (prefers-color-scheme: dark) {
       :root {
         --bg: #111318; --card: #1b1f27; --text: #eef1f6;
-        --muted: #9aa3b2; --border: #303642; --accent: #4ade80;
+        --muted: #9aa3b2; --border: #303642; --accent: #eef1f6; --on-accent: #111318;
       }
     }
     * { box-sizing: border-box; }
@@ -70,7 +70,7 @@
       border-radius: 7px; padding: 8px 12px; position: relative;
     }
     .tabs button[aria-selected="true"] {
-      background: var(--accent); color: #fff;
+      background: var(--accent); color: var(--on-accent);
     }
     @media (prefers-color-scheme: dark) {
       .tabs button[aria-selected="true"] { color: #0b1510; }
@@ -91,7 +91,7 @@
     .predict-numbers strong { font-size: 22px; }
     .predict-numbers small { display: block; color: var(--muted); }
     #predict-verdict { text-align: center; font-weight: 600; }
-    #predict-post { width: 100%; padding: 10px; font: inherit; font-weight: 600; border: 1px solid var(--accent); border-radius: 8px; background: var(--accent); color: #fff; cursor: pointer; }
+    #predict-post { width: 100%; padding: 10px; font: inherit; font-weight: 600; border: 1px solid var(--accent); border-radius: 8px; background: var(--accent); color: var(--on-accent); cursor: pointer; }
     .scenario-card { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-top: 4px; background: var(--bg); }
     .scenario-head { font-weight: 600; margin-bottom: 8px; }
     .scenario-card table { width: 100%; border-collapse: collapse; font-size: 13px; }
