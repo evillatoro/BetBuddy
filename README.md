@@ -295,3 +295,82 @@ so DTO fields are nullable/forgiving by design.
 `getSeasonSchedule` loops day by day and de-duplicates by event id.
 That is roughly 330 requests (FBS + FCS per day) for a season — run it on a schedule and
 store/cache the result rather than calling it per user request.
+
+## Predict drawer and Elo baseline
+
+Each game chat has a **📊 Predict** slide-over drawer. No betting in
+the app — it prices your beliefs:
+
+- **Game facts** (team strength, home advantage, weather, injuries,
+  rest) × **your belief weights** (1x = market-standard; set weather
+  to 2x if you think books underweight it).
+- Three numbers: market-implied probability, standard model, your
+  model, each with fair American odds and a plain-English verdict.
+- Market odds auto-fill from ESPN summary `pickcenter`
+  (`GET /api/espn-data/games/{gameId}/odds?league=...`); manual entry
+  is the fallback when no line exists (finished games, some soccer).
+- **Post my scenario to chat** sends a structured card
+  (`📊SCENARIO|` + JSON) rendered as a factor table; belief rows
+  differing from 1x are highlighted. Machine-readable on purpose —
+  the future "how did your model do?" postgame recap reads these.
+- The Predict button hides once a game is final.
+
+Team strength starts from **computed Elo ratings**
+(`GET /api/espn-data/elo?league=...&home=...&away=...`):
+
+- ClubElo's API was unreachable when checked (2026-12-31) and
+  eloratings.net covers national teams only, so ratings are computed
+  in-house: replay the last 120 days of final results oldest-first,
+  every team starting at 1500, K=20, home advantage +65 Elo points,
+  draws count as half a win. Zero-sum updates; 400-point edge ≈ 91%.
+- Response includes `homeGames`/`awayGames` counted; 0 means the
+  rating defaulted to 1500. The drawer shows ratings with games
+  counted, or "Elo unavailable — using even".
+- Ratings cache in memory per league for 12 hours. First request
+  per league after a restart pays the 120-day scan (est. 30-70s);
+  the drawer shows "Elo calculating…" and auto-updates when done.
+  Background warm-up + month queries are tracked in issue #16.
+- Known limits: no margin-of-victory weighting, no preseason prior,
+  same parameters for every league for now.
+
+## Testing
+
+Unit and integration tests are kept separate:
+
+- `./mvnw test` — unit tests only (Surefire, `*Test.java`): ESPN
+  payload parsing quirks, controller slices, chat save/broadcast,
+  history ordering, cleanup cutoff, league mapping, Elo math.
+- `./mvnw verify` — unit + integration tests (Failsafe, `*IT.java`).
+  `GameChatWebSocketIT` boots the real app with a real Postgres via
+  Testcontainers and round-trips a STOMP chat message; it catches
+  wiring bugs unit tests cannot (e.g. missing
+  `registry.enableSimpleBroker("/topic")`). **Docker must be running.**
+- Testcontainers dependencies need explicit versions in `pom.xml`
+  (not managed by the Boot parent in this project).
+- Every bug gets a regression test; every new behavior gets a unit
+  test. CI (GitHub Actions) is planned but not yet set up.
+
+## Workflow
+
+1. GitHub issue first: short imperative title; body = User story /
+   Acceptance criteria (checkboxes) / Notes.
+2. Branch per feature/fix, e.g. `feature/14-elo-baseline`,
+   `fix/13-next-games-utc-date`. `main` stays deployable.
+3. Commit messages start with the feature number:
+   `[14] add EloCalculator with unit tests`.
+4. Code + tests together; `./mvnw test` constantly,
+   `./mvnw verify` before PR; manual smoke on phone for UI changes.
+5. PR to `main` with `Closes #<issue>`; merge deploys via Render;
+   smoke-test the live site after deploy.
+
+Useful endpoints beyond the schedule:
+
+```
+GET /api/espn-data/schedule/next?league=la-liga&date=2026-12-31
+GET /api/espn-data/games/{gameId}/odds?league=nfl
+GET /api/espn-data/elo?league=college-football&home=Georgia%20Bulldogs&away=BYU%20Cougars
+```
+
+Note: `/schedule/next` takes the browser's local `date` because the
+server clock is UTC on Render — without it, tonight's games were
+skipped after 7pm ET.
