@@ -206,6 +206,8 @@ const predictWeightsEl = document.querySelector("#predict-weights");
 PREDICT_FACTORS.forEach((f, i) =>
 predictRow(predictFactsEl, f[0], f[1], f[2], f[3], f[4], f[5],
   (v) => { predictFacts[i] = v; updatePredict(); }));
+const predictFactSliders =
+  predictFactsEl.querySelectorAll('input[type="range"]');
 PREDICT_FACTORS.forEach((f, i) =>
 predictRow(predictWeightsEl, f[0].replace(/ \(.*\)/, ""), 1, 0, 3, 0.1,
   (v) => v.toFixed(1) + "×",
