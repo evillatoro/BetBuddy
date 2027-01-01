@@ -53,6 +53,24 @@ test("my scenario chip is purple outline, no emoji",()=>{
   assert.ok(chip.includes(">My scenario</button>"));
   assert.ok(!/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u.test(chip));
 });
+test("my scenario chip sits inline right of predict heading",()=>{
+  // Heading and chip share one flex row, chip after (right of) heading.
+  const row=chatHtml.match(
+    /<div class="predict-heading-row">[\s\S]*?<\/div>/)[0];
+  assert.ok(row.includes('data-i18n="predictHeading"'));
+  assert.ok(row.indexOf('data-i18n="predictHeading"') <
+    row.indexOf('id="my-scenario-chip"'));
+  assert.ok(chatHtml.includes(".predict-heading-row {"));
+  assert.ok(chatHtml.includes("justify-content: space-between"));
+  // No longer a floating/fixed chip.
+  const chipCss=chatHtml.match(/\.my-scenario-chip \{[^}]*\}/)[0];
+  assert.ok(!chipCss.includes("position: fixed"));
+});
+test("predict heading shares timeline heading style",()=>{
+  assert.ok(chatHtml.includes("#timeline h2, #predict h2 { margin: 0 0 10px; font-size: 16px; }"));
+  assert.ok(chatHtml.includes("#timeline, #predict { padding: 10px 12px; margin-bottom: 8px; }"));
+  assert.ok(chatHtml.includes("#timeline h2, #predict h2 { font-size: 15px; margin-bottom: 6px; }"));
+});
 test("remix snapshots my scenario, chip restores it",()=>{
   const predictFacts=[115,2.5,0,0,0];
   const predictWeights=[1,3,1,1,1];
