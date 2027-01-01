@@ -100,6 +100,48 @@ public class EspnClient {
                 .toList();
     }
 
+
+    /**
+     * All games in a calendar month via ESPN's dates=YYYYMM form.
+     * Used by Elo replay: ~5 calls cover 120 days instead of 120.
+     */
+    public List<GameSchedule> getGamesInMonth(League league, java.time.YearMonth month) {
+        if (league == League.COLLEGE_FOOTBALL) {
+            Map<String, GameSchedule> gamesById = new LinkedHashMap<>();
+            fetchMonth(league, month, GROUP_FBS).forEach(g -> gamesById.putIfAbsent(g.id(), g));
+            fetchMonth(league, month, GROUP_FCS).forEach(g -> gamesById.putIfAbsent(g.id(), g));
+            return gamesById.values().stream()
+                    .sorted(Comparator.comparing(GameSchedule::kickoff,
+                            Comparator.nullsLast(Comparator.naturalOrder())))
+                    .toList();
+        }
+        return fetchMonth(league, month, GROUP_DIVISION_I);
+    }
+
+    private List<GameSchedule> fetchMonth(League league, java.time.YearMonth month, int groups) {
+        EspnScoreboardResponse response = restClient.get()
+                .uri(uri -> {
+                    uri.path(league.path() + "/scoreboard")
+                            .queryParam("dates", month.format(
+                                    DateTimeFormatter.ofPattern("yyyyMM")))
+                            .queryParam("limit", 1000);
+                    if (league == League.COLLEGE_FOOTBALL) {
+                        uri.queryParam("groups", groups);
+                    }
+                    return uri.build();
+                })
+                .retrieve()
+                .body(EspnScoreboardResponse.class);
+        if (response == null || response.events() == null) {
+            return List.of();
+        }
+        return response.events().stream()
+                .map(this::toGameSchedule)
+                .sorted(Comparator.comparing(GameSchedule::kickoff,
+                        Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+    }
+
     /**
      * The next date on/after {@code from} that has games in this
      * league, scanning forward up to {@code maxDays}. Returns the
