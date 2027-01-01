@@ -163,13 +163,13 @@ public class EloService {
                 continue; // one bad day should not sink the whole build
             }
             for (GameSchedule game : games) {
-                applyResult(ratings, gamesCounted, game);
+                applyResult(league, ratings, gamesCounted, game);
             }
         }
         return new CachedRatings(ratings, gamesCounted, Instant.now());
     }
 
-    private void applyResult(Map<String, Double> ratings,
+    private void applyResult(League league, Map<String, Double> ratings,
                              Map<String, Integer> games, GameSchedule game) {
         Integer home = parseScore(game.homeScore());
         Integer away = parseScore(game.awayScore());
