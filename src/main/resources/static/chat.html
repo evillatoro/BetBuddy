@@ -207,6 +207,13 @@
   @media (prefers-reduced-motion: reduce) { .skel-bubble { animation: none; } }
   .recap { border: 1px solid var(--border); border-radius: 12px; padding: 12px;
     margin: 8px; background: var(--card); color: var(--text); }
+  .prob-bar { height: 10px; border-radius: 5px; background: var(--border);
+    margin-top: 4px; overflow: hidden; }
+  .prob-fill { height: 100%; width: 0; border-radius: 5px;
+    transition: width 0.25s ease; }
+  .prob-fill.market { background: var(--muted); }
+  .prob-fill.standard { background: #4a7; }
+  .prob-fill.yours { background: #27c; }
 </style>
 </head>
 <body>
@@ -260,11 +267,11 @@
       <span id="predict-odds-source" class="empty"></span>
     </label>
     <div class="predict-numbers">
-      <div><span>Market</span><strong id="predict-mkt">–</strong></div>
+      <div><span>Market</span><strong id="predict-mkt">–</strong><div class="prob-bar"><div id="bar-mkt" class="prob-fill market"></div></div></div>
       <div><span>Standard model</span><strong id="predict-std">–</strong>
-        <small id="predict-std-odds"></small></div>
+        <small id="predict-std-odds"></small><div class="prob-bar"><div id="bar-std" class="prob-fill standard"></div></div></div>
       <div><span>Your model</span><strong id="predict-you">–</strong>
-        <small id="predict-you-odds"></small></div>
+        <small id="predict-you-odds"></small><div class="prob-bar"><div id="bar-you" class="prob-fill yours"></div></div></div>
     </div>
     <p id="predict-verdict"></p>
     <button id="predict-post" type="button">Post my scenario to chat</button>
