@@ -72,13 +72,14 @@ initI18n(() => {
   applyTitle();
   renderStatus();
   relabelPredictRows();
+  renderRemixNote();
   renderOddsSource();
   updatePredict();
   if (lastScore) renderScore(lastScore);
   if (lastEvents) renderTimeline(lastEvents);
   renderRecap();
   document.querySelectorAll(".scenario-card[data-json]").forEach((card) => {
-    card.replaceWith(scenarioCard(card.dataset.json));
+    card.replaceWith(scenarioCard(card.dataset.json, card.dataset.username));
   });
   if (!newPill.hidden) showNewPill();
 });
@@ -267,6 +268,39 @@ predictRow(predictWeightsEl, f[0] + "Short", 1, 0, 3, 0.1,
   (v) => v.toFixed(1) + "×",
   (v) => { predictWeights[i] = v; updatePredict(); }));
 
+const predictWeightSliders =
+  predictWeightsEl.querySelectorAll('input[type="range"]');
+let remixUsername = null;
+function renderRemixNote() {
+  const el = document.querySelector("#predict-remix");
+  if (!el) return;
+  el.hidden = !remixUsername;
+  if (remixUsername) el.textContent = t("remixNote", { username: remixUsername });
+}
+function remixScenario(data, username) {
+  if (predictTabButton.hidden) return;
+  (data.factors ?? []).forEach((f, i) => {
+    if (i >= PREDICT_FACTORS.length) return;
+    const fact = parseFloat(f.fact);
+    if (!Number.isNaN(fact)) {
+      predictFacts[i] = fact;
+      predictFactSliders[i].value = fact;
+      predictFactSliders[i].closest(".predict-row").querySelector("b").textContent =
+        PREDICT_FACTORS[i][6](fact);
+    }
+    const w = parseFloat(f.weight);
+    if (!Number.isNaN(w)) {
+      predictWeights[i] = w;
+      predictWeightSliders[i].value = w;
+      predictWeightSliders[i].closest(".predict-row").querySelector("b").textContent =
+        w.toFixed(1) + "×";
+    }
+  });
+  remixUsername = username || t("guest");
+  renderRemixNote();
+  updatePredict();
+  showTab("predict");
+}
 function relabelPredictRows() {
   document.querySelectorAll(".predict-row span[data-i18n]").forEach((el) => {
     el.textContent = t(el.dataset.i18n);
@@ -615,7 +649,7 @@ function renderMessage(message) {
 
   const body = document.createElement("div");
   if (message.text.startsWith("📊SCENARIO|")) {
-    body.append(scenarioCard(message.text.slice("📊SCENARIO|".length)));
+    body.append(scenarioCard(message.text.slice("📊SCENARIO|".length), message.username));
   } else {
     body.textContent = message.text;
   }
@@ -665,10 +699,13 @@ function weightPhrase(w) {
   return w > 1 ? t("weightMore", { n }) : t("weightLess", { n });
 }
 
-function scenarioCard(json) {
+function scenarioCard(json, username) {
   const card = document.createElement("div");
   card.className = "scenario-card";
   card.dataset.json = json;
+  if (username) card.dataset.username = username;
+  card.style.cursor = "pointer";
+  card.title = t("remixHint");
   let data;
   try { data = JSON.parse(json); } catch { card.textContent = json; return card; }
   const head = document.createElement("div");
@@ -703,7 +740,8 @@ function scenarioCard(json) {
   share.type = "button";
   share.className = "scenario-share";
   share.textContent = t("share");
-  share.addEventListener("click", async () => {
+  share.addEventListener("click", async (event) => {
+    event.stopPropagation();
     const text = t("shareText", { title: title ?? "BetBuddy", home: data.home })
       + (data.market != null ? t("shareVsMarket", { market: data.market }) : "")
       + t("shareStandard", { std: data.std });
@@ -719,5 +757,6 @@ function scenarioCard(json) {
     } catch { /* user cancelled share sheet */ }
   });
   card.append(share);
+  card.addEventListener("click", () => remixScenario(data, username));
   return card;
 }
