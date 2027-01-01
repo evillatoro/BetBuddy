@@ -1,4 +1,5 @@
 import test from "node:test"; import assert from "node:assert"; import fs from "node:fs";
+import { I18N, t } from "../src/main/resources/static/js/i18n.js";
 const main=fs.readFileSync("src/main/resources/static/js/main.js","utf8");
 const chat=fs.readFileSync("src/main/resources/static/js/chat.js","utf8");
 function extract(src,name){const i=src.indexOf(`function ${name}`);let d=0,j=src.indexOf("{",i);for(let k=j;k<src.length;k++){if(src[k]==="{")d++;if(src[k]==="}"&&--d===0)return src.slice(i,k+1);}throw new Error(name);}
@@ -10,3 +11,21 @@ test("final penalized",()=>assert.ok(featuredScore({id:"1",homeRank:1,awayRank:2
 test("live bonus",()=>assert.ok(featuredScore({id:"1",phase:0})>featuredScore({id:"2",phase:1})));
 test("comment heat capped",()=>{chatCounts={"1":100000};assert.ok(featuredScore({id:"1",phase:1})<=30);});
 test("brier perfect/coinflip/wrong",()=>{assert.equal(brier(100,1),0);assert.equal(brier(50,1),0.25);assert.equal(brier(0,1),1);assert.equal(brier(null,1),null);});
+
+test("i18n dictionaries have identical keys",()=>{
+  assert.deepEqual(Object.keys(I18N.es).sort(), Object.keys(I18N.en).sort());
+});
+test("i18n values are non-empty strings",()=>{
+  for (const dict of Object.values(I18N))
+    for (const [key,value] of Object.entries(dict))
+      assert.ok(typeof value==="string" && value.trim().length>0, key);
+});
+test("i18n placeholders match between languages",()=>{
+  const vars=(s)=>[...s.matchAll(/\{(\w+)\}/g)].map(m=>m[1]).sort();
+  for (const key of Object.keys(I18N.en))
+    assert.deepEqual(vars(I18N.es[key]), vars(I18N.en[key]), key);
+});
+test("t interpolates and falls back to English",()=>{
+  assert.equal(t("gameCountMany",{count:3},"es"),"3 partidos");
+  assert.equal(t("startsIn",{time:"2h 5m"},"en"),"starts in 2h 5m");
+});

@@ -192,65 +192,84 @@
   .prob-fill.market { background: var(--market); }
   .prob-fill.standard { background: var(--standard); }
   .prob-fill.yours { background: var(--yours); }
+  main { position: relative; }
+  .settings { position: absolute; top: 12px; right: 16px; }
+  #settings-button { border: none; background: none; font-size: 1.3rem; cursor: pointer; padding: 4px; }
+  #settings-menu { position: absolute; right: 0; top: 2.2rem; z-index: 10;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 0.8rem; box-shadow: 0 4px 16px #0002; }
+  #settings-menu label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+  #settings-menu select { font: inherit; font-size: 16px; padding: 9px 12px;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: var(--card); color: var(--text); }
 </style>
 </head>
 <body>
 <main>
-  <a class="back" href="index.html">← All games</a>
+  <div class="settings">
+    <button id="settings-button" type="button" data-i18n-aria="settings" aria-label="Settings">⚙️</button>
+    <div id="settings-menu" hidden>
+      <label><span data-i18n="language">Language</span>
+        <select id="language">
+          <option value="en">English</option>
+          <option value="es">Español</option>
+        </select>
+      </label>
+    </div>
+  </div>
+  <a class="back" href="index.html" data-i18n="allGames">← All games</a>
   <h1 id="title">Game chat</h1>
-  <p id="status">Connecting…</p>
+  <p id="status" data-i18n="connecting">Connecting…</p>
 
   <section id="scoreboard" aria-live="polite" hidden>
     <div class="teams">
       <div class="team" id="away-team">
-        <div class="team-name" id="away-name">Away</div>
+        <div class="team-name" id="away-name" data-i18n="away">Away</div>
         <div class="team-score" id="away-score">–</div>
       </div>
-      <div class="versus">vs</div>
+      <div class="versus" data-i18n="versus">vs</div>
       <div class="team" id="home-team">
-        <div class="team-name" id="home-name">Home</div>
+        <div class="team-name" id="home-name" data-i18n="home">Home</div>
         <div class="team-score" id="home-score">–</div>
       </div>
     </div>
-    <span id="score-status">Loading score…</span>
+    <span id="score-status" data-i18n="loadingScore">Loading score…</span>
   </section>
 
-  <nav class="tabs" role="tablist" aria-label="Game panels">
+  <nav class="tabs" role="tablist" data-i18n-aria="gamePanels" aria-label="Game panels">
     <button id="tab-chat" type="button" role="tab" aria-selected="true"
-            aria-controls="messages">Chat<span class="dot"></span></button>
+            aria-controls="messages"><span data-i18n="chatTab">Chat</span><span class="dot"></span></button>
     <button id="tab-timeline" type="button" role="tab" aria-selected="false"
-            aria-controls="timeline">Timeline<span class="dot"></span></button>
-    <button id="tab-predict" type="button" role="tab" aria-selected="false" aria-controls="predict">Predict</button>
+            aria-controls="timeline"><span data-i18n="timelineTab">Timeline</span><span class="dot"></span></button>
+    <button id="tab-predict" type="button" role="tab" aria-selected="false" aria-controls="predict" data-i18n="predictTab">Predict</button>
   </nav>
 
   <section id="timeline" aria-live="polite" hidden>
-    <h2>Game timeline</h2>
+    <h2 data-i18n="gameTimeline">Game timeline</h2>
     <ul id="timeline-list"></ul>
-    <p class="empty" id="timeline-empty">No scoring plays, flags, or turnovers yet.</p>
+    <p class="empty" id="timeline-empty" data-i18n="timelineEmpty">No scoring plays, flags, or turnovers yet.</p>
   </section>
 
-  <section id="predict" aria-label="Prediction panel" hidden>
-    <h2>Your beliefs, priced</h2>
-    <p class="empty">Set the game facts, then how much you think each
-      factor matters vs. the market. Entertainment/education only —
-      no betting here.</p>
-    <h3>Game facts</h3>
+  <section id="predict" data-i18n-aria="predictionPanel" aria-label="Prediction panel" hidden>
+    <h2 data-i18n="predictHeading">Your beliefs, priced</h2>
+    <p class="empty" data-i18n="predictIntro">Set the game facts, then how much you think each factor matters vs. the market. Entertainment/education only — no betting here.</p>
+    <h3 data-i18n="gameFacts">Game facts</h3>
     <div id="predict-facts"></div>
-    <h3>Your belief weights (1× = market)</h3>
+    <h3 data-i18n="beliefWeights">Your belief weights (1× = market)</h3>
     <div id="predict-weights"></div>
-    <label class="predict-market">Market odds (home)
+    <label class="predict-market"><span data-i18n="marketOddsHome">Market odds (home)</span>
       <input id="predict-market" type="number" value="-110">
       <span id="predict-odds-source" class="empty"></span>
     </label>
     <div class="predict-numbers">
-      <div><span>Market</span><strong id="predict-mkt">–</strong><div class="prob-bar"><div id="bar-mkt" class="prob-fill market"></div></div></div>
-      <div><span>Standard model</span><strong id="predict-std">–</strong>
+      <div><span data-i18n="market">Market</span><strong id="predict-mkt">–</strong><div class="prob-bar"><div id="bar-mkt" class="prob-fill market"></div></div></div>
+      <div><span data-i18n="standardModel">Standard model</span><strong id="predict-std">–</strong>
         <small id="predict-std-odds"></small><div class="prob-bar"><div id="bar-std" class="prob-fill standard"></div></div></div>
-      <div><span>Your model</span><strong id="predict-you">–</strong>
+      <div><span data-i18n="yourModel">Your model</span><strong id="predict-you">–</strong>
         <small id="predict-you-odds"></small><div class="prob-bar"><div id="bar-you" class="prob-fill yours"></div></div></div>
     </div>
     <p id="predict-verdict"></p>
-    <button id="predict-post" type="button">Post my scenario to chat</button>
+    <button id="predict-post" type="button" data-i18n="postScenario">Post my scenario to chat</button>
   </section>
 
   <section id="messages" aria-live="polite">
@@ -258,14 +277,14 @@
       <div class="skel-bubble"></div><div class="skel-bubble short"></div>
       <div class="skel-bubble"></div>
     </div>
-    <p class="empty" hidden>No messages yet. Say something.</p>
+    <p class="empty" hidden data-i18n="noMessages">No messages yet. Say something.</p>
   </section>
 
   <form id="send-form">
-    <input id="username" placeholder="Your name" maxlength="30" autocomplete="nickname">
+    <input id="username" data-i18n-placeholder="yourName" placeholder="Your name" maxlength="30" autocomplete="nickname">
     <div class="composer">
-      <input id="text" placeholder="Message this game's chatroom…" maxlength="500" autocomplete="off">
-      <button id="send" type="submit" disabled>Send</button>
+      <input id="text" data-i18n-placeholder="messagePlaceholder" placeholder="Message this game's chatroom…" maxlength="500" autocomplete="off">
+      <button id="send" type="submit" disabled data-i18n="send">Send</button>
     </div>
   </form>
 </main>
