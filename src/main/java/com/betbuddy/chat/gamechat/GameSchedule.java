@@ -21,4 +21,14 @@ public record GameSchedule(
         String homeColor,
         String awayColor
 ) {
+    /** Compatibility constructor without logo/color fields. */
+    public GameSchedule(String id, String name, String shortName,
+                        Instant kickoff, String status, String homeTeam,
+                        String awayTeam, String homeScore, String awayScore,
+                        String venue, String city, String state,
+                        boolean neutralSite) {
+        this(id, name, shortName, kickoff, status, homeTeam, awayTeam,
+                homeScore, awayScore, venue, city, state, neutralSite,
+                null, null, null, null);
+    }
 }
