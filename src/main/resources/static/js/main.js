@@ -506,10 +506,10 @@ try {
 
 const I18N = {
     en: { league: "League", view: "View", date: "Date", team: "Team",
-        division: "Division", filter: "Filter by team", byDate: "By date",
+        division: "Division", filter: "Search games", byDate: "By date",
         byTeam: "By team", language: "Language" },
     es: { league: "Liga", view: "Vista", date: "Fecha", team: "Equipo",
-        division: "División", filter: "Filtrar por equipo", byDate: "Por fecha",
+        division: "División", filter: "Buscar partidos", byDate: "Por fecha",
         byTeam: "Por equipo", language: "Idioma" },
 };
 const languageSelect = document.querySelector("#language");
