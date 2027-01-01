@@ -27,11 +27,13 @@ public record EspnScoreboardResponse(List<Event> events) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record StatusType(String name, String detail) {
+    public record StatusType(String name, String detail, String description,
+                             String state, Boolean completed) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Competition(Boolean neutralSite, Venue venue, List<Competitor> competitors) {
+    public record Competition(Boolean neutralSite, Venue venue, Status status,
+                              List<Competitor> competitors) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

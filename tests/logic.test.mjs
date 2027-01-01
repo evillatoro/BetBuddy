@@ -65,3 +65,33 @@ test("search strings exist EN ES",()=>{
     assert.ok(t("noGamesMatchNext30",{query:"uga"},lang).includes("uga"));
   }
 });
+
+const isPostponed=eval(`(${extract(main,"isPostponed")})`);
+const isPostponedOrCancelled=eval(`(${extract(chat,"isPostponedOrCancelled")})`);
+test("postponed detection",()=>{
+  assert.ok(isPostponed({status:"Postponed"}));
+  assert.ok(!isPostponed({status:"Final"}));
+  assert.ok(!isPostponed({status:null}));
+  assert.ok(!isPostponed(null));
+  assert.ok(isPostponedOrCancelled("Postponed"));
+  assert.ok(isPostponedOrCancelled("Cancelled"));
+  assert.ok(!isPostponedOrCancelled("Final"));
+});
+test("postponed penalized in featured score",()=>{
+  assert.ok(featuredScore({id:"1",homeRank:1,awayRank:2,phase:3})<0);
+});
+test("postponed game groups under actual kickoff day",()=>{
+  const groups=groupGamesByDay([
+    {id:"ga",kickoff:"2027-01-01T21:00:00",status:"Scheduled"},
+    {id:"tex",kickoff:"2027-01-02T21:00:00",status:"Postponed"},
+  ]);
+  assert.equal(groups.length,2);
+  assert.deepEqual(groups[1][1].map(g=>g.id),["tex"]);
+});
+test("postponed strings EN ES",()=>{
+  assert.equal(t("postponed",{},"en"),"Postponed");
+  assert.equal(t("postponed",{},"es"),"Aplazado");
+  assert.ok(t("postponedNewKickoff",{date:"Sat"},"en").includes("Sat"));
+  assert.ok(t("postponedNewKickoff",{date:"sáb"},"es").includes("sáb"));
+  assert.ok(t("postponedTbd",{},"es").length>0);
+});

@@ -277,4 +277,67 @@ class EspnClientTest {
                 Instant.parse("2027-02-15T21:00:00Z"), now, from, 30)).isFalse();
         assertThat(EspnClient.withinSearchWindow(null, now, from, 30)).isFalse();
     }
+
+    @Test
+    void statusLabelNormalizesPostponedAndCancelledFromName() {
+        // Detail may carry the new date instead of the word.
+        assertThat(EspnClient.statusLabel("STATUS_POSTPONED",
+                "Sat, January 2nd at 4:00 PM EST", "Postponed"))
+                .isEqualTo("Postponed");
+        assertThat(EspnClient.statusLabel("STATUS_CANCELED",
+                "Canceled", "Canceled")).isEqualTo("Cancelled");
+        assertThat(EspnClient.statusLabel("STATUS_SCHEDULED",
+                "Fri, January 1st at 4:00 PM EST", "Scheduled"))
+                .isEqualTo("Fri, January 1st at 4:00 PM EST");
+        assertThat(EspnClient.statusLabel(null, null, "Scheduled"))
+                .isEqualTo("Scheduled");
+        assertThat(EspnClient.isPostponedOrCancelled("Postponed")).isTrue();
+        assertThat(EspnClient.isPostponedOrCancelled("Final")).isFalse();
+    }
+
+    @Test
+    void postponedGameUsesRescheduledKickoffAndStatus() {
+        respond("groups=80", """
+                {"events":[{"id":"401874342","name":"Texas Longhorns vs Wake Forest Demon Deacons",
+                 "shortName":"TEX vs WAKE","date":"2027-01-02T21:00Z",
+                 "competitions":[{"neutralSite":true,
+                   "status":{"type":{"name":"STATUS_POSTPONED",
+                     "detail":"Sat, January 2nd at 4:00 PM EST",
+                     "description":"Postponed","state":"pre","completed":false}},
+                   "venue":{"fullName":"Rose Bowl",
+                            "address":{"city":"Pasadena","state":"CA"}},
+                   "competitors":[
+                     {"homeAway":"home","score":"0","team":{"id":"154","displayName":"Wake Forest Demon Deacons","abbreviation":"WAKE"}},
+                     {"homeAway":"away","score":"0","team":{"id":"251","displayName":"Texas Longhorns","abbreviation":"TEX"}}]}]}]}
+                """);
+
+        List<GameSchedule> games =
+                client.getGamesOn(League.COLLEGE_FOOTBALL, LocalDate.of(2027, 1, 2), 80);
+
+        assertThat(games).hasSize(1);
+        assertThat(games.get(0).status()).isEqualTo("Postponed");
+        assertThat(games.get(0).kickoff())
+                .isEqualTo(Instant.parse("2027-01-02T21:00:00Z"));
+        server.verify();
+    }
+
+    @Test
+    void postponedSummaryIsNotCompleted() {
+        respond("summary?event=401874342", """
+                {"header":{"id":"401874342","competitions":[{
+                   "status":{"type":{"name":"STATUS_POSTPONED",
+                     "detail":"Postponed","description":"Postponed",
+                     "state":"post","completed":true}},
+                   "competitors":[
+                     {"homeAway":"home","score":"0","team":{"id":"154","displayName":"Wake Forest Demon Deacons","abbreviation":"WAKE"}},
+                     {"homeAway":"away","score":"0","team":{"id":"251","displayName":"Texas Longhorns","abbreviation":"TEX"}}]}]}}
+                """);
+
+        GameScore score = client.getGameScore(League.COLLEGE_FOOTBALL, "401874342");
+
+        assertThat(score.status()).isEqualTo("Postponed");
+        assertThat(score.state()).isEqualTo("pre");
+        assertThat(score.completed()).isFalse();
+        server.verify();
+    }
 }
