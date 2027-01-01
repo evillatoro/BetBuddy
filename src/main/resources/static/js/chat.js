@@ -36,6 +36,8 @@ let finalScore = null;
 let lastScore = null;
 let lastEvents = null;
 let connectionState = "connecting";
+let remixUsername = null;
+let myScenarioSnapshot = null;
 let presenceCount = null;
 let chatErrorMessage = null;
 
@@ -105,6 +107,7 @@ function showTab(tab) {
     if (TAB_PANELS[name]) TAB_PANELS[name].hidden = name !== tab;
   }
   TAB_BUTTONS[tab].classList?.remove("has-new");
+  renderMyScenarioChip();
   if (tab === "chat" && messagesEl) {
     messagesEl.scrollTop = messagesEl.scrollHeight;
   }
@@ -265,27 +268,35 @@ predictRow(predictWeightsEl, f[0] + "Short", 1, 0, 3, 0.1,
 
 const predictWeightSliders =
   predictWeightsEl?.querySelectorAll('input[type="range"]') ?? [];
-let remixUsername = null;
 function renderRemixNote() {
   const el = document.querySelector("#predict-remix");
   if (!el) return;
   el.hidden = !remixUsername;
   if (remixUsername) el.textContent = t("remixNote", { username: remixUsername });
 }
-function remixScenario(data, username) {
-  if (predictTabButton?.hidden || !data || typeof data !== "object") return;
-  (Array.isArray(data.factors) ? data.factors : []).forEach((f, i) => {
-    if (!f || typeof f !== "object") return;
-    if (i >= PREDICT_FACTORS.length) return;
-    const fact = parseFloat(f.fact);
+function renderMyScenarioChip() {
+  const chip = document.querySelector("#my-scenario-chip");
+  if (!chip) return;
+  chip.hidden = !myScenarioSnapshot || activeTab !== "predict";
+  chip.textContent = t("myScenario");
+}
+function snapshotScenario() {
+  return {
+    facts: [...predictFacts],
+    weights: [...predictWeights],
+    market: document.querySelector("#predict-market")?.value ?? null,
+  };
+}
+function setPredictValues(facts, weights) {
+  PREDICT_FACTORS.forEach((factor, i) => {
+    const fact = parseFloat(facts?.[i]);
     if (!Number.isNaN(fact)) {
       predictFacts[i] = fact;
       if (predictFactSliders[i]) predictFactSliders[i].value = fact;
       const factVal = predictFactSliders[i]?.closest(".predict-row")?.querySelector("b");
-      if (factVal) factVal.textContent =
-        PREDICT_FACTORS[i][6](fact);
+      if (factVal) factVal.textContent = factor[6](fact);
     }
-    const w = parseFloat(f.weight);
+    const w = parseFloat(weights?.[i]);
     if (!Number.isNaN(w)) {
       predictWeights[i] = w;
       if (predictWeightSliders[i]) predictWeightSliders[i].value = w;
@@ -293,10 +304,37 @@ function remixScenario(data, username) {
       if (weightVal) weightVal.textContent = w.toFixed(1) + "×";
     }
   });
+}
+function restoreMyScenario() {
+  if (!myScenarioSnapshot) return;
+  const snapshot = myScenarioSnapshot;
+  myScenarioSnapshot = null;
+  remixUsername = null;
+  setPredictValues(snapshot.facts, snapshot.weights);
+  const marketEl = document.querySelector("#predict-market");
+  if (marketEl && snapshot.market != null) marketEl.value = snapshot.market;
+  renderRemixNote();
+  updatePredict();
+  showTab("predict");
+  renderMyScenarioChip();
+}
+document.querySelector("#my-scenario-chip")
+  ?.addEventListener("click", restoreMyScenario);
+function remixScenario(data, username) {
+  if (predictTabButton?.hidden || !data || typeof data !== "object") return;
+  // Snapshot my scenario before the first remix overwrites it.
+  // Remixing a second scenario keeps the original snapshot, so
+  // "My scenario" always returns to where I started.
+  if (!myScenarioSnapshot) myScenarioSnapshot = snapshotScenario();
+  const factors = Array.isArray(data.factors) ? data.factors : [];
+  setPredictValues(
+    factors.map((f) => (f && typeof f === "object" ? f.fact : null)),
+    factors.map((f) => (f && typeof f === "object" ? f.weight : null)));
   remixUsername = username || t("guest");
   renderRemixNote();
   updatePredict();
   showTab("predict");
+  renderMyScenarioChip();
 }
 function relabelPredictRows() {
   document.querySelectorAll(".predict-row span[data-i18n]").forEach((el) => {
@@ -839,6 +877,7 @@ function scenarioCard(json, username) {
 try { initI18n(() => {
   const rerenders = [
     applyTitle, renderStatus, relabelPredictRows, renderRemixNote,
+    renderMyScenarioChip,
     renderOddsSource, updatePredict, renderRecap,
     () => { if (lastScore) renderScore(lastScore); },
     () => { if (lastEvents) renderTimeline(lastEvents); },
