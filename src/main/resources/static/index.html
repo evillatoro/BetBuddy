@@ -109,11 +109,11 @@
 <body>
 <div id="splash" aria-hidden="true">
     <div class="splash-name">BetBuddy</div>
-    <p class="splash-tagline">Disagreement, made visible.</p>
+    <p class="splash-tagline" data-i18n="tagline">Disagreement, made visible.</p>
 </div>
 <main>
     <div class="settings">
-        <button id="settings-button" type="button" aria-label="Settings">⚙️</button>
+        <button id="settings-button" type="button" data-i18n-aria="settings" aria-label="Settings">⚙️</button>
         <div id="settings-menu" hidden>
             <label><span data-i18n="language">Language</span>
                 <select id="language">
@@ -129,7 +129,7 @@
         <label>
             <span data-i18n="league">League</span>
             <select id="league">
-                <option value="college-football" selected>College Football</option>
+                <option value="college-football" selected data-i18n="collegeFootball">College Football</option>
                 <option value="nfl">NFL</option>
                 <option value="la-liga">La Liga</option>
             </select>

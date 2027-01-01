@@ -2,6 +2,8 @@
 // this relative URL works as-is. If you run a separate frontend dev
 // server (e.g. Vite on http://localhost:5173), change this to
 // "http://localhost:8080" and add @CrossOrigin to the controller.
+import { t, getLang, initI18n, translateStatus } from "./i18n.js";
+
 const API_BASE = "";
 
 const dateInput = document.querySelector("#date");
@@ -22,8 +24,10 @@ const gamesSection = document.querySelector("#games");
 const ALIASES = { uga: "georgia", bama: "alabama", unc: "north carolina",
   barca: "barcelona" };
 let allGames = [];
+let gamesLoaded = false;
 
-const kickoffFormat = new Intl.DateTimeFormat(undefined, {
+const kickoffFormat = () => new Intl.DateTimeFormat(
+    getLang() === "es" ? "es" : undefined, {
     weekday: "short",
     month: "short",
     day: "numeric",
@@ -42,7 +46,7 @@ function todayAsInputValue() {
 // On first load and league switch: ask the API for the next date
 // that has games (today counts) and set the picker to it.
 async function loadNextSchedule() {
-    showMessage("Finding next games…"); showSkeletons();
+    showMessage(() => t("findingNextGames")); showSkeletons();
     try {
         const params = new URLSearchParams({
             league: leagueSelect.value,
@@ -52,17 +56,17 @@ async function loadNextSchedule() {
         });
         const response = await fetch(`${API_BASE}/api/espn-data/schedule/next?${params}`);
         if (!response.ok) {
-            throw new Error(`Next games request failed: ${response.status}`);
+            throw new Error(t("nextGamesFailed", { status: response.status }));
         }
         const next = await response.json();
         dateInput.value = next.date;
         allGames = next.games;
         renderGames();
         if (allGames.length === 0) {
-            showMessage("No games in the next 30 days — offseason?");
+            showMessage(() => t("noGames30Days"));
         }
     } catch (error) {
-        showMessage(`Could not load games. Is the Spring Boot app running? (${error.message})`, true);
+        showMessage(() => t("couldNotLoadGames", { error: error.message }), true);
     } finally {
     }
 }
@@ -71,7 +75,7 @@ async function loadTeams() {
     const params = new URLSearchParams({ league: leagueSelect.value });
     const response = await fetch(`${API_BASE}/api/espn-data/teams?${params}`);
     if (!response.ok) {
-        throw new Error(`Teams request failed: ${response.status}`);
+        throw new Error(t("teamsFailed", { status: response.status }));
     }
     leagueTeams = await response.json();
     // Don't dump every team into the <datalist> at once: college
@@ -83,7 +87,7 @@ async function loadTeams() {
 async function loadTeamSchedule(quiet = false) {
     const query = teamInput.value.trim().toLowerCase();
     if (!query) {
-        showMessage("Type a team name first.", true);
+        showMessage(() => t("typeTeamFirst"), true);
         return;
     }
     if (leagueTeams.length === 0) {
@@ -92,28 +96,28 @@ async function loadTeamSchedule(quiet = false) {
     const team = leagueTeams.find((t) => t.displayName.toLowerCase() === query)
     ?? leagueTeams.find((t) => t.displayName.toLowerCase().includes(query));
     if (!team) {
-        showMessage(`No team matching "${teamInput.value.trim()}" in this league.`, true);
+        showMessage(() => t("noTeamMatching", { query: teamInput.value.trim() }), true);
         return;
     }
     teamInput.value = team.displayName;
     if (!quiet) {
-        showMessage(`Loading ${team.displayName} games…`); showSkeletons();
+        showMessage(() => t("loadingTeamGames", { team: team.displayName })); showSkeletons();
     }
     try {
         const params = new URLSearchParams({ league: leagueSelect.value });
         const response = await fetch(
             `${API_BASE}/api/espn-data/teams/${team.id}/schedule?${params}`);
         if (!response.ok) {
-            throw new Error(`Team schedule request failed: ${response.status}`);
+            throw new Error(t("teamScheduleFailed", { status: response.status }));
         }
         allGames = await response.json();
         renderGames();
         if (allGames.length === 0 && !quiet) {
-            showMessage(`No upcoming games for ${team.displayName}.`);
+            showMessage(() => t("noUpcomingGames", { team: team.displayName }));
         }
     } catch (error) {
         if (!quiet) {
-            showMessage(`Could not load games. Is the Spring Boot app running? (${error.message})`, true);
+            showMessage(() => t("couldNotLoadGames", { error: error.message }), true);
         }
     } finally {
     }
@@ -122,19 +126,19 @@ async function loadTeamSchedule(quiet = false) {
 async function loadSchedule(quiet = false) {
     const date = dateInput.value;
     if (!date) {
-        showMessage("Pick a date first.", true);
+        showMessage(() => t("pickDateFirst"), true);
         return;
     }
 
     if (!quiet) {
-        showMessage("Loading games…"); showSkeletons();
+        showMessage(() => t("loadingGames")); showSkeletons();
     }
 
     try {
         const params = new URLSearchParams({ date, groups: groupsSelect.value, league: leagueSelect.value });
         const response = await fetch(`${API_BASE}/api/espn-data/schedule?${params}`);
         if (!response.ok) {
-            throw new Error(`Schedule request failed: ${response.status}`);
+            throw new Error(t("scheduleFailed", { status: response.status }));
         }
         allGames = await response.json();
         renderGames();
@@ -142,7 +146,7 @@ async function loadSchedule(quiet = false) {
         if (!quiet) {
             allGames = [];
             gamesSection.replaceChildren();
-            showMessage(`Could not load games. Is the Spring Boot app running? (${error.message})`, true);
+            showMessage(() => t("couldNotLoadGames", { error: error.message }), true);
         }
     } finally {
     }
@@ -193,6 +197,7 @@ function featuredScore(game) {
 }
 
 function renderGames() {
+    gamesLoaded = true;
     hideSplash();
     const filter = modeSelect.value === "team" ? "" : filterInput.value.trim().toLowerCase();
     const games = allGames
@@ -217,11 +222,11 @@ function renderGames() {
     loadChatCounts();
 
     if (allGames.length === 0) {
-        showMessage("No games scheduled on this date.");
+        showMessage(() => t("noGamesOnDate"));
     } else if (games.length === 0) {
-        showMessage(`No games match "${filterInput.value.trim()}".`);
+        showMessage(() => t("noGamesMatch", { query: filterInput.value.trim() }));
     } else {
-        showMessage(`${games.length} game${games.length === 1 ? "" : "s"}`);
+        showMessage(() => t(games.length === 1 ? "gameCountOne" : "gameCountMany", { count: games.length }));
     }
 }
 
@@ -240,8 +245,8 @@ async function loadChatCounts() {
         for (const hint of hints) {
             const count = counts[hint.dataset.room] ?? 0;
             hint.textContent = count > 0
-                ? `${count} comment${count === 1 ? "" : "s"}`
-                : "Be the first to comment";
+                ? t(count === 1 ? "commentCountOne" : "commentCountMany", { count })
+                : t("beFirstToComment");
         }
     } catch { /* hints stay generic */ }
 }
@@ -260,8 +265,8 @@ function gameCard(game) {
     // lands in the same room.
     const card = document.createElement("a");
     card.className = "game";
-    const separator = game.neutralSite ? "vs." : "at";
-    const ranked = (rank, name) => rank ? `#${rank} ${name ?? "TBD"}` : (name ?? "TBD");
+    const separator = game.neutralSite ? t("vs") : t("at");
+    const ranked = (rank, name) => rank ? `#${rank} ${name ?? t("tbd")}` : (name ?? t("tbd"));
     const matchupText = `${ranked(game.awayRank, game.awayTeam)} ${separator} ${ranked(game.homeRank, game.homeTeam)}`;
     const chatParams = new URLSearchParams({ gameId: game.id, title: matchupText, league: leagueSelect.value });
     card.href = `chat.html?${chatParams}`;
@@ -291,14 +296,14 @@ function gameCard(game) {
     if (game.id === featuredId) {
         const badge = document.createElement("span");
         badge.className = "featured-badge";
-        badge.textContent = "Featured";
+        badge.textContent = t("featured");
         logos.append(badge);
         card.classList.add("featured");
     }
     if (gamePhase(game) === 0) {
         const badge = document.createElement("span");
         badge.className = "live-badge";
-        badge.textContent = "● LIVE";
+        badge.textContent = t("live");
         logos.append(badge);
     }
     card.append(logos, matchup);
@@ -308,7 +313,7 @@ function gameCard(game) {
 
     const parts = [];
     if (game.kickoff) {
-        parts.push(kickoffFormat.format(new Date(game.kickoff)));
+        parts.push(kickoffFormat().format(new Date(game.kickoff)));
     }
     const venue = [game.venue, [game.city, game.state].filter(Boolean).join(", ")]
         .filter(Boolean)
@@ -321,15 +326,15 @@ function gameCard(game) {
     // ESPN status for upcoming games is just the kickoff time
     // again, so show a countdown instead of duplicating it.
     const phase = gamePhase(game);
-    let statusText = game.status;
+    let statusText = translateStatus(game.status);
     if (phase === 1 && game.kickoff) {
         const mins = Math.round((new Date(game.kickoff) - Date.now()) / 60000);
         if (mins > 0) {
             const d = Math.floor(mins / 1440);
             const h = Math.floor((mins % 1440) / 60);
             const m = mins % 60;
-            statusText = "starts in " + (d ? d + "d " : "")
-                + (h ? h + "h " : "") + m + "m";
+            statusText = t("startsIn", { time: (d ? d + "d " : "")
+                + (h ? h + "h " : "") + m + "m" });
         }
     }
     if (statusText) {
@@ -361,8 +366,10 @@ function gameCard(game) {
     return card;
 }
 
+let lastMessage = null;
 function showMessage(text, isError = false) {
-    message.textContent = text;
+    lastMessage = { text, isError };
+    message.textContent = typeof text === "function" ? text() : text;
     message.classList.toggle("error", isError);
 }
 
@@ -379,11 +386,11 @@ modeSelect.addEventListener("change", async () => {
     teamLabel.hidden = !byTeam;
     document.querySelector("#search").hidden = byTeam;
     if (byTeam) {
-        showMessage("Type a team name to see its games.");
+        showMessage(() => t("typeTeamToSee"));
         try {
             await loadTeams();
         } catch (error) {
-            showMessage(`Could not load teams. (${error.message})`, true);
+            showMessage(() => t("couldNotLoadTeams", { error: error.message }), true);
         }
         // No auto-focus: on phones it pops the keyboard open and,
         // combined with the datalist, can freeze Safari.
@@ -442,22 +449,26 @@ teamInput.addEventListener("keydown", (event) => {
 dateInput.addEventListener("change", loadSchedule);
 groupsSelect.addEventListener("change", loadSchedule);
 const LEAGUE_UI = {
-    "college-football": { title: "College Football Schedule", placeholder: "e.g. Georgia", division: true },
-    "nfl": { title: "NFL Schedule", placeholder: "e.g. Falcons", division: false },
-    "la-liga": { title: "La Liga Schedule", placeholder: "e.g. Barcelona", division: false },
+    "college-football": { title: "collegeFootballSchedule", placeholder: "placeholderGeorgia", division: true },
+    "nfl": { title: "nflSchedule", placeholder: "placeholderFalcons", division: false },
+    "la-liga": { title: "laLigaSchedule", placeholder: "placeholderBarcelona", division: false },
 };
+function applyLeagueUi() {
+    const ui = LEAGUE_UI[leagueSelect.value];
+    heading.textContent = t(ui.title);
+    document.title = t(ui.title);
+    filterInput.placeholder = t(ui.placeholder);
+}
 
 leagueSelect.addEventListener("change", () => {
     const ui = LEAGUE_UI[leagueSelect.value];
     divisionLabel.hidden = modeSelect.value === "team" || !ui.division;
     leagueTeams = [];
     teamInput.value = "";
-    heading.textContent = ui.title;
-    document.title = ui.title;
-    filterInput.placeholder = ui.placeholder;
+    applyLeagueUi();
     if (modeSelect.value === "team") {
-        loadTeams().catch((error) => showMessage(`Could not load teams. (${error.message})`, true));
-        showMessage("Type a team name to see its games.");
+        loadTeams().catch((error) => showMessage(() => t("couldNotLoadTeams", { error: error.message }), true));
+        showMessage(() => t("typeTeamToSee"));
     } else {
         loadNextSchedule();
 
@@ -510,31 +521,13 @@ try {
     if (prefs.mode) modeSelect.dispatchEvent(new Event("change"));
 } catch { /* ignore corrupt prefs */ }
 
-const I18N = {
-    en: { league: "League", view: "View", date: "Date", team: "Team",
-        division: "Division", filter: "Search games", byDate: "By date",
-        byTeam: "By team", language: "Language" },
-    es: { league: "Liga", view: "Vista", date: "Fecha", team: "Equipo",
-        division: "División", filter: "Buscar partidos", byDate: "Por fecha",
-        byTeam: "Por equipo", language: "Idioma" },
-};
-const languageSelect = document.querySelector("#language");
-function applyLanguage(lang) {
-    const dict = I18N[lang] ?? I18N.en;
-    document.querySelectorAll("[data-i18n]").forEach((el) => {
-        const text = dict[el.dataset.i18n];
-        if (text) el.textContent = text;
-    });
-    document.documentElement.lang = lang;
-    try { localStorage.setItem("betbuddy-lang", lang); } catch { /* ignore */ }
-}
-let savedLang = null;
-try { savedLang = localStorage.getItem("betbuddy-lang"); } catch { /* ignore */ }
-const initialLang = savedLang
-    ?? (navigator.language?.toLowerCase().startsWith("es") ? "es" : "en");
-languageSelect.value = initialLang;
-applyLanguage(initialLang);
-languageSelect.addEventListener("change", () => applyLanguage(languageSelect.value));
+initI18n(() => {
+    applyLeagueUi();
+    if (gamesLoaded) renderGames();
+    else if (lastMessage) showMessage(lastMessage.text, lastMessage.isError);
+});
+applyLeagueUi();
+if (lastMessage) showMessage(lastMessage.text, lastMessage.isError);
 const settingsMenu = document.querySelector("#settings-menu");
 document.querySelector("#settings-button").addEventListener("click", () => {
     settingsMenu.hidden = !settingsMenu.hidden;

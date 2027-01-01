@@ -1,4 +1,6 @@
 import { Client } from "https://cdn.jsdelivr.net/npm/@stomp/stompjs/+esm";
+import { t, getLang, initI18n, translateStatus, translateEventText,
+  translateFactorName } from "./i18n.js";
 
 // The game id in the URL is the chatroom key: ?gameId=401628334&title=...
 const params = new URLSearchParams(location.search);
@@ -32,21 +34,63 @@ let knownEventCount = 0;
 const seenMessageIds = new Set();
 const postedScenarios = [];
 let finalScore = null;
+let lastScore = null;
+let lastEvents = null;
+let connectionState = "connecting";
+let presenceCount = null;
+let chatErrorMessage = null;
 
-if (title) {
-  titleEl.textContent = title;
-  document.title = `${title} — Game Chat`;
+function applyTitle() {
+  titleEl.textContent = title ?? t("gameChat");
+  document.title = title ? t("gameChatTitle", { title }) : t("gameChat");
 }
+applyTitle();
 usernameInput.value = localStorage.getItem("chat-username") ?? "";
 
 if (!gameId) {
-  statusEl.textContent = "No game selected. Go back and click a game.";
+  connectionState = "no-game"; renderStatus();
 } else {
   loadHistory();
   connect();
   startScoreboard();
   startTimeline();
 }
+
+function renderStatus() {
+  statusEl.textContent =
+    connectionState === "no-game" ? t("noGameSelected") :
+    connectionState === "connected" && presenceCount === 1 ? t("connectedAlone") :
+    connectionState === "connected" && presenceCount != null
+      ? t("connectedCount", { count: presenceCount }) :
+    connectionState === "connected" ? t("connected") :
+    connectionState === "disconnected" ? t("disconnected") :
+    connectionState === "error"
+      ? t("chatError", { message: chatErrorMessage ?? t("unknown") }) :
+    t("connecting");
+}
+const settingsMenu = document.querySelector("#settings-menu");
+document.querySelector("#settings-button").addEventListener("click", () => {
+  settingsMenu.hidden = !settingsMenu.hidden;
+});
+document.addEventListener("click", (event) => {
+  if (!event.target.closest(".settings")) settingsMenu.hidden = true;
+});
+initI18n(() => {
+  applyTitle();
+  renderStatus();
+  relabelPredictRows();
+  renderOddsSource();
+  updatePredict();
+  if (lastScore) renderScore(lastScore);
+  if (lastEvents) renderTimeline(lastEvents);
+  renderRecap();
+  document.querySelectorAll(".scenario-card[data-json]").forEach((card) => {
+    card.replaceWith(scenarioCard(card.dataset.json));
+  });
+  if (!newPill.hidden) showNewPill();
+});
+applyTitle();
+renderStatus();
 
 // Last 50 stored messages, so late joiners aren't staring at an
 // empty room. Live messages carry the same database id, and
@@ -100,11 +144,31 @@ predictTabButton.addEventListener("click", () => {
 // odds auto-fill from ESPN pickcenter via the odds endpoint.
 
 let oddsLoaded = false;
+let oddsSourceParts = null; // {provider, details, overUnder} once loaded
+let eloState = null; // "calculating" | "unavailable" | {away,home,...}
+function renderOddsSource() {
+  const el = document.querySelector("#predict-odds-source");
+  const parts = [];
+  if (oddsSourceParts) {
+    parts.push(...[oddsSourceParts.provider, oddsSourceParts.details,
+      oddsSourceParts.overUnder != null
+        ? t("overUnder", { value: oddsSourceParts.overUnder }) : null]
+      .filter(Boolean));
+  } else if (oddsLoaded) {
+    parts.push(t("loadingMarketOdds"));
+  }
+  if (eloState === "calculating") parts.push(t("eloCalculating"));
+  else if (eloState === "unavailable") parts.push(t("eloUnavailable"));
+  else if (eloState) {
+    parts.push(`Elo ${eloState.away} ${eloState.awayRating} (${t("eloGames", { count: eloState.awayGames })})`
+      + ` @ ${eloState.home} ${eloState.homeRating} (${t("eloGames", { count: eloState.homeGames })})`);
+  }
+  el.textContent = parts.join(" · ");
+}
 async function loadMarketOdds() {
   if (oddsLoaded) return;
   oddsLoaded = true;
-  document.querySelector("#predict-odds-source").textContent =
-    "Loading market odds…";
+  renderOddsSource();
   try {
     const response = await fetch(
       `/api/espn-data/games/${gameId}/odds?league=${league}`);
@@ -116,10 +180,8 @@ async function loadMarketOdds() {
     const odds = await response.json();
     if (odds.homeMoneyline != null) {
       document.querySelector("#predict-market").value = odds.homeMoneyline;
-      document.querySelector("#predict-odds-source").textContent =
-      [odds.provider, odds.details,
-        odds.overUnder != null ? "O/U " + odds.overUnder : null]
-        .filter(Boolean).join(" · ");
+      oddsSourceParts = odds;
+      renderOddsSource();
       updatePredict();
     }
   } catch {
@@ -133,13 +195,13 @@ async function loadEloBaseline() {
   eloLoaded = true;
   const home = document.querySelector("#home-name").textContent;
   const away = document.querySelector("#away-name").textContent;
-  if (!home || !away || home === "Home" || away === "Away") {
+  if (!home || !away || home === t("home") || away === t("away")) {
     eloLoaded = false;
     setTimeout(loadEloBaseline, 2000); // scoreboard not ready yet
     return;
   }
-  const sourceEl = document.querySelector("#predict-odds-source");
-  sourceEl.textContent += " · Elo calculating…";
+  eloState = "calculating";
+  renderOddsSource();
   try {
     const params = new URLSearchParams({ league, home, away });
     const response = await fetch(`/api/espn-data/elo?${params}`);
@@ -156,34 +218,35 @@ async function loadEloBaseline() {
       slider.value = edge;
       slider.dispatchEvent(new Event("input"));
     }
-    const eloNote = (elo.homeGames === 0 && elo.awayGames === 0)
-      ? " · Elo unavailable — using even"
-      : ` · Elo ${away} ${Math.round(elo.awayRating)} (${elo.awayGames}g)`
-        + ` @ ${home} ${Math.round(elo.homeRating)} (${elo.homeGames}g)`;
-    sourceEl.textContent = sourceEl.textContent
-      .replace(" · Elo calculating…", "") + eloNote;
+    eloState = (elo.homeGames === 0 && elo.awayGames === 0)
+      ? "unavailable"
+      : { away, home, awayRating: Math.round(elo.awayRating),
+          homeRating: Math.round(elo.homeRating),
+          awayGames: elo.awayGames, homeGames: elo.homeGames };
+    renderOddsSource();
     updatePredict();
   } catch {
-    sourceEl.textContent = sourceEl.textContent
-      .replace(" · Elo calculating…", " · Elo unavailable — using even");
+    eloState = "unavailable";
+    renderOddsSource();
   }
 }
 const PREDICT_FACTORS = [
-  ["Team strength edge (Elo)", 0, -200, 200, 5, (v) => v],
-  ["Home advantage (pts)", 2.5, 0, 6, 0.5, (v) => v],
-  ["Bad weather severity", 0, 0, 10, 1, (v) => v + "/10"],
-  ["Key injuries (home)", 0, 0, 5, 1, (v) => v],
-  ["Rest advantage (days)", 0, -7, 7, 1, (v) => v],
+  ["factorStrength", "Team strength edge", 0, -200, 200, 5, (v) => v],
+  ["factorHomeAdvantage", "Home advantage", 2.5, 0, 6, 0.5, (v) => v],
+  ["factorWeather", "Bad weather severity", 0, 0, 10, 1, (v) => v + "/10"],
+  ["factorInjuries", "Key injuries", 0, 0, 5, 1, (v) => v],
+  ["factorRest", "Rest advantage", 0, -7, 7, 1, (v) => v],
 ];
-const predictFacts = PREDICT_FACTORS.map((f) => f[1]);
+const predictFacts = PREDICT_FACTORS.map((f) => f[2]);
 const predictWeights = PREDICT_FACTORS.map(() => 1);
 
-function predictRow(parent, label, value, min, max, step, format, onInput) {
+function predictRow(parent, labelKey, value, min, max, step, format, onInput) {
   const row = document.createElement("div");
   row.className = "predict-row";
   const head = document.createElement("div");
   const name = document.createElement("span");
-  name.textContent = label;
+  name.dataset.i18n = labelKey;
+  name.textContent = t(labelKey);
   const val = document.createElement("b");
   val.textContent = format(value);
   head.append(name, val);
@@ -202,15 +265,20 @@ function predictRow(parent, label, value, min, max, step, format, onInput) {
 const predictFactsEl = document.querySelector("#predict-facts");
 const predictWeightsEl = document.querySelector("#predict-weights");
 PREDICT_FACTORS.forEach((f, i) =>
-predictRow(predictFactsEl, f[0], f[1], f[2], f[3], f[4], f[5],
+predictRow(predictFactsEl, f[0], f[2], f[3], f[4], f[5], f[6],
   (v) => { predictFacts[i] = v; updatePredict(); }));
 const predictFactSliders =
   predictFactsEl.querySelectorAll('input[type="range"]');
 PREDICT_FACTORS.forEach((f, i) =>
-predictRow(predictWeightsEl, f[0].replace(/ \(.*\)/, ""), 1, 0, 3, 0.1,
+predictRow(predictWeightsEl, f[0] + "Short", 1, 0, 3, 0.1,
   (v) => v.toFixed(1) + "×",
   (v) => { predictWeights[i] = v; updatePredict(); }));
 
+function relabelPredictRows() {
+  document.querySelectorAll(".predict-row span[data-i18n]").forEach((el) => {
+    el.textContent = t(el.dataset.i18n);
+  });
+}
 function predictProb(w) {
   const elo = predictFacts[0] * w[0] + predictFacts[1] * 25 * w[1]
   - predictFacts[3] * 18 * w[3] + predictFacts[4] * 6 * w[4];
@@ -234,23 +302,23 @@ function updatePredict() {
   document.querySelector("#predict-mkt").textContent =
   market == null ? "–" : (market * 100).toFixed(1) + "%";
   document.querySelector("#predict-std").textContent = (std * 100).toFixed(1) + "%";
-  document.querySelector("#predict-std-odds").textContent = "fair " + americanOdds(std);
+  document.querySelector("#predict-std-odds").textContent = t("fair", { odds: americanOdds(std) });
   document.querySelector("#predict-you").textContent = (you * 100).toFixed(1) + "%";
-  document.querySelector("#predict-you-odds").textContent = "fair " + americanOdds(you);
+  document.querySelector("#predict-you-odds").textContent = t("fair", { odds: americanOdds(you) });
   document.querySelector("#bar-mkt").style.width =
     market == null ? "0%" : (market * 100) + "%";
   document.querySelector("#bar-std").style.width = (std * 100) + "%";
   document.querySelector("#bar-you").style.width = (you * 100) + "%";
   const verdict = document.querySelector("#predict-verdict");
   if (market == null) {
-    verdict.textContent = "Enter market odds to see your edge.";
+    verdict.textContent = t("verdictEnterOdds");
   } else {
     const edge = (you - market) * 100;
     verdict.textContent = Math.abs(edge) < 0.5
-    ? "Your beliefs agree with the market on this game."
+    ? t("verdictAgree")
     : edge > 0
-    ? `Your worldview says the books underprice the home team by ${edge.toFixed(1)} points.`
-    : `Your worldview says the books overprice the home team by ${Math.abs(edge).toFixed(1)} points.`;
+    ? t("verdictUnderpriced", { points: edge.toFixed(1) })
+    : t("verdictOverpriced", { points: Math.abs(edge).toFixed(1) });
   }
   // Structured payload (marker + JSON) so chat renders a neat card
   // instead of a wall of text. Stored as-is in history; old plain
@@ -261,8 +329,8 @@ function updatePredict() {
     market: market == null ? null : +(market * 100).toFixed(1),
     std: +(std * 100).toFixed(1),
     factors: PREDICT_FACTORS.map((f, i) => ({
-      name: f[0].replace(/ \(.*\)/, ""),
-      fact: f[5](predictFacts[i]),
+      name: f[1],
+      fact: f[6](predictFacts[i]),
       weight: predictWeights[i],
     })),
   });
@@ -276,7 +344,7 @@ document.querySelector("#predict-post").addEventListener("click", () => {
     destination: `/app/games/${roomId}/chat`,
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
-      username: usernameInput.value.trim() || "Guest",
+      username: usernameInput.value.trim() || t("guest"),
       text: predictSummary,
     }),
   });
@@ -298,22 +366,23 @@ async function loadScore() {
   try {
     const response = await fetch(`/api/espn-data/games/${gameId}/score?league=${league}`);
     if (!response.ok) {
-      throw new Error(`Score request failed: ${response.status}`);
+      throw new Error(t("scoreFailed", { status: response.status }));
     }
     renderScore(await response.json());
   } catch {
     // Keep whatever is already shown; the next poll may succeed.
     if (scoreboardEl.hidden) {
       scoreboardEl.hidden = false;
-      scoreStatusEl.textContent = "Score unavailable right now";
+      scoreStatusEl.textContent = t("scoreUnavailable");
     }
   }
 }
 
 function renderScore(score) {
+  lastScore = score;
   scoreboardEl.hidden = false;
-  document.querySelector("#away-name").textContent = score.awayTeam ?? "Away";
-  document.querySelector("#home-name").textContent = score.homeTeam ?? "Home";
+  document.querySelector("#away-name").textContent = score.awayTeam ?? t("away");
+  document.querySelector("#home-name").textContent = score.homeTeam ?? t("home");
 
   const started = score.state === "in" || score.state === "post";
   document.querySelector("#away-score").textContent =
@@ -330,9 +399,9 @@ function renderScore(score) {
     "winner", score.completed && home > away);
 
   scoreStatusEl.textContent =
-  score.state === "in" ? `● LIVE — ${score.status ?? ""}` :
-  score.completed ? (score.status ?? "Final") :
-  (score.status ?? "Scheduled");
+  score.state === "in" ? `${t("live")} — ${translateStatus(score.status) ?? ""}` :
+  score.completed ? (translateStatus(score.status) ?? t("final")) :
+  (translateStatus(score.status) ?? t("scheduled"));
   scoreStatusEl.className =
   score.state === "in" ? "live" : score.completed ? "final" : "";
 
@@ -370,7 +439,7 @@ async function loadTimeline() {
   try {
     const response = await fetch(`/api/espn-data/games/${gameId}/timeline?league=${league}`);
     if (!response.ok) {
-      throw new Error(`Timeline request failed: ${response.status}`);
+      throw new Error(t("timelineFailed", { status: response.status }));
     }
     renderTimeline(await response.json());
   } catch {
@@ -384,6 +453,7 @@ const EVENT_ICONS = {
 };
 
 function renderTimeline(events) {
+  lastEvents = events;
   if (events.length > knownEventCount && activeTab !== "timeline"
   && knownEventCount > 0) {
     timelineTabButton.classList.add("has-new");
@@ -406,12 +476,12 @@ function eventRow(event) {
   when.textContent = league === "la-liga"
   ? (event.clock ?? "")
   : event.period
-  ? `Q${event.period} ${event.clock ?? ""}`.trim()
+  ? `${t("quarter", { period: event.period })} ${event.clock ?? ""}`.trim()
   : (event.clock ?? "");
 
   const what = document.createElement("span");
   what.className = "what";
-  what.textContent = event.team ? `${event.team} — ${event.text}` : event.text;
+  what.textContent = event.team ? `${event.team} — ${translateEventText(event.text)}` : translateEventText(event.text);
 
   row.append(icon, when, what);
 
@@ -430,16 +500,15 @@ function connect() {
     brokerURL: `${protocol}://${location.host}/ws`,
     reconnectDelay: 3000,
     onConnect: () => {
-      statusEl.textContent = "Connected — you're in this game's chatroom.";
+      connectionState = "connected";
+      renderStatus();
       sendButton.disabled = false;
       // Presence first, so the headcount broadcast triggered by
       // joining the room below reaches us too.
       client.subscribe(`/topic/games/${roomId}/presence`, (frame) => {
         const { count } = JSON.parse(frame.body);
-        statusEl.textContent =
-        count === 1
-        ? "Connected — you're the only one in this game's chatroom."
-        : `Connected — ${count} people in this game's chatroom.`;
+        presenceCount = count;
+        renderStatus();
       });
       // Subscribe to this game's topic. Everyone who opens the same
       // game subscribes to the same topic, so they all see each
@@ -449,11 +518,14 @@ function connect() {
       });
     },
     onDisconnect: () => {
-      statusEl.textContent = "Disconnected. Reconnecting…";
+      connectionState = "disconnected";
+      renderStatus();
       sendButton.disabled = true;
     },
     onStompError: (frame) => {
-      statusEl.textContent = `Chat error: ${frame.headers.message ?? "unknown"}`;
+      connectionState = "error";
+      chatErrorMessage = frame.headers.message ?? null;
+      renderStatus();
     },
   });
 
@@ -494,18 +566,18 @@ function renderRecap() {
   panel.id = "recap";
   panel.className = "recap";
   const title = document.createElement("strong");
-  title.textContent = "Postgame recap — how did your model do?";
+  title.textContent = t("recapTitle");
   panel.append(title);
   const note = document.createElement("div");
-  note.textContent = "Brier score: lower is better (0 perfect, 0.25 coin flip).";
+  note.textContent = t("recapNote");
   panel.append(note);
   for (const sc of postedScenarios) {
     const row = document.createElement("div");
     const fmt = (v) => v == null ? "—" : v.toFixed(3);
     row.textContent =
-      `${sc.username}: you ${fmt(brier(sc.home, outcome))}` +
-      ` · standard ${fmt(brier(sc.std, outcome))}` +
-      ` · market ${fmt(brier(sc.market, outcome))}`;
+      `${sc.username}: ${t("recapYou")} ${fmt(brier(sc.home, outcome))}` +
+      ` · ${t("recapStandard")} ${fmt(brier(sc.std, outcome))}` +
+      ` · ${t("recapMarket")} ${fmt(brier(sc.market, outcome))}`;
     panel.append(row);
   }
   messagesEl.prepend(panel);
@@ -537,7 +609,7 @@ function renderMessage(message) {
 
   const when = document.createElement("span");
   when.className = "when";
-  when.textContent = new Date(message.sentAt).toLocaleTimeString([], {
+  when.textContent = new Date(message.sentAt).toLocaleTimeString(getLang() === "es" ? "es" : [], {
     hour: "numeric",
     minute: "2-digit",
   });
@@ -576,7 +648,7 @@ newPill.addEventListener("click", () => {
 });
 messagesEl.parentElement.append(newPill);
 function showNewPill() {
-  newPill.textContent = `↓ ${unreadBelow} new`;
+  newPill.textContent = t("newMessages", { count: unreadBelow });
   newPill.hidden = false;
 }
 function hideNewPill() { unreadBelow = 0; newPill.hidden = true; }
@@ -588,23 +660,24 @@ messagesEl.addEventListener("scroll", () => {
 function scenarioCard(json) {
   const card = document.createElement("div");
   card.className = "scenario-card";
+  card.dataset.json = json;
   let data;
   try { data = JSON.parse(json); } catch { card.textContent = json; return card; }
   const head = document.createElement("div");
   head.className = "scenario-head";
-  head.textContent = `📊 My model: home ${data.home}% (fair ${data.fair})`
-  + (data.market != null ? ` vs market ${data.market}%` : "")
-  + ` · standard ${data.std}%`;
+  head.textContent = t("scenarioHead", { home: data.home, fair: data.fair })
+  + (data.market != null ? t("scenarioVsMarket", { market: data.market }) : "")
+  + t("scenarioStandard", { std: data.std });
   card.append(head);
   const table = document.createElement("table");
   const header = table.insertRow();
-  ["Factor", "Fact", "My weight"].forEach((t) => {
+  [t("factor"), t("fact"), t("myWeight")].forEach((t) => {
     const th = document.createElement("th"); th.textContent = t; header.append(th);
   });
   (data.factors ?? []).forEach((f) => {
     const row = table.insertRow();
     if (f.weight !== 1) row.className = "scenario-belief";
-    [f.name, String(f.fact), f.weight.toFixed(1) + "×"].forEach((t) => {
+    [translateFactorName(f.name), String(f.fact), f.weight.toFixed(1) + "×"].forEach((t) => {
       const td = row.insertCell(); td.textContent = t;
     });
   });
@@ -612,19 +685,19 @@ function scenarioCard(json) {
   const share = document.createElement("button");
   share.type = "button";
   share.className = "scenario-share";
-  share.textContent = "Share";
+  share.textContent = t("share");
   share.addEventListener("click", async () => {
-    const text = `${title ?? "BetBuddy"} — my model: home ${data.home}%`
-      + (data.market != null ? ` vs market ${data.market}%` : "")
-      + ` · standard ${data.std}%. Disagreement, made visible.`;
+    const text = t("shareText", { title: title ?? "BetBuddy", home: data.home })
+      + (data.market != null ? t("shareVsMarket", { market: data.market }) : "")
+      + t("shareStandard", { std: data.std });
     const url = location.href;
     try {
       if (navigator.share) {
-        await navigator.share({ title: "BetBuddy scenario", text, url });
+        await navigator.share({ title: t("shareTitle"), text, url });
       } else {
         await navigator.clipboard.writeText(text + " " + url);
-        share.textContent = "Copied";
-        setTimeout(() => { share.textContent = "Share"; }, 2000);
+        share.textContent = t("copied");
+        setTimeout(() => { share.textContent = t("share"); }, 2000);
       }
     } catch { /* user cancelled share sheet */ }
   });
