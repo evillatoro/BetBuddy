@@ -32,3 +32,4 @@ jobs:
           cache: maven
       - run: ./mvnw -B test
       - run: node --check src/main/resources/static/js/main.js && node --check src/main/resources/static/js/chat.js
+      - run: node --test tests/logic.test.mjs
