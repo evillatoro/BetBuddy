@@ -67,6 +67,21 @@ test("chat page: scoreboard, timeline, and predict all render", async ({ page })
   await expect(events.first()).toContainText("0–14");
   await expect(page.locator("#timeline-empty")).toBeHidden();
 
+  // Panel heading geometry/style, to compare Predict against.
+  const headingMetrics = async (panel, heading) => {
+    const panelBox = await page.locator(panel).boundingBox();
+    const headingBox = await page.locator(heading).boundingBox();
+    const style = await page.locator(heading).evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { fontSize: s.fontSize, fontWeight: s.fontWeight,
+        marginTop: s.marginTop, marginBottom: s.marginBottom };
+    });
+    return { ...style,
+      dx: headingBox.x - panelBox.x, dy: headingBox.y - panelBox.y };
+  };
+  const timelineHeading =
+    await headingMetrics("#timeline", "#timeline h2");
+
   // Predict tab: sliders built, all three probabilities priced,
   // market odds + Elo auto-filled from the mocked endpoints.
   await page.locator("#tab-predict").click();
@@ -78,6 +93,12 @@ test("chat page: scoreboard, timeline, and predict all render", async ({ page })
   await expect(page.locator("#predict-std")).toContainText("%");
   await expect(page.locator("#predict-you")).toContainText("%");
   await expect(page.locator("#predict-odds-source")).toContainText("Elo");
+
+  // "Your beliefs, priced" matches "Game timeline" exactly:
+  // same size/weight/margins and same offset within its panel.
+  await expect(page.locator("#predict h2")).toHaveText("Your beliefs, priced");
+  expect(await headingMetrics("#predict", "#predict h2"))
+    .toEqual(timelineHeading);
 
   // Moving a belief weight reprices "your model".
   const before = await page.locator("#predict-you").textContent();
@@ -119,6 +140,17 @@ test("remix shows My scenario chip and restores my weights", async ({ page }) =>
   const chip = page.locator("#my-scenario-chip");
   await expect(chip).toBeVisible();
   await expect(chip).toHaveText("My scenario");
+
+  // Chip is inline at the right of the "Your beliefs, priced"
+  // heading: same row (vertical overlap), heading left, chip right.
+  const headingBox = await page.locator("#predict h2").boundingBox();
+  const chipBox = await chip.boundingBox();
+  const panelBox = await page.locator("#predict").boundingBox();
+  expect(chipBox.x).toBeGreaterThan(headingBox.x + headingBox.width);
+  expect(chipBox.y).toBeLessThan(headingBox.y + headingBox.height);
+  expect(chipBox.y + chipBox.height).toBeGreaterThan(headingBox.y);
+  expect(Math.abs((chipBox.x + chipBox.width) -
+    (panelBox.x + panelBox.width - 17))).toBeLessThanOrEqual(1);
 
   // Chip returns to my scenario and disappears.
   await chip.click();
