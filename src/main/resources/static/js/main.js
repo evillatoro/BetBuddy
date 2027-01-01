@@ -47,6 +47,8 @@ async function loadNextSchedule() {
         const params = new URLSearchParams({
             league: leagueSelect.value,
             groups: groupsSelect.value,
+            // Browser-local date: server is UTC and would skip tonight.
+            date: todayAsInputValue(),
         });
         const response = await fetch(`${API_BASE}/api/espn-data/schedule/next?${params}`);
         if (!response.ok) {

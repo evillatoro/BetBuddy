@@ -2,6 +2,7 @@ package com.betbuddy.chat.espn;
 
 import com.betbuddy.chat.gamechat.GameSchedule;
 import com.betbuddy.chat.gamechat.GameOdds;
+import com.betbuddy.chat.espn.NextGames;
 import com.betbuddy.chat.league.League;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -72,5 +73,22 @@ class EspnDataControllerTest {
                 .andExpect(jsonPath("$.homeMoneyline").value(-290));
 
         verify(client).getGameOdds(League.COLLEGE_FOOTBALL, "401874429");
+    }
+
+    @Test
+    void nextGamesUsesBrowserLocalDate() throws Exception {
+        // Regression: server UTC date skipped tonight's games after
+        // 7pm ET; the browser now sends its local date.
+        when(client.getNextGames(League.COLLEGE_FOOTBALL,
+                LocalDate.of(2026, 12, 31), 90, 30))
+                .thenReturn(new NextGames(LocalDate.of(2026, 12, 31), List.of()));
+
+        mockMvc.perform(get("/api/espn-data/schedule/next")
+                        .param("date", "2026-12-31"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.date").value("2026-12-31"));
+
+        verify(client).getNextGames(League.COLLEGE_FOOTBALL,
+                LocalDate.of(2026, 12, 31), 90, 30);
     }
 }
