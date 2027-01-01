@@ -5,9 +5,9 @@
 const API_BASE = "";
 
 const dateInput = document.querySelector("#date");
-const groupsSelect = document.querySelector("#groups");
+const groupsSelect = { value: "90", addEventListener() {} };
 const leagueSelect = document.querySelector("#league");
-const divisionLabel = document.querySelector("#division-label");
+const divisionLabel = { hidden: true };
 const heading = document.querySelector("#heading");
 const modeSelect = { value: "date", addEventListener() {}, dispatchEvent() {} };
 const dateLabel = document.querySelector("#date-label");
