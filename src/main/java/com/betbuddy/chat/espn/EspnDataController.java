@@ -50,8 +50,14 @@ public class EspnDataController {
     @GetMapping("/schedule/next")
     public NextGames nextGames(
             @RequestParam(defaultValue = "college-football") String league,
-            @RequestParam(defaultValue = "90") int groups) {
-        return client.getNextGames(League.fromId(league), LocalDate.now(), groups, 30);
+            @RequestParam(defaultValue = "90") int groups,
+            // Browser-local date: server is UTC on Render, so after
+            // 7pm ET LocalDate.now() is already tomorrow and tonight's
+            // games would be skipped.
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        LocalDate from = date != null ? date : LocalDate.now();
+        return client.getNextGames(League.fromId(league), from, groups, 30);
     }
 
     /** All teams in a league, for team search/autocomplete. */
