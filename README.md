@@ -336,7 +336,10 @@ beliefs:
   (`📊SCENARIO|` + JSON) rendered as an embedded message bubble with
   plain-word beliefs ("Home advantage matters twice as much to
   me"), defaults hidden. Clicking someone's scenario loads their
-  beliefs into your Predict tab to remix and post your own.
+  beliefs into your Predict tab to remix and post your own; your
+  own scenario is snapshotted first, and a floating purple-outline
+  "My scenario" chip (no emoji) restores it. Remixing a second
+  scenario keeps the original snapshot.
 - **Postgame recap** grades posted scenarios against the winner
   alongside market/standard with Brier score (lower is better,
   0 perfect, 0.25 coin flip), with a beginner-friendly tooltip.
@@ -352,13 +355,15 @@ replay of final results, incremental refresh persisted in Postgres
 
 - Java tests (`./mvnw test`, 49): ESPN parsing, controllers, chat,
   history, Elo math, TTL cache, postponed status, admin endpoint.
-- JS logic tests (`node --test tests/logic.test.mjs`, 30):
+- JS logic tests (`node --test tests/logic.test.mjs`, 32):
   featured scoring, Brier, i18n dictionary parity, plain-word
-  weights, postponed/grouping, chat-init regression.
+  weights, postponed/grouping, chat-init regression, remix
+  snapshot/"My scenario" restore.
 - **E2E smoke (Playwright, `tests/e2e/`)**: real Chromium with
   mocked APIs — homepage games + featured pin, card click into
   chat with full history rendering, timeline, Predict sliders
-  repricing, and zero console/page errors. Run `npm install &&
+  repricing, remix -> "My scenario" chip restore, and zero
+  console/page errors. Run `npm install &&
   npx playwright install chromium && npm run test:e2e`.
 - CI (`.github/workflows/ci.yml`) runs Java tests (Postgres 16
   service), `node --check`, and the JS logic tests on PRs and
