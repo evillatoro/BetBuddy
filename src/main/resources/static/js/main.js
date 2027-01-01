@@ -156,7 +156,21 @@ function showSkeletons() {
     }));
 }
 
+let splashHidden = false;
+function hideSplash() {
+    if (splashHidden) return;
+    splashHidden = true;
+    const splash = document.querySelector("#splash");
+    if (!splash) return;
+    // Brief minimum so a fast load does not flash the brand.
+    setTimeout(() => {
+        splash.classList.add("done");
+        setTimeout(() => splash.remove(), 600);
+    }, 500);
+}
+
 function renderGames() {
+    hideSplash();
     const filter = modeSelect.value === "team" ? "" : filterInput.value.trim().toLowerCase();
     const games = allGames
         .filter((game) =>
@@ -190,8 +204,8 @@ async function loadChatCounts() {
         for (const hint of hints) {
             const count = counts[hint.dataset.room] ?? 0;
             hint.textContent = count > 0
-                ? `💬 ${count} comment${count === 1 ? "" : "s"} · Join chat · 📊 Predict`
-                : "💬 Be the first to comment · 📊 Predict";
+                ? `${count} comment${count === 1 ? "" : "s"}`
+                : "Be the first to comment";
         }
     } catch { /* hints stay generic */ }
 }
@@ -285,7 +299,7 @@ function gameCard(game) {
     hint.className = "meta chat-hint";
     hint.dataset.room = leagueSelect.value === "college-football"
         ? game.id : `${leagueSelect.value}-${game.id}`;
-    hint.textContent = "💬 Join chat · 📊 Predict";
+    hint.textContent = "";
     card.append(meta, hint);
     return card;
 }
