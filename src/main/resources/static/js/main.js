@@ -275,10 +275,24 @@ function gameCard(game) {
     }
     meta.textContent = parts.join(" · ");
 
-    if (game.status) {
+    // ESPN status for upcoming games is just the kickoff time
+    // again, so show a countdown instead of duplicating it.
+    const phase = gamePhase(game);
+    let statusText = game.status;
+    if (phase === 1 && game.kickoff) {
+        const mins = Math.round((new Date(game.kickoff) - Date.now()) / 60000);
+        if (mins > 0) {
+            const d = Math.floor(mins / 1440);
+            const h = Math.floor((mins % 1440) / 60);
+            const m = mins % 60;
+            statusText = "starts in " + (d ? d + "d " : "")
+                + (h ? h + "h " : "") + m + "m";
+        }
+    }
+    if (statusText) {
         const status = document.createElement("span");
         status.className = "status";
-        status.textContent = game.status;
+        status.textContent = statusText;
         meta.append(meta.textContent ? " · " : "", status);
     }
 
