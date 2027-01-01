@@ -329,12 +329,12 @@ function gameCard(game) {
     let statusText = translateStatus(game.status);
     if (phase === 1 && game.kickoff) {
         const mins = Math.round((new Date(game.kickoff) - Date.now()) / 60000);
-        if (mins > 0) {
-            const d = Math.floor(mins / 1440);
-            const h = Math.floor((mins % 1440) / 60);
+        if (mins > 0 && mins < 1440) {
+            const h = Math.floor(mins / 60);
             const m = mins % 60;
-            statusText = t("startsIn", { time: (d ? d + "d " : "")
-                + (h ? h + "h " : "") + m + "m" });
+            statusText = t("startsIn", { time: (h ? h + "h " : "") + m + "m" });
+        } else if (mins >= 1440) {
+            statusText = "";
         }
     }
     if (statusText) {
