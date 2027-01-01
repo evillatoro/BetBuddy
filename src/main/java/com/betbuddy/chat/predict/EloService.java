@@ -37,8 +37,7 @@ public class EloService {
     private static final Duration FULL_REBUILD_AFTER = Duration.ofDays(7);
     // Bump when model math changes (prior/K/window) to force a
     // full rebuild instead of incrementally updating stale math.
-    private static final Instant MODEL_EPOCH =
-            Instant.parse("2027-01-01T08:00:00Z");
+    static final int MODEL_VERSION = 2;
 
     private static final Logger log = LoggerFactory.getLogger(EloService.class);
 
@@ -93,13 +92,19 @@ public class EloService {
                 Map<String, Integer> games = new HashMap<>();
                 Instant builtAt = Instant.EPOCH;
                 for (EloRating row : rows) {
+                    if (row.getModelVersion() != MODEL_VERSION) {
+                        continue;
+                    }
                     ratings.put(row.getTeam(), row.getRating());
                     games.put(row.getTeam(), row.getGames());
                     if (row.getBuiltAt().isAfter(builtAt)) {
                         builtAt = row.getBuiltAt();
                     }
                 }
-                cache.put(league, new CachedRatings(ratings, games, builtAt));
+                if (!ratings.isEmpty()) {
+                    cache.put(league,
+                            new CachedRatings(ratings, games, builtAt));
+                }
                 log.info("Loaded {} persisted Elo ratings for {}",
                         rows.size(), league);
             }
@@ -163,7 +168,6 @@ public class EloService {
         CachedRatings cached = cache.get(league);
         Instant now = Instant.now();
         if (cached == null || cached.ratings().isEmpty()
-                || cached.builtAt().isBefore(MODEL_EPOCH)
                 || cached.builtAt().plus(FULL_REBUILD_AFTER).isBefore(now)) {
             return buildRatings(league);
         }
