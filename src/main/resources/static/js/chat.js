@@ -59,6 +59,9 @@ async function loadHistory() {
     for (const message of await response.json()) {
       renderMessage(message);
     }
+    document.querySelector("#chat-skeleton")?.remove();
+    const emptyEl = messagesEl.querySelector(".empty");
+    if (emptyEl) emptyEl.hidden = false;
   } catch {
     // History is a nice-to-have; live chat still works without it.
   }
@@ -102,6 +105,8 @@ let oddsLoaded = false;
 async function loadMarketOdds() {
   if (oddsLoaded) return;
   oddsLoaded = true;
+  document.querySelector("#predict-odds-source").textContent =
+    "Loading market odds…";
   try {
     const response = await fetch(
       `/api/espn-data/games/${gameId}/odds?league=${league}`);
@@ -546,6 +551,7 @@ function renderMessage(message) {
     seenMessageIds.add(message.id);
   }
   messagesEl.querySelector(".empty")?.remove();
+  document.querySelector("#chat-skeleton")?.remove();
 
   const row = document.createElement("div");
   row.className = "msg";

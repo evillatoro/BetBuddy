@@ -199,6 +199,12 @@
     padding: 0.4rem 0.9rem; background: #1565c0; color: #fff;
     font-weight: 600; cursor: pointer; box-shadow: 0 2px 8px #0004; }
   #messages > :first-child { margin-top: auto; }
+  .skel-bubble { height: 2.2rem; width: 65%; border-radius: 12px; margin: 0.5rem 0;
+    background: linear-gradient(90deg, #e5e5e5 25%, #f5f5f5 50%, #e5e5e5 75%);
+    background-size: 200% 100%; animation: shimmer 1.4s infinite; }
+  .skel-bubble.short { width: 40%; }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+  @media (prefers-reduced-motion: reduce) { .skel-bubble { animation: none; } }
 </style>
 </head>
 <body>
@@ -263,7 +269,11 @@
   </aside>
 
   <section id="messages" aria-live="polite">
-    <p class="empty">No messages yet. Say something.</p>
+    <div id="chat-skeleton" aria-hidden="true">
+      <div class="skel-bubble"></div><div class="skel-bubble short"></div>
+      <div class="skel-bubble"></div>
+    </div>
+    <p class="empty" hidden>No messages yet. Say something.</p>
   </section>
 
   <form id="send-form">
