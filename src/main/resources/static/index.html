@@ -6,23 +6,12 @@
     <title>BetBuddy Schedule</title>
     <style>
         :root {
-          color-scheme: light dark;
-          --bg: #f6f7f9;
-          --card: #ffffff;
-          --text: #171a21;
-          --muted: #68707d;
-          --border: #dde1e8;
-          --accent: #171a21; --on-accent: #ffffff;
-        }
-        @media (prefers-color-scheme: dark) {
-          :root {
-            --bg: #111318;
-            --card: #1b1f27;
-            --text: #eef1f6;
-            --muted: #9aa3b2;
-            --border: #303642;
-            --accent: #eef1f6; --on-accent: #111318;
-          }
+          color-scheme: dark;
+          --bg: #111318; --card: #1b1f27; --text: #eef1f6;
+          --muted: #9aa3b2; --border: #303642;
+          --accent: #eef1f6; --on-accent: #111318;
+          --market: #9aa3b2; --standard: #4ade80; --yours: #c4b5fd;
+          --live: #f87171; --featured: #fbbf24;
         }
         * { box-sizing: border-box; }
         [hidden] { display: none !important; }
@@ -60,15 +49,14 @@
         button {
           background: var(--accent);
           border-color: var(--accent);
-          color: #fff;
+          color: var(--on-accent);
           font-weight: 600;
           cursor: pointer;
         }
-        @media (prefers-color-scheme: dark) { button { color: #0b1510; } }
         button:disabled { opacity: 0.6; cursor: wait; }
         #search { flex: 1 1 200px; }
         #message { color: var(--muted); margin: 16px 0; }
-        #message.error { color: #dc2626; }
+        #message.error { color: var(--live); }
         .game, .game:visited {
           display: block;
           background: var(--card);
@@ -85,9 +73,9 @@
         .status { color: var(--accent); font-weight: 600; }
       .team-logos { display: flex; gap: 0.5rem; margin-bottom: 0.35rem; }
   .team-logos img { width: 36px; height: 36px; object-fit: contain; }
-  .game.live { box-shadow: 0 0 0 2px #d32f2f33; }
+  .game.live { box-shadow: 0 0 0 2px #f8717133; }
   .game.final { opacity: 0.75; }
-  .live-badge { color: #d32f2f; font-weight: 700; font-size: 0.8rem;
+  .live-badge { color: var(--live); font-weight: 700; font-size: 0.8rem;
     align-self: center; animation: live-pulse 1.6s ease-in-out infinite; }
   @keyframes live-pulse { 50% { opacity: 0.35; } }
   input, select { font-size: 16px; }
@@ -95,23 +83,23 @@
   .settings { position: absolute; top: 0; right: 0; }
   #settings-button { border: none; background: none; font-size: 1.3rem; cursor: pointer; }
   #settings-menu { position: absolute; right: 0; top: 2.2rem; z-index: 10;
-    background: var(--card, #fff); border: 1px solid var(--border, #ddd);
+    background: var(--card); border: 1px solid var(--border);
     border-radius: 10px; padding: 0.8rem; box-shadow: 0 4px 16px #0002; }
   .skeleton { border-radius: 12px; padding: 1rem; margin-bottom: 0.8rem;
-    background: var(--card, #fff); border: 1px solid var(--border, #ddd); }
+    background: var(--card); border: 1px solid var(--border); }
   .skeleton .bar { height: 1rem; border-radius: 6px; margin: 0.5rem 0;
-    background: linear-gradient(90deg, #e5e5e5 25%, #f5f5f5 50%, #e5e5e5 75%);
+    background: linear-gradient(90deg, #232833 25%, #303642 50%, #232833 75%);
     background-size: 200% 100%; animation: shimmer 1.4s infinite; }
   .skeleton .bar.short { width: 45%; }
   @keyframes shimmer { to { background-position: -200% 0; } }
   @media (prefers-reduced-motion: reduce) { .skeleton .bar { animation: none; } }
   #splash { position: fixed; inset: 0; z-index: 50; display: flex;
     flex-direction: column; align-items: center; justify-content: center;
-    background: var(--bg, #f6f6f6); transition: opacity 0.5s; }
+    background: var(--bg); transition: opacity 0.5s; }
   #splash.done { opacity: 0; pointer-events: none; }
   .splash-name { font-size: 2.4rem; font-weight: 800; letter-spacing: -0.5px; }
-  .splash-tagline { color: var(--muted, #666); font-style: italic; margin-top: 0.3rem; }
-  .featured-badge { background: #b45309; color: #fff; font-size: 11px;
+  .splash-tagline { color: var(--muted); font-style: italic; margin-top: 0.3rem; }
+  .featured-badge { background: var(--featured); color: #111318; font-size: 11px;
     font-weight: 700; padding: 4px 10px; border-radius: 999px;
     display: inline-flex; align-items: center; justify-content: center;
     align-self: center; text-align: center; line-height: 1; }

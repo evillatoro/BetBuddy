@@ -6,16 +6,13 @@
   <title>Game Chat</title>
   <style>
     :root {
-      color-scheme: light dark;
-      --bg: #f6f7f9; --card: #ffffff; --text: #171a21;
-      --muted: #68707d; --border: #dde1e8; --accent: #171a21; --on-accent: #ffffff;
-    }
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #111318; --card: #1b1f27; --text: #eef1f6;
-        --muted: #9aa3b2; --border: #303642; --accent: #eef1f6; --on-accent: #111318;
-      }
-    }
+          color-scheme: dark;
+          --bg: #111318; --card: #1b1f27; --text: #eef1f6;
+          --muted: #9aa3b2; --border: #303642;
+          --accent: #eef1f6; --on-accent: #111318;
+          --market: #9aa3b2; --standard: #4ade80; --yours: #c4b5fd;
+          --live: #f87171; --featured: #fbbf24;
+        }
     * { box-sizing: border-box; }
     html, body { height: 100%; }
     body {
@@ -57,7 +54,7 @@
       border-radius: 999px; border: 1px solid var(--border);
       color: var(--muted); font-size: 13px; font-weight: 600;
     }
-    #score-status.live { color: #dc2626; border-color: #dc2626; }
+    #score-status.live { color: var(--live); border-color: var(--live); }
     #score-status.final { color: var(--accent); border-color: var(--accent); }
     [hidden] { display: none !important; }
     .tabs {
@@ -71,9 +68,6 @@
     }
     .tabs button[aria-selected="true"] {
       background: var(--accent); color: var(--on-accent);
-    }
-    @media (prefers-color-scheme: dark) {
-      .tabs button[aria-selected="true"] { color: #0b1510; }
     }
     #predict {
       background: var(--card); border: 1px solid var(--border);
@@ -98,10 +92,10 @@
     .scenario-card th { text-align: left; color: var(--muted); font-weight: 600; padding: 2px 6px 4px 0; }
     .scenario-card td { padding: 2px 6px 2px 0; border-top: 1px solid var(--border); }
     .scenario-card td:last-child, .scenario-card th:last-child { text-align: right; }
-    .scenario-belief td { font-weight: 700; color: var(--accent); }
+    .scenario-belief td { font-weight: 700; color: var(--yours); }
     .tabs .dot {
       display: none; position: absolute; top: 7px; right: 12px;
-      width: 8px; height: 8px; border-radius: 50%; background: #dc2626;
+      width: 8px; height: 8px; border-radius: 50%; background: var(--live);
     }
     .tabs button.has-new .dot { display: block; }
     #timeline {
@@ -157,9 +151,8 @@
     #send { flex: 0 0 auto; }
     button {
       background: var(--accent); border-color: var(--accent);
-      color: #fff; font-weight: 600; cursor: pointer;
+      color: var(--on-accent); font-weight: 600; cursor: pointer;
     }
-    @media (prefers-color-scheme: dark) { button { color: #0b1510; } }
     button:disabled { opacity: 0.6; cursor: wait; }
     /* Phones: compact everything so scoreboard, timeline, chat,
        and composer all fit the initial screen without scrolling. */
@@ -181,11 +174,11 @@
     }
     .new-messages-pill { position: absolute; left: 50%; transform: translateX(-50%);
     bottom: 5.5rem; z-index: 5; border: none; border-radius: 999px;
-    padding: 0.4rem 0.9rem; background: #1565c0; color: #fff;
+    padding: 0.4rem 0.9rem; background: var(--yours); color: var(--on-accent);
     font-weight: 600; cursor: pointer; box-shadow: 0 2px 8px #0004; }
   #messages > :first-child { margin-top: auto; }
   .skel-bubble { height: 2.2rem; width: 65%; border-radius: 12px; margin: 0.5rem 0;
-    background: linear-gradient(90deg, #e5e5e5 25%, #f5f5f5 50%, #e5e5e5 75%);
+    background: linear-gradient(90deg, #232833 25%, #303642 50%, #232833 75%);
     background-size: 200% 100%; animation: shimmer 1.4s infinite; }
   .skel-bubble.short { width: 40%; }
   @keyframes shimmer { to { background-position: -200% 0; } }
@@ -196,9 +189,9 @@
     margin-top: 4px; overflow: hidden; }
   .prob-fill { height: 100%; width: 0; border-radius: 5px;
     transition: width 0.25s ease; }
-  .prob-fill.market { background: var(--muted); }
-  .prob-fill.standard { background: #4a7; }
-  .prob-fill.yours { background: #27c; }
+  .prob-fill.market { background: var(--market); }
+  .prob-fill.standard { background: var(--standard); }
+  .prob-fill.yours { background: var(--yours); }
 </style>
 </head>
 <body>
