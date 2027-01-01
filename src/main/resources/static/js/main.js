@@ -529,14 +529,6 @@ initI18n(() => {
 });
 applyLeagueUi();
 if (lastMessage) showMessage(lastMessage.text, lastMessage.isError);
-const settingsMenu = document.querySelector("#settings-menu");
-document.querySelector("#settings-button").addEventListener("click", () => {
-    settingsMenu.hidden = !settingsMenu.hidden;
-});
-document.addEventListener("click", (event) => {
-    if (!event.target.closest(".settings")) settingsMenu.hidden = true;
-});
-
 loadNextSchedule();
 
 // Live refresh: every 30 seconds, quietly reload the current view

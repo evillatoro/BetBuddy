@@ -4,7 +4,6 @@
 export const I18N = {
   en: {
     tagline: "Disagreement, made visible.",
-    settings: "Settings",
     language: "Language",
     league: "League",
     date: "Date",
@@ -133,7 +132,6 @@ export const I18N = {
   },
   es: {
     tagline: "El desacuerdo, hecho visible.",
-    settings: "Configuración",
     language: "Idioma",
     league: "Liga",
     date: "Fecha",
@@ -291,8 +289,11 @@ export function applyI18n() {
   document.querySelectorAll("[data-i18n-aria]").forEach((el) => {
     el.setAttribute("aria-label", t(el.dataset.i18nAria));
   });
-  const select = document.querySelector("#language");
-  if (select) select.value = currentLang;
+  document.querySelectorAll("[data-lang]").forEach((button) => {
+    const active = button.dataset.lang === currentLang;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
 }
 
 export function setLang(lang, { save = true } = {}) {
@@ -304,15 +305,14 @@ export function setLang(lang, { save = true } = {}) {
   listeners.forEach((fn) => fn(currentLang));
 }
 
-// Wire the #language select (present on both pages) and apply the
-// initial language. onChange re-renders dynamic content.
+// Wire the EN|ES toggle buttons (present on both pages) and apply
+// the initial language. onChange re-renders dynamic content.
 export function initI18n(onChange) {
   if (onChange) listeners.add(onChange);
   currentLang = initialLang();
-  const select = document.querySelector("#language");
-  if (select) {
-    select.addEventListener("change", () => setLang(select.value));
-  }
+  document.querySelectorAll("[data-lang]").forEach((button) => {
+    button.addEventListener("click", () => setLang(button.dataset.lang));
+  });
   applyI18n();
   return currentLang;
 }
