@@ -1,6 +1,7 @@
 package com.betbuddy.chat.espn;
 
 import com.betbuddy.chat.gamechat.GameSchedule;
+import com.betbuddy.chat.gamechat.GameOdds;
 import com.betbuddy.chat.league.League;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,7 +29,7 @@ class EspnDataControllerTest {
     void setUp() {
         client = mock(EspnClient.class);
         mockMvc = MockMvcBuilders
-                .standaloneSetup(new com.betbuddy.chat.collegefootball.EspnDataController(client))
+                .standaloneSetup(new EspnDataController(client))
                 .build();
     }
 
@@ -57,5 +58,19 @@ class EspnDataControllerTest {
                 .andExpect(jsonPath("$").isEmpty());
 
         verify(client).getGamesOn(League.LA_LIGA, LocalDate.of(2027, 1, 2), 90);
+    }
+
+    @Test
+    void oddsEndpointReturnsMarketLine() throws Exception {
+        when(client.getGameOdds(League.COLLEGE_FOOTBALL, "401874429"))
+                .thenReturn(new GameOdds("401874429", "DraftKings", "UGA -7.5",
+                        -7.5, 52.5, -290, 235, null));
+
+        mockMvc.perform(get("/api/espn-data/games/401874429/odds"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.provider").value("DraftKings"))
+                .andExpect(jsonPath("$.homeMoneyline").value(-290));
+
+        verify(client).getGameOdds(League.COLLEGE_FOOTBALL, "401874429");
     }
 }

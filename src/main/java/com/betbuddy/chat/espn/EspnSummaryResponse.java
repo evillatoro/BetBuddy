@@ -15,7 +15,8 @@ import java.util.List;
 public record EspnSummaryResponse(Header header,
                                   List<ScoringPlay> scoringPlays,
                                   Drives drives,
-                                  List<KeyEvent> keyEvents) {
+                                  List<KeyEvent> keyEvents,
+                                  List<Pickcenter> pickcenter) {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Header(String id, List<Competition> competitions) {
@@ -67,6 +68,22 @@ public record EspnSummaryResponse(Header header,
     public record KeyEvent(String id, PlayType type, String text,
                            Team team, Period period, Clock clock,
                            Boolean scoringPlay) {
+    }
+
+    /** Betting line from ESPN's pickcenter block. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Pickcenter(Provider provider, String details,
+                             Double spread, Double overUnder,
+                             TeamOdds homeTeamOdds, TeamOdds awayTeamOdds,
+                             TeamOdds drawOdds) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Provider(String name) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record TeamOdds(Integer moneyLine) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

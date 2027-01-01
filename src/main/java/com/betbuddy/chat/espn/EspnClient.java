@@ -1,6 +1,7 @@
 package com.betbuddy.chat.espn;
 
 import com.betbuddy.chat.gamechat.GameEvent;
+import com.betbuddy.chat.gamechat.GameOdds;
 import com.betbuddy.chat.gamechat.GameSchedule;
 import com.betbuddy.chat.gamechat.GameScore;
 import com.betbuddy.chat.league.League;
@@ -289,6 +290,25 @@ public class EspnClient {
                 type == null ? null : type.state(),
                 type != null && Boolean.TRUE.equals(type.completed())
         );
+    }
+
+    /** Market odds from the summary's pickcenter; nulls if no line. */
+    public GameOdds getGameOdds(League league, String gameId) {
+        EspnSummaryResponse response = fetchSummary(league, gameId);
+        if (response == null || response.pickcenter() == null
+                || response.pickcenter().isEmpty()) {
+            return new GameOdds(gameId, null, null, null, null, null, null, null);
+        }
+        EspnSummaryResponse.Pickcenter line = response.pickcenter().get(0);
+        return new GameOdds(
+                gameId,
+                line.provider() == null ? null : line.provider().name(),
+                line.details(),
+                line.spread(),
+                line.overUnder(),
+                line.homeTeamOdds() == null ? null : line.homeTeamOdds().moneyLine(),
+                line.awayTeamOdds() == null ? null : line.awayTeamOdds().moneyLine(),
+                line.drawOdds() == null ? null : line.drawOdds().moneyLine());
     }
 
     /**
