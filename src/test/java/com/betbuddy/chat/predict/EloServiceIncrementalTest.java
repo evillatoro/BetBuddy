@@ -53,7 +53,7 @@ class EloServiceIncrementalTest {
         assertEquals(14, service.gamesCounted(
                 League.COLLEGE_FOOTBALL, "Georgia Bulldogs"));
         // Incremental: a couple of day-queries, not 240.
-        verify(client, times(2)).getGamesOn(
+        verify(client, times(1)).getGamesOn(
                 eq(League.COLLEGE_FOOTBALL), any(), anyInt());
     }
 }
