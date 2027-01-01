@@ -90,3 +90,41 @@ test("chat page: scoreboard, timeline, and predict all render", async ({ page })
 
   expect(errors).toEqual([]);
 });
+
+test("remix shows My scenario chip and restores my weights", async ({ page }) => {
+  const errors = watchConsole(page);
+  await page.goto(
+    `/chat.html?gameId=${GAME_ID}` +
+    `&title=${encodeURIComponent("#8 BYU Cougars vs. #1 Georgia Bulldogs")}` +
+    `&league=college-football`);
+  await expect(page.locator("#messages .msg")).toHaveCount(HISTORY.length);
+  await expect(page.locator("#my-scenario-chip")).toBeHidden();
+
+  // Make it mine: home-advantage weight 3x (scenario card has 2x).
+  await page.locator("#tab-predict").click();
+  await expect(page.locator("#predict-market")).toHaveValue("-900");
+  const homeWeight = page.locator('#predict-weights input[type="range"]').nth(1);
+  await homeWeight.evaluate((slider) => {
+    slider.value = "3";
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await expect(homeWeight).toHaveValue("3");
+
+  // Clicking the scenario in chat remixes it and shows the chip.
+  await page.locator("#tab-chat").click();
+  await page.locator(".scenario-card").click();
+  await expect(page.locator("#predict")).toBeVisible();
+  await expect(page.locator("#predict-remix")).toContainText("eddie");
+  await expect(homeWeight).toHaveValue("2");
+  const chip = page.locator("#my-scenario-chip");
+  await expect(chip).toBeVisible();
+  await expect(chip).toHaveText("My scenario");
+
+  // Chip returns to my scenario and disappears.
+  await chip.click();
+  await expect(homeWeight).toHaveValue("3");
+  await expect(page.locator("#predict-remix")).toBeHidden();
+  await expect(chip).toBeHidden();
+
+  expect(errors).toEqual([]);
+});
