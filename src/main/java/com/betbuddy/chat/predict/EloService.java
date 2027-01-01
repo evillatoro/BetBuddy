@@ -3,6 +3,11 @@ package com.betbuddy.chat.predict;
 import com.betbuddy.chat.espn.EspnClient;
 import com.betbuddy.chat.gamechat.GameSchedule;
 import com.betbuddy.chat.league.League;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -29,6 +34,8 @@ public class EloService {
     private static final int LOOKBACK_DAYS = 120;
     private static final Duration CACHE_TTL = Duration.ofHours(12);
 
+    private static final Logger log = LoggerFactory.getLogger(EloService.class);
+
     private final EspnClient client;
     private final Map<League, CachedRatings> cache = new ConcurrentHashMap<>();
 
@@ -38,6 +45,28 @@ public class EloService {
 
     public EloService(EspnClient client) {
         this.client = client;
+    }
+
+
+    /** Build all leagues in the background once the app is up. */
+    @EventListener(ApplicationReadyEvent.class)
+    public void warmCache() {
+        Thread warmUp = new Thread(this::refreshAll, "elo-warm-up");
+        warmUp.setDaemon(true);
+        warmUp.start();
+    }
+
+    /** Keep the cache warm so TTL expiry never lands on a user. */
+    @Scheduled(fixedRate = 6, timeUnit = java.util.concurrent.TimeUnit.HOURS)
+    public void refreshAll() {
+        for (League league : League.values()) {
+            try {
+                cache.put(league, buildRatings(league));
+                log.info("Elo ratings refreshed for {}", league);
+            } catch (RuntimeException e) {
+                log.warn("Elo refresh failed for {}: {}", league, e.getMessage());
+            }
+        }
     }
 
     /** Rating for a team by display name; 1500 if unknown. */
@@ -71,6 +100,10 @@ public class EloService {
     private CachedRatings buildRatings(League league) {
         Map<String, Double> ratings = new HashMap<>();
         Map<String, Integer> gamesCounted = new HashMap<>();
+        // Daily queries, not month form: dates=YYYYMM returns a
+        // capped subset for college football (verified 2026-12-31:
+        // Georgia 0 games, BYU 6). Slow, but warm-up runs it in the
+        // background so users never wait on it.
         LocalDate today = LocalDate.now();
         for (int daysAgo = LOOKBACK_DAYS; daysAgo >= 1; daysAgo--) {
             List<GameSchedule> games;
