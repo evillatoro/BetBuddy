@@ -142,6 +142,7 @@
       background: var(--card); border: 1px solid var(--border);
       border-radius: 12px; padding: 14px 16px;
       flex: 1; min-height: 96px; overflow-y: auto; margin-bottom: 12px;
+      display: flex; flex-direction: column;
     }
     .msg { margin-bottom: 10px; overflow-wrap: anywhere; }
     .msg .who { font-weight: 650; }
@@ -197,6 +198,7 @@
     bottom: 5.5rem; z-index: 5; border: none; border-radius: 999px;
     padding: 0.4rem 0.9rem; background: #1565c0; color: #fff;
     font-weight: 600; cursor: pointer; box-shadow: 0 2px 8px #0004; }
+  #messages > :first-child { margin-top: auto; }
 </style>
 </head>
 <body>
