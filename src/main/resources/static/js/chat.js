@@ -272,7 +272,22 @@ function renderRemixNote() {
   const el = document.querySelector("#predict-remix");
   if (!el) return;
   el.hidden = !remixUsername;
-  if (remixUsername) el.textContent = t("remixNote", { username: remixUsername });
+  el.replaceChildren();
+  if (!remixUsername) return;
+  // Build the note from text nodes so a username can never inject
+  // markup. The sentinel only splits the trusted translation; the
+  // untrusted username itself is assigned through textContent.
+  const [before = "", after = ""] =
+    t("remixNote", { username: "\u0000" }).split("\u0000");
+  const possessive = after.startsWith("'s") ? "'s"
+    : after.startsWith("’s") ? "’s" : "";
+  const name = document.createElement("strong");
+  name.className = "remix-username";
+  name.textContent = String(remixUsername) + possessive;
+  el.append(
+    document.createTextNode(before),
+    name,
+    document.createTextNode(after.slice(possessive.length)));
 }
 function renderMyScenarioChip() {
   const chip = document.querySelector("#my-scenario-chip");
