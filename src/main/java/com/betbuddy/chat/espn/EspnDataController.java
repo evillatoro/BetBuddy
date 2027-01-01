@@ -60,6 +60,24 @@ public class EspnDataController {
         return client.getNextGames(League.fromId(league), from, groups, 30);
     }
 
+    /**
+     * Multi-date team search: upcoming games in the next 30 days
+     * matching a team name, abbreviation, or nickname (uga, bama).
+     * Example:
+     *   GET /api/espn-data/schedule/search?q=uga&league=college-football
+     * The optional date is the browser-local today, so the 30-day
+     * window matches the user's calendar, not the server's (UTC).
+     */
+    @GetMapping("/schedule/search")
+    public List<GameSchedule> searchSchedule(
+            @RequestParam String q,
+            @RequestParam(defaultValue = "college-football") String league,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        LocalDate from = date != null ? date : LocalDate.now();
+        return client.searchUpcomingGames(League.fromId(league), q, from, 30);
+    }
+
     /** All teams in a league, for team search/autocomplete. */
     @GetMapping("/teams")
     public List<TeamInfo> teams(

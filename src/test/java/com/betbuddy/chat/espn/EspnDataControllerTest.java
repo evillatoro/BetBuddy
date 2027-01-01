@@ -91,4 +91,18 @@ class EspnDataControllerTest {
         verify(client).getNextGames(League.COLLEGE_FOOTBALL,
                 LocalDate.of(2026, 12, 31), 90, 30);
     }
+
+    @Test
+    void searchEndpointPassesQueryLeagueAndDate() throws Exception {
+        when(client.searchUpcomingGames(League.COLLEGE_FOOTBALL, "uga",
+                LocalDate.of(2027, 1, 1), 30)).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/espn-data/schedule/search")
+                        .param("q", "uga").param("date", "2027-01-01"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
+
+        verify(client).searchUpcomingGames(League.COLLEGE_FOOTBALL, "uga",
+                LocalDate.of(2027, 1, 1), 30);
+    }
 }

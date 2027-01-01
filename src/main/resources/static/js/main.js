@@ -25,6 +25,12 @@ const ALIASES = { uga: "georgia", bama: "alabama", unc: "north carolina",
   barca: "barcelona" };
 let allGames = [];
 let gamesLoaded = false;
+// Multi-date search: typing searches the next 30 days (server-side);
+// clearing restores the date-browse list saved on entry.
+let searching = false;
+let browseGames = null;
+let searchSeq = 0;
+let searchTimer = null;
 
 const kickoffFormat = () => new Intl.DateTimeFormat(
     getLang() === "es" ? "es" : undefined, {
@@ -62,6 +68,9 @@ async function loadNextSchedule() {
         dateInput.value = next.date;
         allGames = next.games;
         renderGames();
+        if (filterInput.value.trim().length >= 2) {
+            runSearch(false, true);
+        }
         if (allGames.length === 0) {
             showMessage(() => t("noGames30Days"));
         }
@@ -196,10 +205,74 @@ function featuredScore(game) {
     return score;
 }
 
+// Group kickoff-sorted games by local calendar day, preserving
+// order: [["2027-01-01", [games...]], ...]. Pure, for tests.
+function groupGamesByDay(games) {
+    const groups = [];
+    for (const game of games) {
+        const d = game.kickoff ? new Date(game.kickoff) : null;
+        const key = d && !Number.isNaN(d)
+            ? `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
+            : "tbd";
+        const last = groups[groups.length - 1];
+        if (last && last[0] === key) last[1].push(game);
+        else groups.push([key, [game]]);
+    }
+    return groups;
+}
+
+function dayHeading(game) {
+    if (!game.kickoff) return t("tbd");
+    return new Intl.DateTimeFormat(getLang() === "es" ? "es" : undefined, {
+        weekday: "short", month: "short", day: "numeric",
+    }).format(new Date(game.kickoff));
+}
+
+async function runSearch(quiet = false, freshBrowse = false) {
+    const query = filterInput.value.trim();
+    if (query.length < 2) { exitSearch(); return; }
+    if (!searching || freshBrowse) browseGames = allGames;
+    searching = true;
+    const seq = ++searchSeq;
+    if (!quiet) showMessage(() => t("searchingGames", { query }));
+    try {
+        const params = new URLSearchParams({
+            league: leagueSelect.value, q: query, date: todayAsInputValue(),
+        });
+        const response = await fetch(
+            `${API_BASE}/api/espn-data/schedule/search?${params}`);
+        if (seq !== searchSeq) return;
+        if (!response.ok) {
+            throw new Error(t("searchFailed", { status: response.status }));
+        }
+        const games = await response.json();
+        if (seq !== searchSeq) return;
+        allGames = games;
+        renderGames();
+    } catch (error) {
+        if (seq === searchSeq && !quiet) {
+            showMessage(() => t("couldNotLoadGames", { error: error.message }), true);
+        }
+    }
+}
+
+function exitSearch() {
+    if (!searching) { renderGames(); return; }
+    searching = false;
+    searchSeq++;
+    if (browseGames) {
+        allGames = browseGames;
+        browseGames = null;
+        renderGames();
+    } else {
+        loadSchedule();
+    }
+}
+
 function renderGames() {
     gamesLoaded = true;
     hideSplash();
-    const filter = modeSelect.value === "team" ? "" : filterInput.value.trim().toLowerCase();
+    const filter = (searching || modeSelect.value === "team") ? "" : filterInput.value.trim().toLowerCase();
     const games = allGames
         .filter((game) =>
     !filter ||
@@ -209,19 +282,36 @@ function renderGames() {
     game.awayAbbr?.toLowerCase() === filter ||
     (ALIASES[filter] && (game.homeTeam?.toLowerCase().includes(ALIASES[filter]) ||
       game.awayTeam?.toLowerCase().includes(ALIASES[filter]))))
-        .sort((a, b) => gamePhase(a) - gamePhase(b)
+        .sort((a, b) => (searching ? 0 : gamePhase(a) - gamePhase(b))
             || new Date(a.kickoff) - new Date(b.kickoff));
-    featuredId = games.length
+    featuredId = (!searching && games.length)
         ? games.reduce((best, g) =>
             featuredScore(g) > featuredScore(best) ? g : best).id
         : null;
     games.sort((a, b) =>
         (b.id === featuredId) - (a.id === featuredId));
 
-    gamesSection.replaceChildren(...games.map(gameCard));
+    if (searching) {
+        const children = [];
+        for (const [, dayGames] of groupGamesByDay(games)) {
+            const headingEl = document.createElement("h2");
+            headingEl.className = "date-heading";
+            headingEl.textContent = dayHeading(dayGames[0]);
+            children.push(headingEl, ...dayGames.map(gameCard));
+        }
+        gamesSection.replaceChildren(...children);
+    } else {
+        gamesSection.replaceChildren(...games.map(gameCard));
+    }
     loadChatCounts();
 
-    if (allGames.length === 0) {
+    if (searching) {
+        const query = filterInput.value.trim();
+        showMessage(() => games.length === 0
+            ? t("noGamesMatchNext30", { query })
+            : t(games.length === 1 ? "searchResultsOne" : "searchResultsMany",
+                { count: games.length, query }));
+    } else if (allGames.length === 0) {
         showMessage(() => t("noGamesOnDate"));
     } else if (games.length === 0) {
         showMessage(() => t("noGamesMatch", { query: filterInput.value.trim() }));
@@ -422,7 +512,7 @@ loadNextSchedule();
                     loadTeamSchedule(true);
                 }
             } else {
-                loadSchedule(true);
+                if (searching) { runSearch(true); } else { loadSchedule(true); }
             }
         }, 30000);
     }
@@ -447,7 +537,16 @@ teamInput.addEventListener("keydown", (event) => {
     loadTeamSchedule();
   }
 });
-dateInput.addEventListener("change", loadSchedule);
+dateInput.addEventListener("change", () => {
+    if (searching) {
+        searching = false;
+        searchSeq++;
+        browseGames = null;
+        filterInput.value = "";
+        savePrefs();
+    }
+    loadSchedule();
+});
 groupsSelect.addEventListener("change", loadSchedule);
 const LEAGUE_UI = {
     "college-football": { title: "collegeFootballSchedule", placeholder: "placeholderGeorgia", division: true },
@@ -497,12 +596,17 @@ leagueSelect.addEventListener("change", () => {
                     loadTeamSchedule(true);
                 }
             } else {
-                loadSchedule(true);
+                if (searching) { runSearch(true); } else { loadSchedule(true); }
             }
         }, 30000);
     }
 });
-filterInput.addEventListener("input", () => { savePrefs(); renderGames(); });
+filterInput.addEventListener("input", () => {
+    savePrefs();
+    clearTimeout(searchTimer);
+    if (filterInput.value.trim().length < 2) { exitSearch(); return; }
+    searchTimer = setTimeout(() => runSearch(), 300);
+});
 
 function savePrefs() {
     try {
@@ -555,6 +659,6 @@ setInterval(() => {
             loadTeamSchedule(true);
         }
     } else {
-        loadSchedule(true);
+        if (searching) { runSearch(true); } else { loadSchedule(true); }
     }
 }, 30000);

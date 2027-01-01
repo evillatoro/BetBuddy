@@ -17,6 +17,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Supplier;
 
@@ -179,6 +180,102 @@ public class EspnClient {
             }
         }
         return new NextGames(from, List.of());
+    }
+
+
+    /** Nicknames fans type that are not substrings of the team name. */
+    static final Map<String, String> SEARCH_ALIASES = Map.of(
+            // Full enough to not also match Georgia Southern, UAB, NC State...
+            "uga", "georgia bulldogs",
+            "bama", "alabama crimson",
+            "unc", "north carolina tar",
+            "barca", "barcelona");
+
+    /** Lowercase, trim, and strip accents ("Barça" -> "barca"). */
+    static String normalizeSearch(String text) {
+        if (text == null) {
+            return "";
+        }
+        return java.text.Normalizer.normalize(text.trim().toLowerCase(Locale.ROOT),
+                        java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "");
+    }
+
+    /**
+     * Does a team match a typed query? Name substring, abbreviation
+     * exact/prefix, or a known nickname alias (uga, bama, ...).
+     */
+    static boolean teamMatches(TeamInfo team, String query) {
+        String q = normalizeSearch(query);
+        if (q.isEmpty() || team == null) {
+            return false;
+        }
+        String name = normalizeSearch(team.displayName());
+        String abbr = normalizeSearch(team.abbreviation());
+        String alias = SEARCH_ALIASES.get(q);
+        return name.contains(q)
+                || (!abbr.isEmpty() && (abbr.equals(q) || abbr.startsWith(q)))
+                || (alias != null && name.contains(alias));
+    }
+
+    /** Lower is a better match: exact abbreviation/name first. */
+    private static int matchScore(TeamInfo team, String query) {
+        String q = normalizeSearch(query);
+        String name = normalizeSearch(team.displayName());
+        String abbr = normalizeSearch(team.abbreviation());
+        if (abbr.equals(q)) return 0;
+        if (name.equals(q)) return 1;
+        if (name.startsWith(q)) return 2;
+        String alias = SEARCH_ALIASES.get(q);
+        if (alias != null && name.contains(alias)) return 3;
+        return 4;
+    }
+
+    /** Kickoff inside [now - 6h, from + days]: live games count. */
+    static boolean withinSearchWindow(Instant kickoff, Instant now,
+                                      LocalDate from, int days) {
+        if (kickoff == null) {
+            return false;
+        }
+        Instant start = now.minus(Duration.ofHours(6));
+        Instant end = from.plusDays(days + 1L)
+                .atStartOfDay(java.time.ZoneOffset.UTC).toInstant();
+        return !kickoff.isBefore(start) && kickoff.isBefore(end);
+    }
+
+    /**
+     * Multi-date team search: games in the next {@code days} days in
+     * this league involving a team matching the query (name,
+     * abbreviation, or nickname), oldest kickoff first. Reuses the
+     * cached teams list + per-team schedules, so a search costs at
+     * most a handful of ESPN calls and repeats are cache hits.
+     * Matching teams are capped so a broad query ("state") stays cheap.
+     */
+    public List<GameSchedule> searchUpcomingGames(League league, String query,
+                                                  LocalDate from, int days) {
+        if (normalizeSearch(query).isEmpty()) {
+            return List.of();
+        }
+        List<TeamInfo> teams = getTeams(league).stream()
+                .filter(team -> teamMatches(team, query))
+                .sorted(Comparator.comparingInt(
+                                (TeamInfo team) -> matchScore(team, query))
+                        .thenComparing(TeamInfo::displayName))
+                .limit(8)
+                .toList();
+        Instant now = Instant.now();
+        Map<String, GameSchedule> gamesById = new LinkedHashMap<>();
+        for (TeamInfo team : teams) {
+            for (GameSchedule game : getTeamSchedule(league, team.id())) {
+                if (withinSearchWindow(game.kickoff(), now, from, days)) {
+                    gamesById.putIfAbsent(game.id(), game);
+                }
+            }
+        }
+        return gamesById.values().stream()
+                .sorted(Comparator.comparing(GameSchedule::kickoff))
+                .limit(50)
+                .toList();
     }
 
     /** All teams in a league, for team-name search/autocomplete. */
