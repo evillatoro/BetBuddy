@@ -26,6 +26,8 @@
     main {
       max-width: 720px; margin: 0 auto; padding: 16px 16px 12px;
       height: 100dvh; display: flex; flex-direction: column;
+      /* Anchor for the scroll hint overlay (see .scroll-hint). */
+      position: relative;
     }
     a.back { color: var(--accent); text-decoration: none; font-size: 14px; }
     h1 { margin: 8px 0 4px; font-size: 24px; }
@@ -231,6 +233,37 @@
   .lang-toggle button.active, .lang-toggle button[aria-pressed="true"] {
     background: var(--accent); color: var(--on-accent); }
   .page-header { flex: none; }
+  /* Scroll hint: on small screens the Predict/chat panels scroll
+     internally with no visible scrollbar, so a bottom fade +
+     chevron says "more below". chat.js positions it over the
+     active panel's bottom edge and hides it at the bottom (or
+     when everything fits). Desktop never shows it. Height is
+     56px; updateScrollHint() in chat.js depends on that. */
+  .scroll-hint { display: none; }
+  @media (max-width: 600px) {
+    .scroll-hint:not([hidden]) {
+      display: flex; align-items: flex-end; justify-content: center;
+      position: absolute; height: 56px; padding-bottom: 12px;
+      z-index: 4; pointer-events: none;
+      border-radius: 0 0 11px 11px;
+      background: linear-gradient(to bottom, transparent, var(--card) 78%);
+    }
+  }
+  /* CSS chevron (no emoji): two borders rotated to point down. */
+  .scroll-chevron {
+    width: 10px; height: 10px;
+    border-right: 2px solid var(--muted);
+    border-bottom: 2px solid var(--muted);
+    transform: rotate(45deg);
+    animation: scroll-hint-bounce 1.6s ease-in-out infinite;
+  }
+  @keyframes scroll-hint-bounce {
+    0%, 100% { transform: rotate(45deg) translate(0, 0); }
+    50% { transform: rotate(45deg) translate(3px, 3px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .scroll-chevron { animation: none; }
+  }
 </style>
 </head>
 <body>
@@ -308,6 +341,12 @@
     </div>
     <p class="empty" hidden data-i18n="noMessages">No messages yet. Say something.</p>
   </section>
+
+  <!-- Decorative "more below" cue for the Predict/chat panels on
+       small screens; positioned and toggled by chat.js. -->
+  <div id="scroll-hint" class="scroll-hint" aria-hidden="true" hidden>
+    <span class="scroll-chevron"></span>
+  </div>
 
   <form id="send-form">
     <input id="username" data-i18n-placeholder="yourName" placeholder="Your name" maxlength="30" autocomplete="nickname">
