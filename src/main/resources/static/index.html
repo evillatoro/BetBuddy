@@ -79,6 +79,11 @@
         .status { color: var(--accent); font-weight: 600; }
       .team-logos { display: flex; gap: 0.5rem; margin-bottom: 0.35rem; }
   .team-logos img { width: 36px; height: 36px; object-fit: contain; }
+  .game.live { box-shadow: 0 0 0 2px #d32f2f33; }
+  .game.final { opacity: 0.75; }
+  .live-badge { color: #d32f2f; font-weight: 700; font-size: 0.8rem;
+    align-self: center; animation: live-pulse 1.6s ease-in-out infinite; }
+  @keyframes live-pulse { 50% { opacity: 0.35; } }
 </style>
 </head>
 <body>

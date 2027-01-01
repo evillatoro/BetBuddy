@@ -160,7 +160,8 @@ function renderGames() {
     !filter ||
     game.homeTeam?.toLowerCase().includes(filter) ||
     game.awayTeam?.toLowerCase().includes(filter))
-        .sort((a, b) => new Date(a.kickoff) - new Date(b.kickoff));
+        .sort((a, b) => gamePhase(a) - gamePhase(b)
+            || new Date(a.kickoff) - new Date(b.kickoff));
 
     gamesSection.replaceChildren(...games.map(gameCard));
 
@@ -173,6 +174,13 @@ function renderGames() {
     }
 }
 
+function gamePhase(game) {
+    const status = (game.status ?? "").toLowerCase();
+    if (status.includes("final")) return 2;
+    if (/quarter|half|live|in progress|end of|overtime|ot\b|\d+'/.test(status)) return 0;
+    return 1;
+}
+
 function gameCard(game) {
     // The whole card is a link into that game's chatroom. The ESPN
     // event id is the room key, so everyone who clicks the same game
@@ -183,6 +191,8 @@ function gameCard(game) {
     const matchupText = `${game.awayTeam ?? "TBD"} ${separator} ${game.homeTeam ?? "TBD"}`;
     const chatParams = new URLSearchParams({ gameId: game.id, title: matchupText, league: leagueSelect.value });
     card.href = `chat.html?${chatParams}`;
+    if (gamePhase(game) === 0) card.classList.add("live");
+    if (gamePhase(game) === 2) card.classList.add("final");
 
     const matchup = document.createElement("div");
     matchup.className = "matchup";
@@ -203,6 +213,12 @@ function gameCard(game) {
     }
     if (game.homeColor) {
         card.style.borderLeft = `6px solid #${game.homeColor}`;
+    }
+    if (gamePhase(game) === 0) {
+        const badge = document.createElement("span");
+        badge.className = "live-badge";
+        badge.textContent = "● LIVE";
+        logos.append(badge);
     }
     card.append(logos, matchup);
 
