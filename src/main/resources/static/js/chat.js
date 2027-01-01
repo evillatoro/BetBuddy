@@ -569,7 +569,13 @@ function renderRecap() {
   title.textContent = t("recapTitle");
   panel.append(title);
   const note = document.createElement("div");
-  note.textContent = t("recapNote");
+  note.textContent = t("recapNote") + " ";
+  const tip = document.createElement("abbr");
+  tip.textContent = "Brier";
+  tip.title = t("brierTip");
+  tip.style.textDecoration = "underline dotted";
+  tip.style.cursor = "help";
+  note.append(tip);
   panel.append(note);
   for (const sc of postedScenarios) {
     const row = document.createElement("div");
