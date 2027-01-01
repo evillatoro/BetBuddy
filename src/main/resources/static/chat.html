@@ -86,16 +86,22 @@
     .predict-numbers small { display: block; color: var(--muted); }
     #predict-verdict { text-align: center; font-weight: 600; }
     #predict-post { width: 100%; padding: 10px; font: inherit; font-weight: 600; border: 1px solid var(--accent); border-radius: 8px; background: var(--accent); color: var(--on-accent); cursor: pointer; }
-    /* Floating return-to-mine chip: purple = your scenario. Fixed
-       above the composer, inside the predict panel's right edge. */
+    /* Predict heading row: heading keeps the shared timeline-heading
+       size/position (see #timeline h2, #predict h2 below); the
+       return-to-mine chip sits inline at its right. Purple = yours.
+       Negative top margin centers the taller chip on the heading
+       line without pushing the heading or the content below. */
+    .predict-heading-row {
+      display: flex; justify-content: space-between;
+      align-items: flex-start; gap: 12px;
+    }
+    .predict-heading-row h2 { min-width: 0; }
     .my-scenario-chip {
-      position: fixed; z-index: 6;
-      right: max(16px, calc(50vw - 344px));
-      bottom: calc(7rem + env(safe-area-inset-bottom));
-      padding: 10px 16px; border-radius: 999px;
+      flex: none; white-space: nowrap; margin-top: -8px;
+      padding: 8px 14px; border-radius: 999px;
       background: var(--bubble); color: var(--yours);
       border: 1px solid var(--yours); font-weight: 600;
-      cursor: pointer; box-shadow: 0 2px 8px #0004;
+      cursor: pointer;
     }
     .scenario-card { max-width: 85%; border-radius: 16px 16px 16px 4px;
       padding: 11px 14px; margin-top: 4px; background: var(--bubble);
@@ -119,7 +125,9 @@
       border-radius: 12px; padding: 14px 16px; margin-bottom: 12px;
       flex: 1; min-height: 96px; display: flex; flex-direction: column;
     }
-    #timeline h2 { margin: 0 0 10px; font-size: 16px; }
+    /* Panel headings share one rule so "Your beliefs, priced"
+       matches "Game timeline" in size and position exactly. */
+    #timeline h2, #predict h2 { margin: 0 0 10px; font-size: 16px; }
     #timeline-list {
       list-style: none; margin: 0; padding: 0;
       flex: 1; min-height: 0; overflow-y: auto;
@@ -184,8 +192,9 @@
       #scoreboard .versus { font-size: 12px; }
       #score-status { margin-top: 4px; font-size: 12px; padding: 2px 10px; }
       .tabs { margin-bottom: 8px; }
-      #timeline { padding: 10px 12px; margin-bottom: 8px; }
-      #timeline h2 { font-size: 15px; margin-bottom: 6px; }
+      #timeline, #predict { padding: 10px 12px; margin-bottom: 8px; }
+      #timeline h2, #predict h2 { font-size: 15px; margin-bottom: 6px; }
+      .my-scenario-chip { padding: 6px 12px; }
       #timeline-list li { padding: 6px 0; }
       #timeline-list .when { flex-basis: 62px; }
       #messages { min-height: 64px; margin-bottom: 8px; padding: 10px 12px; }
@@ -264,7 +273,11 @@
   </section>
 
   <section id="predict" data-i18n-aria="predictionPanel" aria-label="Prediction panel" hidden>
-    <h2 data-i18n="predictHeading">Your beliefs, priced</h2>
+    <div class="predict-heading-row">
+      <h2 data-i18n="predictHeading">Your beliefs, priced</h2>
+      <button id="my-scenario-chip" class="my-scenario-chip" type="button"
+              data-i18n="myScenario" hidden>My scenario</button>
+    </div>
     <p id="predict-remix" class="empty" hidden></p>
     <p class="empty" data-i18n="predictIntro">Set the game facts, then how much you think each factor matters vs. the market. Entertainment/education only — no betting here.</p>
     <h3 data-i18n="gameFacts">Game facts</h3>
@@ -284,8 +297,6 @@
     </div>
     <p id="predict-verdict"></p>
     <button id="predict-post" type="button" data-i18n="postScenario">Post my scenario to chat</button>
-    <button id="my-scenario-chip" class="my-scenario-chip" type="button"
-            data-i18n="myScenario" hidden>My scenario</button>
   </section>
 
   <section id="messages" aria-live="polite">
