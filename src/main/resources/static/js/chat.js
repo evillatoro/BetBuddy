@@ -123,7 +123,41 @@ async function loadMarketOdds() {
 document.querySelector("#open-predict").addEventListener("click", () => {
   setPredictOpen(true);
   loadMarketOdds();
+  loadEloBaseline();
 });
+
+let eloLoaded = false;
+async function loadEloBaseline() {
+  if (eloLoaded) return;
+  eloLoaded = true;
+  const home = document.querySelector("#home-name").textContent;
+  const away = document.querySelector("#away-name").textContent;
+  if (!home || !away || home === "Home" || away === "Away") {
+    eloLoaded = false;
+    return;
+  }
+  try {
+    const params = new URLSearchParams({ league, home, away });
+    const response = await fetch(`/api/espn-data/elo?${params}`);
+    if (!response.ok) return;
+    const elo = await response.json();
+    const edge = Math.max(-200, Math.min(200, Math.round(elo.edge)));
+    predictFacts[0] = edge;
+    const slider = predictFactSliders[0];
+    if (slider) {
+      slider.value = edge;
+      slider.dispatchEvent(new Event("input"));
+    }
+    const eloNote = (elo.homeGames === 0 && elo.awayGames === 0)
+      ? " · Elo unavailable — using even"
+      : ` · Elo ${away} ${Math.round(elo.awayRating)} (${elo.awayGames}g)`
+        + ` @ ${home} ${Math.round(elo.homeRating)} (${elo.homeGames}g)`;
+    document.querySelector("#predict-odds-source").textContent += eloNote;
+    updatePredict();
+  } catch {
+    // Slider stays manual if ratings are unavailable.
+  }
+}
 document.querySelector("#close-predict")
   .addEventListener("click", () => setPredictOpen(false));
 predictOverlay.addEventListener("click", () => setPredictOpen(false));
@@ -162,6 +196,7 @@ function predictRow(parent, label, value, min, max, step, format, onInput) {
   parent.append(row);
 }
 
+const predictFactSliders = [];
 const predictFactsEl = document.querySelector("#predict-facts");
 const predictWeightsEl = document.querySelector("#predict-weights");
 PREDICT_FACTORS.forEach((f, i) =>
