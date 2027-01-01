@@ -200,7 +200,6 @@ function predictRow(parent, label, value, min, max, step, format, onInput) {
   parent.append(row);
 }
 
-const predictFactSliders = [];
 const predictFactsEl = document.querySelector("#predict-facts");
 const predictWeightsEl = document.querySelector("#predict-weights");
 PREDICT_FACTORS.forEach((f, i) =>
