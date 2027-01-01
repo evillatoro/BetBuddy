@@ -176,6 +176,7 @@ function renderGames() {
 
 function gamePhase(game) {
     const status = (game.status ?? "").toLowerCase();
+    if (/postponed|cancelled|canceled/.test(status)) return 3;
     if (status.includes("final")) return 2;
     if (/quarter|half|live|in progress|end of|overtime|ot\b|\d+'/.test(status)) return 0;
     return 1;
@@ -192,7 +193,7 @@ function gameCard(game) {
     const chatParams = new URLSearchParams({ gameId: game.id, title: matchupText, league: leagueSelect.value });
     card.href = `chat.html?${chatParams}`;
     if (gamePhase(game) === 0) card.classList.add("live");
-    if (gamePhase(game) === 2) card.classList.add("final");
+    if (gamePhase(game) >= 2) card.classList.add("final");
 
     const matchup = document.createElement("div");
     matchup.className = "matchup";
@@ -299,7 +300,7 @@ modeSelect.addEventListener("change", async () => {
         function hasLiveOrImminentGame() {
             const now = Date.now();
             return allGames.some((game) => {
-                if (!game.kickoff || /final/i.test(game.status ?? "")) {
+                if (!game.kickoff || /final|postponed|cancelled|canceled/i.test(game.status ?? "")) {
                     return false;
                 }
                 const kickoff = new Date(game.kickoff).getTime();
@@ -370,7 +371,7 @@ leagueSelect.addEventListener("change", () => {
         function hasLiveOrImminentGame() {
             const now = Date.now();
             return allGames.some((game) => {
-                if (!game.kickoff || /final/i.test(game.status ?? "")) {
+                if (!game.kickoff || /final|postponed|cancelled|canceled/i.test(game.status ?? "")) {
                     return false;
                 }
                 const kickoff = new Date(game.kickoff).getTime();
@@ -421,7 +422,7 @@ loadNextSchedule();
 function hasLiveOrImminentGame() {
     const now = Date.now();
     return allGames.some((game) => {
-        if (!game.kickoff || /final/i.test(game.status ?? "")) {
+        if (!game.kickoff || /final|postponed|cancelled|canceled/i.test(game.status ?? "")) {
             return false;
         }
         const kickoff = new Date(game.kickoff).getTime();
