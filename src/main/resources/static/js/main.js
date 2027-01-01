@@ -189,7 +189,8 @@ function gameCard(game) {
     const card = document.createElement("a");
     card.className = "game";
     const separator = game.neutralSite ? "vs." : "at";
-    const matchupText = `${game.awayTeam ?? "TBD"} ${separator} ${game.homeTeam ?? "TBD"}`;
+    const ranked = (rank, name) => rank ? `#${rank} ${name ?? "TBD"}` : (name ?? "TBD");
+    const matchupText = `${ranked(game.awayRank, game.awayTeam)} ${separator} ${ranked(game.homeRank, game.homeTeam)}`;
     const chatParams = new URLSearchParams({ gameId: game.id, title: matchupText, league: leagueSelect.value });
     card.href = `chat.html?${chatParams}`;
     if (gamePhase(game) === 0) card.classList.add("live");

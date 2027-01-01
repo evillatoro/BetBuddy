@@ -43,7 +43,12 @@ public record EspnScoreboardResponse(List<Event> events) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Competitor(String homeAway, Object score, Team team) {
+    public record Competitor(String homeAway, Object score, Team team,
+                             CuratedRank curatedRank) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record CuratedRank(Integer current) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
