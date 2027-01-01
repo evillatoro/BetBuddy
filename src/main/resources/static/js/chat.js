@@ -411,13 +411,19 @@ async function loadScore() {
   }
 }
 
+function isPostponedOrCancelled(status) {
+  return /postpon|cancel/i.test(status ?? "");
+}
+
 function renderScore(score) {
   lastScore = score;
   scoreboardEl.hidden = false;
   document.querySelector("#away-name").textContent = score.awayTeam ?? t("away");
   document.querySelector("#home-name").textContent = score.homeTeam ?? t("home");
 
-  const started = score.state === "in" || score.state === "post";
+  // Postponed/cancelled is not final: Predict stays open, no recap.
+  const isFinal = score.completed && !isPostponedOrCancelled(score.status);
+  const started = score.state === "in" || isFinal;
   document.querySelector("#away-score").textContent =
   started ? (score.awayScore ?? "0") : "–";
   document.querySelector("#home-score").textContent =
@@ -427,18 +433,18 @@ function renderScore(score) {
   const away = Number(score.awayScore);
   const home = Number(score.homeScore);
   document.querySelector("#away-team").classList.toggle(
-    "winner", score.completed && away > home);
+    "winner", isFinal && away > home);
   document.querySelector("#home-team").classList.toggle(
-    "winner", score.completed && home > away);
+    "winner", isFinal && home > away);
 
   scoreStatusEl.textContent =
   score.state === "in" ? `${t("live")} — ${translateStatus(score.status) ?? ""}` :
-  score.completed ? (translateStatus(score.status) ?? t("final")) :
+  isFinal ? (translateStatus(score.status) ?? t("final")) :
   (translateStatus(score.status) ?? t("scheduled"));
   scoreStatusEl.className =
-  score.state === "in" ? "live" : score.completed ? "final" : "";
+  score.state === "in" ? "live" : isFinal ? "final" : "";
 
-  if (score.completed) {
+  if (isFinal) {
     finalScore = score;
     renderRecap();
     // No predicting a finished game: hide the Predict button and
@@ -446,7 +452,7 @@ function renderScore(score) {
     predictTabButton.hidden = true;
     if (activeTab === "predict") showTab("chat");
   }
-  if (score.completed && scoreTimer !== null) {
+  if (isFinal && scoreTimer !== null) {
     clearInterval(scoreTimer);
     scoreTimer = null;
     // One last timeline fetch so the final events land, then stop.
