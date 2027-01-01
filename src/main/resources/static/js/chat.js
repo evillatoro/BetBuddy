@@ -736,27 +736,6 @@ function scenarioCard(json, username) {
     td.textContent = t("weightStandardRest");
   }
   card.append(table);
-  const share = document.createElement("button");
-  share.type = "button";
-  share.className = "scenario-share";
-  share.textContent = t("share");
-  share.addEventListener("click", async (event) => {
-    event.stopPropagation();
-    const text = t("shareText", { title: title ?? "BetBuddy", home: data.home })
-      + (data.market != null ? t("shareVsMarket", { market: data.market }) : "")
-      + t("shareStandard", { std: data.std });
-    const url = location.href;
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: t("shareTitle"), text, url });
-      } else {
-        await navigator.clipboard.writeText(text + " " + url);
-        share.textContent = t("copied");
-        setTimeout(() => { share.textContent = t("share"); }, 2000);
-      }
-    } catch { /* user cancelled share sheet */ }
-  });
-  card.append(share);
   card.addEventListener("click", () => remixScenario(data, username));
   return card;
 }
