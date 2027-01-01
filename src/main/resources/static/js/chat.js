@@ -105,7 +105,11 @@ async function loadMarketOdds() {
   try {
     const response = await fetch(
       `/api/espn-data/games/${gameId}/odds?league=${league}`);
-    if (!response.ok) return;
+    if (!response.ok) {
+      eloLoaded = false;
+      setTimeout(loadEloBaseline, 5000);
+      return;
+    }
     const odds = await response.json();
     if (odds.homeMoneyline != null) {
       document.querySelector("#predict-market").value = odds.homeMoneyline;
@@ -134,6 +138,7 @@ async function loadEloBaseline() {
   const away = document.querySelector("#away-name").textContent;
   if (!home || !away || home === "Home" || away === "Away") {
     eloLoaded = false;
+    setTimeout(loadEloBaseline, 2000); // scoreboard not ready yet
     return;
   }
   const sourceEl = document.querySelector("#predict-odds-source");
@@ -141,7 +146,11 @@ async function loadEloBaseline() {
   try {
     const params = new URLSearchParams({ league, home, away });
     const response = await fetch(`/api/espn-data/elo?${params}`);
-    if (!response.ok) return;
+    if (!response.ok) {
+      eloLoaded = false;
+      setTimeout(loadEloBaseline, 5000);
+      return;
+    }
     const elo = await response.json();
     const edge = Math.max(-200, Math.min(200, Math.round(elo.edge)));
     predictFacts[0] = edge;
