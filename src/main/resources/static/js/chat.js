@@ -254,6 +254,10 @@ function updatePredict() {
   document.querySelector("#predict-std-odds").textContent = "fair " + americanOdds(std);
   document.querySelector("#predict-you").textContent = (you * 100).toFixed(1) + "%";
   document.querySelector("#predict-you-odds").textContent = "fair " + americanOdds(you);
+  document.querySelector("#bar-mkt").style.width =
+    market == null ? "0%" : (market * 100) + "%";
+  document.querySelector("#bar-std").style.width = (std * 100) + "%";
+  document.querySelector("#bar-you").style.width = (you * 100) + "%";
   const verdict = document.querySelector("#predict-verdict");
   if (market == null) {
     verdict.textContent = "Enter market odds to see your edge.";
