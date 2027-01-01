@@ -95,7 +95,7 @@ async function loadTeamSchedule(quiet = false) {
     }
     teamInput.value = team.displayName;
     if (!quiet) {
-        showMessage(`Loading ${team.displayName} games…`);
+        showMessage(`Loading ${team.displayName} games…`); showSkeletons();
     }
     try {
         const params = new URLSearchParams({ league: leagueSelect.value });
