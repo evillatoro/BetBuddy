@@ -29,3 +29,16 @@ test("t interpolates and falls back to English",()=>{
   assert.equal(t("gameCountMany",{count:3},"es"),"3 partidos");
   assert.equal(t("startsIn",{time:"2h 5m"},"en"),"starts in 2h 5m");
 });
+
+const weightPhrase=eval(`(${extract(chat,"weightPhrase")})`);
+test("weightPhrase plain words",()=>{
+  assert.equal(weightPhrase(0),t("weightNone"));
+  assert.equal(weightPhrase(0.5),t("weightHalf"));
+  assert.equal(weightPhrase(2),t("weightTwice"));
+  assert.equal(weightPhrase(3),t("weightThree"));
+  assert.equal(weightPhrase(1.5),t("weightMore",{n:"1.5"}));
+  assert.equal(weightPhrase(0.75),t("weightLess",{n:"0.75"}));
+});
+test("remix strings exist EN ES",()=>{
+  for(const lang of ["en","es"]) assert.ok(t("remixNote",{username:"eddie"},lang).includes("eddie"));
+});
