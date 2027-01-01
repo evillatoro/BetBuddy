@@ -2,6 +2,7 @@ import test from "node:test"; import assert from "node:assert"; import fs from "
 import { I18N, t, translateStatus, translateEventText } from "../src/main/resources/static/js/i18n.js";
 const main=fs.readFileSync("src/main/resources/static/js/main.js","utf8");
 const chat=fs.readFileSync("src/main/resources/static/js/chat.js","utf8");
+const chatHtml=fs.readFileSync("src/main/resources/static/chat.html","utf8");
 function extract(src,name){const i=src.indexOf(`function ${name}`);let d=0,j=src.indexOf("{",i);for(let k=j;k<src.length;k++){if(src[k]==="{")d++;if(src[k]==="}"&&--d===0)return src.slice(i,k+1);}throw new Error(name);}
 let chatCounts={}; const leagueSelect={value:"college-football"};
 const gamePhase=g=>g.phase;
@@ -41,6 +42,80 @@ test("weightPhrase plain words",()=>{
 });
 test("remix strings exist EN ES",()=>{
   for(const lang of ["en","es"]) assert.ok(t("remixNote",{username:"eddie"},lang).includes("eddie"));
+  assert.equal(t("myScenario",{},"en"),"My scenario");
+  assert.equal(t("myScenario",{},"es"),"Mi escenario");
+});
+test("my scenario chip is purple outline, no emoji",()=>{
+  assert.ok(chatHtml.includes('id="my-scenario-chip"'));
+  assert.ok(chatHtml.includes("border: 1px solid var(--yours)"));
+  assert.ok(chatHtml.includes("color: var(--yours)"));
+  const chip=chatHtml.match(/<button id="my-scenario-chip"[\s\S]*?<\/button>/)[0];
+  assert.ok(chip.includes(">My scenario</button>"));
+  assert.ok(!/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u.test(chip));
+});
+test("remix snapshots my scenario, chip restores it",()=>{
+  const predictFacts=[115,2.5,0,0,0];
+  const predictWeights=[1,3,1,1,1];
+  const PREDICT_FACTORS=Array.from({length:5},()=>["k","Name",0,0,1,1,(v)=>v]);
+  const makeSlider=()=>({value:"",label:{textContent:""},
+    closest(){const label=this.label;return{querySelector:()=>label};}});
+  const predictFactSliders=Array.from({length:5},makeSlider);
+  const predictWeightSliders=Array.from({length:5},makeSlider);
+  const elements={
+    "#predict-market":{value:"-900"},
+    "#predict-remix":{hidden:true,textContent:""},
+    "#my-scenario-chip":{hidden:true,textContent:""},
+  };
+  const document={querySelector:(s)=>elements[s]??null};
+  const predictTabButton={hidden:false};
+  let activeTab="chat";
+  let api;
+  const showTab=(tab)=>{activeTab=tab;api?.renderMyScenarioChip();};
+  let updates=0;
+  const updatePredict=()=>{updates++;};
+  api=eval(`(()=>{let remixUsername=null;let myScenarioSnapshot=null;
+    ${extract(chat,"renderRemixNote")}
+    ${extract(chat,"renderMyScenarioChip")}
+    ${extract(chat,"snapshotScenario")}
+    ${extract(chat,"setPredictValues")}
+    ${extract(chat,"restoreMyScenario")}
+    ${extract(chat,"remixScenario")}
+    return{remixScenario,restoreMyScenario,renderMyScenarioChip,
+      get snapshot(){return myScenarioSnapshot;},
+      get remixUsername(){return remixUsername;}};})()`);
+  const chip=elements["#my-scenario-chip"];
+  assert.equal(chip.hidden,true);
+  // Remix Gary: my values are snapshotted, chip appears on Predict.
+  api.remixScenario({factors:[
+    {fact:80,weight:1},{fact:2.5,weight:2},{fact:5,weight:0.5},
+  ]},"Gary");
+  assert.deepEqual(predictFacts,[80,2.5,5,0,0]);
+  assert.deepEqual(predictWeights,[1,2,0.5,1,1]);
+  assert.deepEqual(api.snapshot,
+    {facts:[115,2.5,0,0,0],weights:[1,3,1,1,1],market:"-900"});
+  assert.equal(activeTab,"predict");
+  assert.equal(chip.hidden,false);
+  assert.equal(chip.textContent,"My scenario");
+  assert.equal(elements["#predict-remix"].hidden,false);
+  // Remixing someone else must not overwrite my snapshot.
+  elements["#predict-market"].value="-110";
+  api.remixScenario({factors:[{fact:0,weight:1}]},"Sally Ann");
+  assert.deepEqual(api.snapshot.facts,[115,2.5,0,0,0]);
+  assert.deepEqual(api.snapshot.weights,[1,3,1,1,1]);
+  // Chip restores facts, weights, and market odds; then hides.
+  api.restoreMyScenario();
+  assert.deepEqual(predictFacts,[115,2.5,0,0,0]);
+  assert.deepEqual(predictWeights,[1,3,1,1,1]);
+  assert.equal(predictWeightSliders[1].value,3);
+  assert.equal(predictWeightSliders[1].label.textContent,"3.0×");
+  assert.equal(elements["#predict-market"].value,"-900");
+  assert.equal(api.snapshot,null);
+  assert.equal(api.remixUsername,null);
+  assert.equal(elements["#predict-remix"].hidden,true);
+  assert.equal(chip.hidden,true);
+  assert.ok(updates>=3);
+  // Restoring with no snapshot is a no-op.
+  assert.doesNotThrow(()=>api.restoreMyScenario());
 });
 
 const groupGamesByDay=eval(`(${extract(main,"groupGamesByDay")})`);
