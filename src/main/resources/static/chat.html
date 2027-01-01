@@ -76,18 +76,10 @@
       .tabs button[aria-selected="true"] { color: #0b1510; }
     }
     #predict {
-      position: fixed; top: 0; right: 0; bottom: 0; z-index: 30;
-      width: min(420px, 92vw); overflow-y: auto;
-      background: var(--card); color: var(--text);
-      border-left: 1px solid var(--border);
-      box-shadow: -8px 0 24px rgba(0,0,0,.25);
-      padding: 16px 18px calc(20px + env(safe-area-inset-bottom));
-      transform: translateX(105%); transition: transform .25s ease;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px 16px; margin-bottom: 12px;
+      overflow-y: auto; flex: 1; min-height: 96px;
     }
-    #predict.open { transform: translateX(0); }
-    #predict-overlay { position: fixed; inset: 0; z-index: 29; background: rgba(0,0,0,.45); }
-    #close-predict { float: right; border: none; background: none; color: var(--muted); font-size: 20px; cursor: pointer; padding: 4px 8px; }
-    #open-predict { margin-left: auto; }
     #predict h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 14px 0 6px; }
     .predict-row { margin-bottom: 8px; font-size: 14px; }
     .predict-row div { display: flex; justify-content: space-between; }
@@ -235,7 +227,7 @@
             aria-controls="messages">Chat<span class="dot"></span></button>
     <button id="tab-timeline" type="button" role="tab" aria-selected="false"
             aria-controls="timeline">Timeline<span class="dot"></span></button>
-    <button id="open-predict" type="button">📊 Predict</button>
+    <button id="tab-predict" type="button" role="tab" aria-selected="false" aria-controls="predict">Predict</button>
   </nav>
 
   <section id="timeline" aria-live="polite" hidden>
@@ -244,9 +236,7 @@
     <p class="empty" id="timeline-empty">No scoring plays, flags, or turnovers yet.</p>
   </section>
 
-  <div id="predict-overlay" hidden></div>
-  <aside id="predict" aria-label="Prediction panel">
-    <button id="close-predict" type="button" aria-label="Close prediction panel">✕</button>
+  <section id="predict" aria-label="Prediction panel" hidden>
     <h2>Your beliefs, priced</h2>
     <p class="empty">Set the game facts, then how much you think each
       factor matters vs. the market. Entertainment/education only —
@@ -268,7 +258,7 @@
     </div>
     <p id="predict-verdict"></p>
     <button id="predict-post" type="button">Post my scenario to chat</button>
-  </aside>
+  </section>
 
   <section id="messages" aria-live="polite">
     <div id="chat-skeleton" aria-hidden="true">

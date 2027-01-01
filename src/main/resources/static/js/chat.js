@@ -24,6 +24,7 @@ const timelineEmptyEl = document.querySelector("#timeline-empty");
 let timelineTimer = null;
 const chatTabButton = document.querySelector("#tab-chat");
 const timelineTabButton = document.querySelector("#tab-timeline");
+const predictTabButton = document.querySelector("#tab-predict");
 const timelineEl = document.querySelector("#timeline");
 let activeTab = "chat";
 let stompClient = null;
@@ -73,8 +74,8 @@ async function loadHistory() {
 // scoreboard and composer stay visible either way. A red dot marks
 // the inactive tab when something new lands there.
 
-const TAB_BUTTONS = { chat: chatTabButton, timeline: timelineTabButton };
-const TAB_PANELS = { chat: messagesEl, timeline: timelineEl };
+const TAB_BUTTONS = { chat: chatTabButton, timeline: timelineTabButton, predict: predictTabButton };
+const TAB_PANELS = { chat: messagesEl, timeline: timelineEl, predict: document.querySelector("#predict") };
 
 function showTab(tab) {
   activeTab = tab;
@@ -89,18 +90,14 @@ function showTab(tab) {
 }
 chatTabButton.addEventListener("click", () => showTab("chat"));
 timelineTabButton.addEventListener("click", () => showTab("timeline"));
+predictTabButton.addEventListener("click", () => {
+  showTab("predict"); loadMarketOdds(); loadEloBaseline();
+});
 
-// --- Predict drawer ---------------------------------------------------
-// Slide-over panel: facts x belief weights -> win probability, shown
+// --- Predict tab ---------------------------------------------------
+// Tab panel: facts x belief weights -> win probability, shown
 // three ways (market-implied, standard model, your model). Market
 // odds auto-fill from ESPN pickcenter via the odds endpoint.
-const predictEl = document.querySelector("#predict");
-const predictOverlay = document.querySelector("#predict-overlay");
-
-function setPredictOpen(open) {
-  predictEl.classList.toggle("open", open);
-  predictOverlay.hidden = !open;
-}
 
 let oddsLoaded = false;
 async function loadMarketOdds() {
@@ -129,12 +126,6 @@ async function loadMarketOdds() {
     // Manual odds entry still works without the feed.
   }
 }
-
-document.querySelector("#open-predict").addEventListener("click", () => {
-  setPredictOpen(true);
-  loadMarketOdds();
-  loadEloBaseline();
-});
 
 let eloLoaded = false;
 async function loadEloBaseline() {
@@ -177,13 +168,6 @@ async function loadEloBaseline() {
       .replace(" · Elo calculating…", " · Elo unavailable — using even");
   }
 }
-document.querySelector("#close-predict")
-  .addEventListener("click", () => setPredictOpen(false));
-predictOverlay.addEventListener("click", () => setPredictOpen(false));
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") setPredictOpen(false);
-});
-
 const PREDICT_FACTORS = [
   ["Team strength edge (Elo)", 0, -200, 200, 5, (v) => v],
   ["Home advantage (pts)", 2.5, 0, 6, 0.5, (v) => v],
@@ -296,7 +280,6 @@ document.querySelector("#predict-post").addEventListener("click", () => {
       text: predictSummary,
     }),
   });
-  setPredictOpen(false);
   showTab("chat");
 });
 
@@ -358,8 +341,8 @@ function renderScore(score) {
     renderRecap();
     // No predicting a finished game: hide the Predict button and
     // close the drawer if it happens to be open at the final whistle.
-    document.querySelector("#open-predict").hidden = true;
-    setPredictOpen(false);
+    predictTabButton.hidden = true;
+    if (activeTab === "predict") showTab("chat");
   }
   if (score.completed && scoreTimer !== null) {
     clearInterval(scoreTimer);
