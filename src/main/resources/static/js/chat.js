@@ -656,6 +656,15 @@ messagesEl.addEventListener("scroll", () => {
       - messagesEl.clientHeight < 120) hideNewPill();
 });
 
+function weightPhrase(w) {
+  if (w === 0) return t("weightNone");
+  if (w === 0.5) return t("weightHalf");
+  if (w === 2) return t("weightTwice");
+  if (w === 3) return t("weightThree");
+  const n = Number(w.toFixed(2)).toString();
+  return w > 1 ? t("weightMore", { n }) : t("weightLess", { n });
+}
+
 function scenarioCard(json) {
   const card = document.createElement("div");
   card.className = "scenario-card";
@@ -673,13 +682,22 @@ function scenarioCard(json) {
   [t("factor"), t("fact"), t("myWeight")].forEach((t) => {
     const th = document.createElement("th"); th.textContent = t; header.append(th);
   });
-  (data.factors ?? []).forEach((f) => {
+  const factors = data.factors ?? [];
+  const changed = factors.filter((f) => f.weight !== 1)
+    .sort((a, b) => Math.abs(b.weight - 1) - Math.abs(a.weight - 1));
+  changed.forEach((f) => {
     const row = table.insertRow();
-    if (f.weight !== 1) row.className = "scenario-belief";
-    [translateFactorName(f.name), String(f.fact), f.weight.toFixed(1) + "×"].forEach((t) => {
+    row.className = "scenario-belief";
+    [translateFactorName(f.name), String(f.fact), weightPhrase(f.weight)].forEach((t) => {
       const td = row.insertCell(); td.textContent = t;
     });
   });
+  if (changed.length < factors.length) {
+    const row = table.insertRow();
+    const td = row.insertCell();
+    td.colSpan = 3;
+    td.textContent = t("weightStandardRest");
+  }
   card.append(table);
   const share = document.createElement("button");
   share.type = "button";
