@@ -27,6 +27,7 @@ const chatTabButton = document.querySelector("#tab-chat");
 const timelineTabButton = document.querySelector("#tab-timeline");
 const predictTabButton = document.querySelector("#tab-predict");
 const timelineEl = document.querySelector("#timeline");
+const predictEl = document.querySelector("#predict");
 let activeTab = "chat";
 let stompClient = null;
 let knownEventCount = 0;
@@ -97,7 +98,7 @@ async function loadHistory() {
 // the inactive tab when something new lands there.
 
 const TAB_BUTTONS = { chat: chatTabButton, timeline: timelineTabButton, predict: predictTabButton };
-const TAB_PANELS = { chat: messagesEl, timeline: timelineEl, predict: document.querySelector("#predict") };
+const TAB_PANELS = { chat: messagesEl, timeline: timelineEl, predict: predictEl };
 
 function showTab(tab) {
   if (!TAB_BUTTONS[tab] || !TAB_PANELS[tab]) return;
@@ -111,6 +112,7 @@ function showTab(tab) {
   if (tab === "chat" && messagesEl) {
     messagesEl.scrollTop = messagesEl.scrollHeight;
   }
+  updateScrollHint();
 }
 chatTabButton?.addEventListener("click", () => showTab("chat"));
 timelineTabButton?.addEventListener("click", () => showTab("timeline"));
@@ -119,6 +121,65 @@ predictTabButton?.addEventListener("click", () => {
   loadMarketOdds().catch(() => {});
   loadEloBaseline().catch(() => {});
 });
+
+// --- Scroll hint ----------------------------------------------------
+// Small screens only (CSS gates display to <=600px): the Predict
+// and chat panels scroll internally with no visible scrollbar, so
+// a bottom fade + chevron overlays the panel while more content
+// sits below. It hides at the bottom, when everything fits, on
+// the timeline tab, and while the new-messages pill is up (the
+// pill already says "more below"). Decorative: aria-hidden, no
+// text, pointer-events none so it never blocks sliders/messages.
+
+// 24px of slack so "close enough to the bottom" counts as bottom.
+function hasMoreBelow(panel) {
+  return Boolean(panel) && !panel.hidden
+    && panel.scrollHeight - panel.scrollTop - panel.clientHeight > 24;
+}
+
+function updateScrollHint() {
+  const hint = document.querySelector("#scroll-hint");
+  if (!hint) return;
+  const panel = activeTab === "predict" ? predictEl
+    : activeTab === "chat" ? messagesEl : null;
+  const pill = document.querySelector(".new-messages-pill");
+  const show = hasMoreBelow(panel) && (!pill || pill.hidden);
+  hint.hidden = !show;
+  if (!show) return;
+  // Overlay the panel's bottom edge, inside its 1px border. The
+  // hint is 56px tall in CSS; keep the 57 in sync with that.
+  hint.style.left = `${panel.offsetLeft + 1}px`;
+  hint.style.width = `${Math.max(0, panel.offsetWidth - 2)}px`;
+  hint.style.top = `${panel.offsetTop + panel.offsetHeight - 57}px`;
+}
+
+let scrollHintQueued = false;
+function scheduleScrollHint() {
+  if (scrollHintQueued) return;
+  scrollHintQueued = true;
+  requestAnimationFrame(() => {
+    scrollHintQueued = false;
+    updateScrollHint();
+  });
+}
+messagesEl?.addEventListener("scroll", scheduleScrollHint, { passive: true });
+predictEl?.addEventListener("scroll", scheduleScrollHint, { passive: true });
+window.addEventListener("resize", scheduleScrollHint);
+// Panel size changes (scoreboard appears, keyboard opens, rotate)
+// and content changes (history loads, sliders build, remix note
+// toggles) can all flip whether more sits below.
+if (typeof ResizeObserver !== "undefined") {
+  const panelResize = new ResizeObserver(scheduleScrollHint);
+  if (messagesEl) panelResize.observe(messagesEl);
+  if (predictEl) panelResize.observe(predictEl);
+}
+if (typeof MutationObserver !== "undefined") {
+  const panelContent = new MutationObserver(scheduleScrollHint);
+  const observeOpts = { childList: true, subtree: true,
+    attributes: true, attributeFilter: ["hidden"] };
+  if (messagesEl) panelContent.observe(messagesEl, observeOpts);
+  if (predictEl) panelContent.observe(predictEl, observeOpts);
+}
 
 // --- Predict tab ---------------------------------------------------
 // Tab panel: facts x belief weights -> win probability, shown
@@ -811,8 +872,12 @@ newPill.addEventListener("click", () => {
 function showNewPill() {
   newPill.textContent = t("newMessages", { count: unreadBelow });
   newPill.hidden = false;
+  updateScrollHint();
 }
-function hideNewPill() { unreadBelow = 0; newPill.hidden = true; }
+function hideNewPill() {
+  unreadBelow = 0; newPill.hidden = true;
+  updateScrollHint();
+}
 messagesEl?.addEventListener("scroll", () => {
   if (messagesEl.scrollHeight - messagesEl.scrollTop
       - messagesEl.clientHeight < 120) hideNewPill();
@@ -908,6 +973,7 @@ try { initI18n(() => {
 }); } catch { /* language init must not block startup */ }
 applyTitle();
 renderStatus();
+updateScrollHint();
 if (!gameId) {
   connectionState = "no-game";
   renderStatus();

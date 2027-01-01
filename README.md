@@ -241,7 +241,13 @@ Mobile layout: fixed app-style page (`100dvh`, internal scrolling,
 composer pinned at the bottom), compact scoreboard under 600px,
 16px inputs so iOS Safari doesn't auto-zoom on focus, and a
 plain script references with no-cache headers so phones don't run
-stale copies.
+stale copies. Under 600px the Predict/chat panels (which scroll
+internally with no visible scrollbar) get a bottom fade +
+chevron scroll hint while more content sits below; it hides at
+the bottom, when everything fits, on the Timeline tab, and while
+the new-messages pill is up. It's decorative (`aria-hidden`,
+`pointer-events: none`, CSS chevron, reduced-motion safe) and
+never shows on desktop widths.
 
 ## Deployment (Render)
 
@@ -357,17 +363,20 @@ replay of final results, incremental refresh persisted in Postgres
 
 - Java tests (`./mvnw test`, 49): ESPN parsing, controllers, chat,
   history, Elo math, TTL cache, postponed status, admin endpoint.
-- JS logic tests (`node --test tests/logic.test.mjs`, 35):
+- JS logic tests (`node --test tests/logic.test.mjs`, 37):
   featured scoring, Brier, i18n dictionary parity, plain-word
   weights, postponed/grouping, chat-init regression, remix
   snapshot/"My scenario" restore, XSS-safe amber-bold remix
   username, shared panel-heading style, chip inline beside the
-  Predict heading.
+  Predict heading, small-screen scroll-hint show/hide rules and
+  fade/chevron CSS.
 - **E2E smoke (Playwright, `tests/e2e/`)**: real Chromium with
   mocked APIs — homepage games + featured pin, card click into
   chat with full history rendering, timeline, Predict sliders
   repricing, remix username highlight -> "My scenario" chip
-  restore, and zero
+  restore, small-screen scroll hint (shows mid-scroll on
+  Predict/chat, hides at the bottom, on Timeline, and on
+  desktop), and zero
   console/page errors. Run `npm install &&
   npx playwright install chromium && npm run test:e2e`.
 - CI (`.github/workflows/ci.yml`) runs Java tests (Postgres 16

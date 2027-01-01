@@ -164,3 +164,65 @@ test("remix shows My scenario chip and restores my weights", async ({ page }) =>
 
   expect(errors).toEqual([]);
 });
+
+test("small screen scroll hint fades in until panel bottom", async ({ page }) => {
+  const errors = watchConsole(page);
+  await page.setViewportSize({ width: 390, height: 600 });
+  await page.goto(
+    `/chat.html?gameId=${GAME_ID}` +
+    `&title=${encodeURIComponent("#8 BYU Cougars vs. #1 Georgia Bulldogs")}` +
+    `&league=college-football`);
+  await expect(page.locator("#scoreboard")).toBeVisible();
+  await expect(page.locator("#messages .msg")).toHaveCount(HISTORY.length);
+  const hint = page.locator("#scroll-hint");
+
+  // Predict overflows a phone screen: fade + chevron sit on the
+  // panel's bottom edge while more sliders sit below.
+  await page.locator("#tab-predict").click();
+  await expect(page.locator("#predict")).toBeVisible();
+  await expect(hint).toBeVisible();
+  await expect(page.locator(".scroll-chevron")).toBeVisible();
+  const panelBox = await page.locator("#predict").boundingBox();
+  const hintBox = await hint.boundingBox();
+  expect(Math.abs((hintBox.y + hintBox.height) -
+    (panelBox.y + panelBox.height - 1))).toBeLessThanOrEqual(1);
+  expect(Math.abs(hintBox.x - (panelBox.x + 1))).toBeLessThanOrEqual(1);
+  expect(Math.abs(hintBox.width - (panelBox.width - 2)))
+    .toBeLessThanOrEqual(1);
+
+  // Scrolled to the bottom it hides; back up top it returns.
+  await page.locator("#predict").evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(hint).toBeHidden();
+  await page.locator("#predict").evaluate((el) => { el.scrollTop = 0; });
+  await expect(hint).toBeVisible();
+
+  // Timeline never shows it.
+  await page.locator("#tab-timeline").click();
+  await expect(hint).toBeHidden();
+
+  // Chat: pinned to the latest message, so no hint; scroll up
+  // and it appears; back to the bottom and it hides again.
+  await page.locator("#tab-chat").click();
+  await page.locator("#messages").evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(hint).toBeHidden();
+  // Pill must clear first: while it's up it suppresses the hint.
+  await expect(page.locator(".new-messages-pill")).toBeHidden();
+  await page.locator("#messages").evaluate((el) => { el.scrollTop = 0; });
+  await expect(hint).toBeVisible();
+  await page.locator("#messages").evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(hint).toBeHidden();
+
+  // Desktop widths never show it, even mid-scroll on Predict.
+  await page.setViewportSize({ width: 900, height: 800 });
+  await page.locator("#tab-predict").click();
+  await page.locator("#predict").evaluate((el) => { el.scrollTop = 0; });
+  await expect(hint).toBeHidden();
+
+  expect(errors).toEqual([]);
+});

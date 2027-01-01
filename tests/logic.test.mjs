@@ -410,3 +410,84 @@ test("loadHistory renders past malformed messages",async()=>{
   await loadHistory();
   assert.equal(messagesEl.children.length,before+3);
 });
+
+// --- Scroll hint (small-screen bottom fade + chevron) ---------------
+test("scroll hint shows only while more sits below the panel",()=>{
+  const panel=(over={})=>({hidden:false,scrollHeight:1000,scrollTop:0,
+    clientHeight:400,offsetLeft:12,offsetTop:200,offsetWidth:366,
+    offsetHeight:400,...over});
+  const hint={hidden:true,style:{}};
+  const pill={hidden:true};
+  const api=eval(`(()=>{
+    const messagesEl=${JSON.stringify(panel())};
+    const predictEl=${JSON.stringify(panel())};
+    let activeTab="chat";
+    const document={querySelector:(s)=>
+      s==="#scroll-hint" ? hint :
+      s===".new-messages-pill" ? pill : null};
+    ${extract(chat,"hasMoreBelow")}
+    ${extract(chat,"updateScrollHint")}
+    return{hasMoreBelow,updateScrollHint,messagesEl,predictEl,
+      setTab:(tab)=>{activeTab=tab;}};})()`);
+  // Threshold: 24px or less below counts as the bottom.
+  assert.equal(api.hasMoreBelow(panel({scrollTop:576})),false);
+  assert.equal(api.hasMoreBelow(panel({scrollTop:575})),true);
+  assert.equal(api.hasMoreBelow(panel({scrollHeight:400})),false);
+  assert.equal(api.hasMoreBelow(panel({hidden:true})),false);
+  assert.equal(api.hasMoreBelow(null),false);
+  // Chat, scrolled up: hint overlays the panel's bottom edge,
+  // inside its border (56px tall, so top = bottom - 57).
+  api.updateScrollHint();
+  assert.equal(hint.hidden,false);
+  assert.equal(hint.style.left,"13px");
+  assert.equal(hint.style.width,"364px");
+  assert.equal(hint.style.top,"543px");
+  // Scrolled to the bottom: hides.
+  api.messagesEl.scrollTop=600;
+  api.updateScrollHint();
+  assert.equal(hint.hidden,true);
+  // Predict tab: same rule against the predict panel.
+  api.setTab("predict");
+  api.updateScrollHint();
+  assert.equal(hint.hidden,false);
+  api.predictEl.scrollTop=600;
+  api.updateScrollHint();
+  assert.equal(hint.hidden,true);
+  // Timeline tab never shows it.
+  api.setTab("timeline");
+  api.messagesEl.scrollTop=0;
+  api.updateScrollHint();
+  assert.equal(hint.hidden,true);
+  // New-messages pill up: pill wins, no double cue.
+  api.setTab("chat");
+  pill.hidden=false;
+  api.updateScrollHint();
+  assert.equal(hint.hidden,true);
+  pill.hidden=true;
+  api.updateScrollHint();
+  assert.equal(hint.hidden,false);
+});
+test("scroll hint markup/CSS: small screens only, fade + chevron",()=>{
+  const hint=chatHtml.match(
+    /<div id="scroll-hint"[\s\S]*?<\/div>/)[0];
+  assert.ok(hint.includes('aria-hidden="true"'));
+  assert.ok(hint.includes("hidden"));
+  assert.ok(hint.includes('<span class="scroll-chevron"></span>'));
+  assert.ok(!/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u.test(hint));
+  // Hidden by default; only the <=600px block displays it.
+  assert.ok(chatHtml.includes(".scroll-hint { display: none; }"));
+  const smallScreen=chatHtml.slice(
+    chatHtml.lastIndexOf("@media (max-width: 600px)"));
+  assert.ok(smallScreen.includes(".scroll-hint:not([hidden])"));
+  // Bottom fade into the panel colour, never blocks touches.
+  assert.ok(chatHtml.includes(
+    "background: linear-gradient(to bottom, transparent, var(--card) 78%);"));
+  assert.ok(chatHtml.includes("pointer-events: none"));
+  assert.ok(chatHtml.includes("height: 56px"));
+  // CSS chevron points down; bounce respects reduced motion.
+  assert.ok(chatHtml.includes("transform: rotate(45deg)"));
+  assert.ok(chatHtml.includes(
+    "@media (prefers-reduced-motion: reduce) {\n    .scroll-chevron { animation: none; }"));
+  // main anchors the absolutely-positioned overlay.
+  assert.ok(chatHtml.includes("position: relative;"));
+});
