@@ -237,6 +237,12 @@ const predictWeights = PREDICT_FACTORS.map(() => 1);
 function predictRow(parent, labelKey, value, min, max, step, format, onInput) {
   const row = document.createElement("div");
   row.className = "predict-row";
+  if (username) {
+    const label = document.createElement("div");
+    label.className = "scenario-label";
+    label.textContent = t("scenarioLabel", { username });
+    card.append(label);
+  }
   const head = document.createElement("div");
   const name = document.createElement("span");
   name.dataset.i18n = labelKey;
