@@ -1,6 +1,7 @@
 package com.betbuddy.chat.espn;
 
 import com.betbuddy.chat.gamechat.GameEvent;
+import com.betbuddy.chat.gamechat.GameOdds;
 import com.betbuddy.chat.gamechat.GameSchedule;
 import com.betbuddy.chat.gamechat.GameScore;
 import com.betbuddy.chat.league.League;
@@ -185,4 +186,53 @@ class EspnClientTest {
         server.verify();
     }
 
+
+    @Test
+    void parsesSummaryOdds() {
+        respond("summary?event=401874429", SUMMARY);
+
+        GameOdds odds = client.getGameOdds(League.COLLEGE_FOOTBALL, "401874429");
+
+        assertThat(odds.provider()).isEqualTo("DraftKings");
+        assertThat(odds.details()).isEqualTo("UGA -7.5");
+        assertThat(odds.spread()).isEqualTo(-7.5);
+        assertThat(odds.overUnder()).isEqualTo(52.5);
+        assertThat(odds.homeMoneyline()).isEqualTo(-290);
+        assertThat(odds.awayMoneyline()).isEqualTo(235);
+        assertThat(odds.drawMoneyline()).isNull();
+        server.verify();
+    }
+
+    @Test
+    void oddsAreNullWhenPickcenterMissing() {
+        // Finished games and some soccer matches have no line; the
+        // drawer falls back to manual entry, so nulls not exceptions.
+        respond("summary?event=401874429",
+                "{\"header\":{\"id\":\"401874429\",\"competitions\":[]}}");
+
+        GameOdds odds = client.getGameOdds(League.COLLEGE_FOOTBALL, "401874429");
+
+        assertThat(odds.gameId()).isEqualTo("401874429");
+        assertThat(odds.provider()).isNull();
+        assertThat(odds.homeMoneyline()).isNull();
+        server.verify();
+    }
+
+    @Test
+    void parsesSoccerDrawOdds() {
+        respond("summary?event=704843", """
+                {"header":{"id":"704843","competitions":[]},
+                 "pickcenter":[{"provider":{"name":"DraftKings"},
+                   "details":"BAR -250","spread":-1.5,"overUnder":3.5,
+                   "homeTeamOdds":{"moneyLine":-250},
+                   "awayTeamOdds":{"moneyLine":650},
+                   "drawOdds":{"moneyLine":380}}]}
+                """);
+
+        GameOdds odds = client.getGameOdds(League.LA_LIGA, "704843");
+
+        assertThat(odds.homeMoneyline()).isEqualTo(-250);
+        assertThat(odds.drawMoneyline()).isEqualTo(380);
+        server.verify();
+    }
 }

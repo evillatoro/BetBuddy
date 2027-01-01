@@ -86,6 +86,162 @@ function showTab(tab) {
 chatTabButton.addEventListener("click", () => showTab("chat"));
 timelineTabButton.addEventListener("click", () => showTab("timeline"));
 
+// --- Predict drawer ---------------------------------------------------
+// Slide-over panel: facts x belief weights -> win probability, shown
+// three ways (market-implied, standard model, your model). Market
+// odds auto-fill from ESPN pickcenter via the odds endpoint.
+const predictEl = document.querySelector("#predict");
+const predictOverlay = document.querySelector("#predict-overlay");
+
+function setPredictOpen(open) {
+  predictEl.classList.toggle("open", open);
+  predictOverlay.hidden = !open;
+}
+
+let oddsLoaded = false;
+async function loadMarketOdds() {
+  if (oddsLoaded) return;
+  oddsLoaded = true;
+  try {
+    const response = await fetch(
+      `/api/espn-data/games/${gameId}/odds?league=${league}`);
+    if (!response.ok) return;
+    const odds = await response.json();
+    if (odds.homeMoneyline != null) {
+      document.querySelector("#predict-market").value = odds.homeMoneyline;
+      document.querySelector("#predict-odds-source").textContent =
+      [odds.provider, odds.details,
+        odds.overUnder != null ? "O/U " + odds.overUnder : null]
+        .filter(Boolean).join(" · ");
+      updatePredict();
+    }
+  } catch {
+    // Manual odds entry still works without the feed.
+  }
+}
+
+document.querySelector("#open-predict").addEventListener("click", () => {
+  setPredictOpen(true);
+  loadMarketOdds();
+});
+document.querySelector("#close-predict")
+  .addEventListener("click", () => setPredictOpen(false));
+predictOverlay.addEventListener("click", () => setPredictOpen(false));
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") setPredictOpen(false);
+});
+
+const PREDICT_FACTORS = [
+  ["Team strength edge (Elo)", 0, -200, 200, 5, (v) => v],
+  ["Home advantage (pts)", 2.5, 0, 6, 0.5, (v) => v],
+  ["Bad weather severity", 0, 0, 10, 1, (v) => v + "/10"],
+  ["Key injuries (home)", 0, 0, 5, 1, (v) => v],
+  ["Rest advantage (days)", 0, -7, 7, 1, (v) => v],
+];
+const predictFacts = PREDICT_FACTORS.map((f) => f[1]);
+const predictWeights = PREDICT_FACTORS.map(() => 1);
+
+function predictRow(parent, label, value, min, max, step, format, onInput) {
+  const row = document.createElement("div");
+  row.className = "predict-row";
+  const head = document.createElement("div");
+  const name = document.createElement("span");
+  name.textContent = label;
+  const val = document.createElement("b");
+  val.textContent = format(value);
+  head.append(name, val);
+  const slider = document.createElement("input");
+  slider.type = "range";
+  slider.min = min; slider.max = max; slider.step = step; slider.value = value;
+  slider.addEventListener("input", () => {
+    const v = parseFloat(slider.value);
+    val.textContent = format(v);
+    onInput(v);
+  });
+  row.append(head, slider);
+  parent.append(row);
+}
+
+const predictFactsEl = document.querySelector("#predict-facts");
+const predictWeightsEl = document.querySelector("#predict-weights");
+PREDICT_FACTORS.forEach((f, i) =>
+predictRow(predictFactsEl, f[0], f[1], f[2], f[3], f[4], f[5],
+  (v) => { predictFacts[i] = v; updatePredict(); }));
+PREDICT_FACTORS.forEach((f, i) =>
+predictRow(predictWeightsEl, f[0].replace(/ \(.*\)/, ""), 1, 0, 3, 0.1,
+  (v) => v.toFixed(1) + "×",
+  (v) => { predictWeights[i] = v; updatePredict(); }));
+
+function predictProb(w) {
+  const elo = predictFacts[0] * w[0] + predictFacts[1] * 25 * w[1]
+  - predictFacts[3] * 18 * w[3] + predictFacts[4] * 6 * w[4];
+  let p = 1 / (1 + Math.pow(10, -elo / 400));
+  p = p + (0.5 - p) * Math.min(predictFacts[2] * w[2] / 40, 0.45);
+  return p;
+}
+function americanOdds(p) {
+  return p >= 0.5 ? Math.round(-100 * p / (1 - p)) : "+" + Math.round(100 * (1 - p) / p);
+}
+function impliedProb(odds) {
+  return odds < 0 ? (-odds) / (-odds + 100) : 100 / (odds + 100);
+}
+
+let predictSummary = "";
+function updatePredict() {
+  const marketOdds = parseFloat(document.querySelector("#predict-market").value);
+  const market = marketOdds ? impliedProb(marketOdds) : null;
+  const std = predictProb([1, 1, 1, 1, 1]);
+  const you = predictProb(predictWeights);
+  document.querySelector("#predict-mkt").textContent =
+  market == null ? "–" : (market * 100).toFixed(1) + "%";
+  document.querySelector("#predict-std").textContent = (std * 100).toFixed(1) + "%";
+  document.querySelector("#predict-std-odds").textContent = "fair " + americanOdds(std);
+  document.querySelector("#predict-you").textContent = (you * 100).toFixed(1) + "%";
+  document.querySelector("#predict-you-odds").textContent = "fair " + americanOdds(you);
+  const verdict = document.querySelector("#predict-verdict");
+  if (market == null) {
+    verdict.textContent = "Enter market odds to see your edge.";
+  } else {
+    const edge = (you - market) * 100;
+    verdict.textContent = Math.abs(edge) < 0.5
+    ? "Your beliefs agree with the market on this game."
+    : edge > 0
+    ? `Your worldview says the books underprice the home team by ${edge.toFixed(1)} points.`
+    : `Your worldview says the books overprice the home team by ${Math.abs(edge).toFixed(1)} points.`;
+  }
+  // Structured payload (marker + JSON) so chat renders a neat card
+  // instead of a wall of text. Stored as-is in history; old plain
+  // messages still render as text. Keep under the 500-char limit.
+  predictSummary = "📊SCENARIO|" + JSON.stringify({
+    home: +(you * 100).toFixed(1),
+    fair: americanOdds(you),
+    market: market == null ? null : +(market * 100).toFixed(1),
+    std: +(std * 100).toFixed(1),
+    factors: PREDICT_FACTORS.map((f, i) => ({
+      name: f[0].replace(/ \(.*\)/, ""),
+      fact: f[5](predictFacts[i]),
+      weight: predictWeights[i],
+    })),
+  });
+}
+document.querySelector("#predict-market").addEventListener("input", updatePredict);
+updatePredict();
+
+document.querySelector("#predict-post").addEventListener("click", () => {
+  if (!stompClient?.connected) return;
+  stompClient.publish({
+    destination: `/app/games/${roomId}/chat`,
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      username: usernameInput.value.trim() || "Guest",
+      text: predictSummary,
+    }),
+  });
+  setPredictOpen(false);
+  showTab("chat");
+});
+
+
 // --- Scoreboard -----------------------------------------------------
 // Polls the score endpoint every 30 seconds and stops once the game
 // is final, so the header always shows the current or final score
@@ -138,6 +294,12 @@ function renderScore(score) {
   scoreStatusEl.className =
   score.state === "in" ? "live" : score.completed ? "final" : "";
 
+  if (score.completed) {
+    // No predicting a finished game: hide the Predict button and
+    // close the drawer if it happens to be open at the final whistle.
+    document.querySelector("#open-predict").hidden = true;
+    setPredictOpen(false);
+  }
   if (score.completed && scoreTimer !== null) {
     clearInterval(scoreTimer);
     scoreTimer = null;
@@ -351,7 +513,11 @@ function renderMessage(message) {
   });
 
   const body = document.createElement("div");
-  body.textContent = message.text;
+  if (message.text.startsWith("📊SCENARIO|")) {
+    body.append(scenarioCard(message.text.slice("📊SCENARIO|".length)));
+  } else {
+    body.textContent = message.text;
+  }
 
   row.append(who, when, body);
   messagesEl.append(row);
@@ -359,4 +525,31 @@ function renderMessage(message) {
   if (activeTab !== "chat") {
     chatTabButton.classList.add("has-new");
   }
+}
+
+function scenarioCard(json) {
+  const card = document.createElement("div");
+  card.className = "scenario-card";
+  let data;
+  try { data = JSON.parse(json); } catch { card.textContent = json; return card; }
+  const head = document.createElement("div");
+  head.className = "scenario-head";
+  head.textContent = `📊 My model: home ${data.home}% (fair ${data.fair})`
+  + (data.market != null ? ` vs market ${data.market}%` : "")
+  + ` · standard ${data.std}%`;
+  card.append(head);
+  const table = document.createElement("table");
+  const header = table.insertRow();
+  ["Factor", "Fact", "My weight"].forEach((t) => {
+    const th = document.createElement("th"); th.textContent = t; header.append(th);
+  });
+  (data.factors ?? []).forEach((f) => {
+    const row = table.insertRow();
+    if (f.weight !== 1) row.className = "scenario-belief";
+    [f.name, String(f.fact), f.weight.toFixed(1) + "×"].forEach((t) => {
+      const td = row.insertCell(); td.textContent = t;
+    });
+  });
+  card.append(table);
+  return card;
 }

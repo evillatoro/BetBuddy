@@ -1,8 +1,7 @@
-package com.betbuddy.chat.collegefootball;
+package com.betbuddy.chat.espn;
 
-import com.betbuddy.chat.espn.EspnClient;
-import com.betbuddy.chat.espn.NextGames;
 import com.betbuddy.chat.gamechat.GameEvent;
+import com.betbuddy.chat.gamechat.GameOdds;
 import com.betbuddy.chat.gamechat.GameSchedule;
 import com.betbuddy.chat.gamechat.GameScore;
 import com.betbuddy.chat.league.League;
@@ -79,6 +78,13 @@ public class EspnDataController {
     public GameScore gameScore(@PathVariable String gameId,
                                @RequestParam(defaultValue = "college-football") String league) {
         return client.getGameScore(League.fromId(league), gameId);
+    }
+
+    /** Market odds for one game, for the Predict drawer. */
+    @GetMapping("/games/{gameId}/odds")
+    public GameOdds gameOdds(@PathVariable String gameId,
+                             @RequestParam(defaultValue = "college-football") String league) {
+        return client.getGameOdds(League.fromId(league), gameId);
     }
 
     /**

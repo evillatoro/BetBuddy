@@ -75,6 +75,38 @@
     @media (prefers-color-scheme: dark) {
       .tabs button[aria-selected="true"] { color: #0b1510; }
     }
+    #predict {
+      position: fixed; top: 0; right: 0; bottom: 0; z-index: 30;
+      width: min(420px, 92vw); overflow-y: auto;
+      background: var(--card); color: var(--text);
+      border-left: 1px solid var(--border);
+      box-shadow: -8px 0 24px rgba(0,0,0,.25);
+      padding: 16px 18px calc(20px + env(safe-area-inset-bottom));
+      transform: translateX(105%); transition: transform .25s ease;
+    }
+    #predict.open { transform: translateX(0); }
+    #predict-overlay { position: fixed; inset: 0; z-index: 29; background: rgba(0,0,0,.45); }
+    #close-predict { float: right; border: none; background: none; color: var(--muted); font-size: 20px; cursor: pointer; padding: 4px 8px; }
+    #open-predict { margin-left: auto; }
+    #predict h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 14px 0 6px; }
+    .predict-row { margin-bottom: 8px; font-size: 14px; }
+    .predict-row div { display: flex; justify-content: space-between; }
+    .predict-row input[type="range"] { width: 100%; }
+    .predict-market { display: flex; gap: 8px; align-items: center; font-size: 14px; margin-top: 10px; flex-wrap: wrap; }
+    .predict-market input { width: 90px; padding: 6px 8px; font-size: 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--text); }
+    .predict-numbers { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; text-align: center; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .predict-numbers span { display: block; font-size: 11px; text-transform: uppercase; color: var(--muted); }
+    .predict-numbers strong { font-size: 22px; }
+    .predict-numbers small { display: block; color: var(--muted); }
+    #predict-verdict { text-align: center; font-weight: 600; }
+    #predict-post { width: 100%; padding: 10px; font: inherit; font-weight: 600; border: 1px solid var(--accent); border-radius: 8px; background: var(--accent); color: #fff; cursor: pointer; }
+    .scenario-card { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-top: 4px; background: var(--bg); }
+    .scenario-head { font-weight: 600; margin-bottom: 8px; }
+    .scenario-card table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .scenario-card th { text-align: left; color: var(--muted); font-weight: 600; padding: 2px 6px 4px 0; }
+    .scenario-card td { padding: 2px 6px 2px 0; border-top: 1px solid var(--border); }
+    .scenario-card td:last-child, .scenario-card th:last-child { text-align: right; }
+    .scenario-belief td { font-weight: 700; color: var(--accent); }
     .tabs .dot {
       display: none; position: absolute; top: 7px; right: 12px;
       width: 8px; height: 8px; border-radius: 50%; background: #dc2626;
@@ -189,6 +221,7 @@
             aria-controls="messages">Chat<span class="dot"></span></button>
     <button id="tab-timeline" type="button" role="tab" aria-selected="false"
             aria-controls="timeline">Timeline<span class="dot"></span></button>
+    <button id="open-predict" type="button">📊 Predict</button>
   </nav>
 
   <section id="timeline" aria-live="polite" hidden>
@@ -196,6 +229,32 @@
     <ul id="timeline-list"></ul>
     <p class="empty" id="timeline-empty">No scoring plays, flags, or turnovers yet.</p>
   </section>
+
+  <div id="predict-overlay" hidden></div>
+  <aside id="predict" aria-label="Prediction panel">
+    <button id="close-predict" type="button" aria-label="Close prediction panel">✕</button>
+    <h2>Your beliefs, priced</h2>
+    <p class="empty">Set the game facts, then how much you think each
+      factor matters vs. the market. Entertainment/education only —
+      no betting here.</p>
+    <h3>Game facts</h3>
+    <div id="predict-facts"></div>
+    <h3>Your belief weights (1× = market)</h3>
+    <div id="predict-weights"></div>
+    <label class="predict-market">Market odds (home)
+      <input id="predict-market" type="number" value="-110">
+      <span id="predict-odds-source" class="empty"></span>
+    </label>
+    <div class="predict-numbers">
+      <div><span>Market</span><strong id="predict-mkt">–</strong></div>
+      <div><span>Standard model</span><strong id="predict-std">–</strong>
+        <small id="predict-std-odds"></small></div>
+      <div><span>Your model</span><strong id="predict-you">–</strong>
+        <small id="predict-you-odds"></small></div>
+    </div>
+    <p id="predict-verdict"></p>
+    <button id="predict-post" type="button">Post my scenario to chat</button>
+  </aside>
 
   <section id="messages" aria-live="polite">
     <p class="empty">No messages yet. Say something.</p>
@@ -210,9 +269,6 @@
     </div>
   </form>
 </main>
-
-<!-- Bump the ?v= number whenever chat.js changes, so phones
-     don't keep running a cached old copy. -->
 <script type="module" src="js/chat.js"></script>
 </body>
 </html>
