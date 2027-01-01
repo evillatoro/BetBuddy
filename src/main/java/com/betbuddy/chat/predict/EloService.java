@@ -32,7 +32,8 @@ public class EloService {
     private final EspnClient client;
     private final Map<League, CachedRatings> cache = new ConcurrentHashMap<>();
 
-    private record CachedRatings(Map<String, Double> ratings, Instant builtAt) {
+    private record CachedRatings(Map<String, Double> ratings,
+                                 Map<String, Integer> games, Instant builtAt) {
     }
 
     public EloService(EspnClient client) {
@@ -44,22 +45,32 @@ public class EloService {
         if (teamName == null) {
             return EloCalculator.DEFAULT_RATING;
         }
-        return ratings(league).getOrDefault(teamName, EloCalculator.DEFAULT_RATING);
+        return cached(league).ratings()
+                .getOrDefault(teamName, EloCalculator.DEFAULT_RATING);
     }
 
-    private Map<String, Double> ratings(League league) {
+    /** Final games counted toward a team's rating; 0 means defaulted. */
+    public int gamesCounted(League league, String teamName) {
+        if (teamName == null) {
+            return 0;
+        }
+        return cached(league).games().getOrDefault(teamName, 0);
+    }
+
+    private CachedRatings cached(League league) {
         CachedRatings cached = cache.get(league);
         if (cached != null
                 && cached.builtAt().plus(CACHE_TTL).isAfter(Instant.now())) {
-            return cached.ratings();
+            return cached;
         }
-        Map<String, Double> built = buildRatings(league);
-        cache.put(league, new CachedRatings(built, Instant.now()));
+        CachedRatings built = buildRatings(league);
+        cache.put(league, built);
         return built;
     }
 
-    private Map<String, Double> buildRatings(League league) {
+    private CachedRatings buildRatings(League league) {
         Map<String, Double> ratings = new HashMap<>();
+        Map<String, Integer> games = new HashMap<>();
         LocalDate today = LocalDate.now();
         for (int daysAgo = LOOKBACK_DAYS; daysAgo >= 1; daysAgo--) {
             List<GameSchedule> games;
@@ -69,13 +80,14 @@ public class EloService {
                 continue; // one bad day should not sink the whole build
             }
             for (GameSchedule game : games) {
-                applyResult(ratings, game);
+                applyResult(ratings, games, game);
             }
         }
-        return ratings;
+        return new CachedRatings(ratings, games, Instant.now());
     }
 
-    private void applyResult(Map<String, Double> ratings, GameSchedule game) {
+    private void applyResult(Map<String, Double> ratings,
+                             Map<String, Integer> games, GameSchedule game) {
         Integer home = parseScore(game.homeScore());
         Integer away = parseScore(game.awayScore());
         if (home == null || away == null
@@ -92,6 +104,8 @@ public class EloService {
         double[] updated = EloCalculator.update(homeRating, awayRating, score);
         ratings.put(game.homeTeam(), updated[0]);
         ratings.put(game.awayTeam(), updated[1]);
+        games.merge(game.homeTeam(), 1, Integer::sum);
+        games.merge(game.awayTeam(), 1, Integer::sum);
     }
 
     private Integer parseScore(String score) {

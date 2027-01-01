@@ -19,7 +19,8 @@ public class EloController {
 
     public record GameElo(String homeTeam, String awayTeam,
                           double homeRating, double awayRating,
-                          double edge, double homeWinProbability) {
+                          double edge, double homeWinProbability,
+                          int homeGames, int awayGames) {
     }
 
     /**
@@ -37,6 +38,8 @@ public class EloController {
         double awayRating = elo.rating(parsed, away);
         return new GameElo(home, away, homeRating, awayRating,
                 homeRating - awayRating,
-                EloCalculator.homeWinProbability(homeRating, awayRating));
+                EloCalculator.homeWinProbability(homeRating, awayRating),
+                elo.gamesCounted(parsed, home),
+                elo.gamesCounted(parsed, away));
     }
 }

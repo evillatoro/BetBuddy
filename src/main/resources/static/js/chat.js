@@ -148,8 +148,11 @@ async function loadEloBaseline() {
       slider.value = edge;
       slider.dispatchEvent(new Event("input"));
     }
-    document.querySelector("#predict-odds-source").textContent +=
-      ` · Elo ${away} ${Math.round(elo.awayRating)} @ ${home} ${Math.round(elo.homeRating)}`;
+    const eloNote = (elo.homeGames === 0 && elo.awayGames === 0)
+      ? " · Elo unavailable — using even"
+      : ` · Elo ${away} ${Math.round(elo.awayRating)} (${elo.awayGames}g)`
+        + ` @ ${home} ${Math.round(elo.homeRating)} (${elo.homeGames}g)`;
+    document.querySelector("#predict-odds-source").textContent += eloNote;
     updatePredict();
   } catch {
     // Slider stays manual if ratings are unavailable.
