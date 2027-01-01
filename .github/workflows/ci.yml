@@ -6,6 +6,23 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: betbuddy
+          POSTGRES_USER: betbuddy
+          POSTGRES_PASSWORD: betbuddy
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U betbuddy"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DB_HOST: localhost
+      DB_PORT: '5432'
+      DB_NAME: betbuddy
+      DB_USERNAME: betbuddy
+      DB_PASSWORD: betbuddy
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
