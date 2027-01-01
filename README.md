@@ -337,8 +337,9 @@ beliefs:
   plain-word beliefs ("Home advantage matters twice as much to
   me"), defaults hidden. Clicking someone's scenario loads their
   beliefs into your Predict tab to remix and post your own; your
-  own scenario is snapshotted first, and a floating purple-outline
-  "My scenario" chip (no emoji) restores it. Remixing a second
+  own scenario is snapshotted first, and a purple-outline
+  "My scenario" chip (no emoji), inline at the right of the
+  "Your beliefs, priced" heading, restores it. Remixing a second
   scenario keeps the original snapshot.
 - **Postgame recap** grades posted scenarios against the winner
   alongside market/standard with Brier score (lower is better,
@@ -355,10 +356,11 @@ replay of final results, incremental refresh persisted in Postgres
 
 - Java tests (`./mvnw test`, 49): ESPN parsing, controllers, chat,
   history, Elo math, TTL cache, postponed status, admin endpoint.
-- JS logic tests (`node --test tests/logic.test.mjs`, 32):
+- JS logic tests (`node --test tests/logic.test.mjs`, 34):
   featured scoring, Brier, i18n dictionary parity, plain-word
   weights, postponed/grouping, chat-init regression, remix
-  snapshot/"My scenario" restore.
+  snapshot/"My scenario" restore, shared panel-heading style,
+  chip inline beside the Predict heading.
 - **E2E smoke (Playwright, `tests/e2e/`)**: real Chromium with
   mocked APIs — homepage games + featured pin, card click into
   chat with full history rendering, timeline, Predict sliders
