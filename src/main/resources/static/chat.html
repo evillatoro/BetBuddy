@@ -83,7 +83,10 @@
     .predict-market { display: flex; gap: 8px; align-items: center; font-size: 14px; margin-top: 10px; flex-wrap: wrap; }
     .predict-market input { width: 90px; padding: 6px 8px; font-size: 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--text); }
     .predict-numbers { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; text-align: center; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
-    .predict-numbers span { display: block; font-size: 11px; text-transform: uppercase; color: var(--muted); }
+    .predict-numbers > div > span { display: block; font-size: 11px; text-transform: uppercase; color: var(--muted); }
+    /* Dotted underline = hover/tap for a beginner explanation,
+       same cue as the Brier tooltip in the recap. */
+    .no-vig-tip { text-decoration: underline dotted; cursor: help; }
     .predict-numbers strong { font-size: 22px; }
     .predict-numbers small { display: block; color: var(--muted); }
     #predict-verdict { text-align: center; font-weight: 600; }
@@ -243,8 +246,9 @@
   @media (max-width: 600px) {
     .scroll-hint:not([hidden]) {
       display: flex; align-items: flex-end; justify-content: center;
-      position: absolute; height: 56px; padding-bottom: 12px;
-      z-index: 4; pointer-events: none;
+      position: absolute; height: 56px; padding: 0 0 12px;
+      z-index: 4; pointer-events: auto; cursor: pointer;
+      border: none; font: inherit;
       border-radius: 0 0 11px 11px;
       background: linear-gradient(to bottom, transparent, var(--card) 78%);
     }
@@ -319,12 +323,18 @@
     <div id="predict-facts"></div>
     <h3 data-i18n="beliefWeights">Your belief weights (1× = market)</h3>
     <div id="predict-weights"></div>
-    <label class="predict-market"><span data-i18n="marketOddsHome">Market odds (home)</span>
-      <input id="predict-market" type="number" value="-110">
+    <div class="predict-market">
+      <label><span data-i18n="marketOddsHome">Market odds (home)</span>
+        <input id="predict-market" type="number" value="-110"></label>
+      <label><span data-i18n="marketOddsAway">Market odds (away)</span>
+        <input id="predict-market-away" type="number" value="-110"></label>
+      <label id="predict-market-draw-wrap" hidden><span data-i18n="marketOddsDraw">Market odds (draw)</span>
+        <input id="predict-market-draw" type="number"></label>
       <span id="predict-odds-source" class="empty"></span>
-    </label>
+    </div>
     <div class="predict-numbers">
-      <div><span data-i18n="market">Market</span><strong id="predict-mkt">–</strong><div class="prob-bar"><div id="bar-mkt" class="prob-fill market"></div></div></div>
+      <div><span><span data-i18n="marketFair">Market (fair)</span> <abbr class="no-vig-tip" data-i18n-title="noVigTip" title="Fair % removes the bookmaker's cut (the vig). Raw odds for both teams add to more than 100%; fair %s add to 100%, so this is the market's real guess.">?</abbr></span><strong id="predict-mkt">–</strong>
+        <small id="predict-mkt-raw"></small><div class="prob-bar"><div id="bar-mkt" class="prob-fill market"></div></div></div>
       <div><span data-i18n="standardModel">Standard model</span><strong id="predict-std">–</strong>
         <small id="predict-std-odds"></small><div class="prob-bar"><div id="bar-std" class="prob-fill standard"></div></div></div>
       <div><span data-i18n="yourModel">Your model</span><strong id="predict-you">–</strong>
@@ -342,11 +352,15 @@
     <p class="empty" hidden data-i18n="noMessages">No messages yet. Say something.</p>
   </section>
 
-  <!-- Decorative "more below" cue for the Predict/chat panels on
-       small screens; positioned and toggled by chat.js. -->
-  <div id="scroll-hint" class="scroll-hint" aria-hidden="true" hidden>
-    <span class="scroll-chevron"></span>
-  </div>
+  <!-- "More below" cue for the Predict/chat panels on small
+       screens; positioned and toggled by chat.js. It must catch
+       taps itself: with pointer-events none the tap fell through
+       to a scenario card under the fade in Chat, whose click
+       remixes and jumps to Predict. -->
+  <button id="scroll-hint" class="scroll-hint" type="button"
+          data-i18n-aria="scrollDown" aria-label="Scroll down" hidden>
+    <span class="scroll-chevron" aria-hidden="true"></span>
+  </button>
 
   <form id="send-form">
     <input id="username" data-i18n-placeholder="yourName" placeholder="Your name" maxlength="30" autocomplete="nickname">

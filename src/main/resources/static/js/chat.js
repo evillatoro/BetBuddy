@@ -128,8 +128,10 @@ predictTabButton?.addEventListener("click", () => {
 // a bottom fade + chevron overlays the panel while more content
 // sits below. It hides at the bottom, when everything fits, on
 // the timeline tab, and while the new-messages pill is up (the
-// pill already says "more below"). Decorative: aria-hidden, no
-// text, pointer-events none so it never blocks sliders/messages.
+// pill already says "more below"). It catches taps itself and
+// scrolls only the active panel: pointer-events none let taps
+// fall through to a scenario card under the fade in Chat, whose
+// click remixes and jumps to Predict.
 
 // 24px of slack so "close enough to the bottom" counts as bottom.
 function hasMoreBelow(panel) {
@@ -152,6 +154,23 @@ function updateScrollHint() {
   hint.style.width = `${Math.max(0, panel.offsetWidth - 2)}px`;
   hint.style.top = `${panel.offsetTop + panel.offsetHeight - 57}px`;
 }
+
+// Tap target is the hint itself, never whatever sits under the
+// fade. Scroll the active tab's panel only; never switch tabs.
+function scrollHintClick(event) {
+  event?.preventDefault();
+  event?.stopPropagation();
+  const panel = activeTab === "predict" ? predictEl
+    : activeTab === "chat" ? messagesEl : null;
+  if (!panel || panel.hidden) return;
+  if (typeof panel.scrollTo === "function") {
+    panel.scrollTo({ top: panel.scrollHeight, behavior: "smooth" });
+  } else {
+    panel.scrollTop = panel.scrollHeight;
+  }
+}
+document.querySelector("#scroll-hint")
+  ?.addEventListener("click", scrollHintClick);
 
 let scrollHintQueued = false;
 function scheduleScrollHint() {
@@ -183,8 +202,9 @@ if (typeof MutationObserver !== "undefined") {
 
 // --- Predict tab ---------------------------------------------------
 // Tab panel: facts x belief weights -> win probability, shown
-// three ways (market-implied, standard model, your model). Market
-// odds auto-fill from ESPN pickcenter via the odds endpoint.
+// three ways (fair/no-vig market, standard model, your model).
+// Market odds (home, away, and draw for soccer) auto-fill from
+// ESPN pickcenter via the odds endpoint.
 
 let oddsLoaded = false;
 let oddsSourceParts = null; // {provider, details, overUnder} once loaded
@@ -220,13 +240,28 @@ async function loadMarketOdds() {
       return;
     }
     const odds = await response.json();
-    if (odds && Number.isFinite(Number(odds.homeMoneyline))
-        && odds.homeMoneyline != null) {
-      const marketEl = document.querySelector("#predict-market");
-      if (marketEl) marketEl.value = odds.homeMoneyline;
-      oddsSourceParts = odds;
-      renderOddsSource();
-      updatePredict();
+    if (odds && typeof odds === "object") {
+      // Both sides are needed to strip the vig; draw too for soccer.
+      const fill = (selector, value) => {
+        if (value == null || !Number.isFinite(Number(value))) return false;
+        const el = document.querySelector(selector);
+        if (el) el.value = value;
+        return true;
+      };
+      const filled = [
+        fill("#predict-market", odds.homeMoneyline),
+        fill("#predict-market-away", odds.awayMoneyline),
+        fill("#predict-market-draw", odds.drawMoneyline),
+      ].some(Boolean);
+      if (odds.drawMoneyline != null) {
+        const wrap = document.querySelector("#predict-market-draw-wrap");
+        if (wrap) wrap.hidden = false;
+      }
+      if (filled) {
+        oddsSourceParts = odds;
+        renderOddsSource();
+        updatePredict();
+      }
     }
   } catch {
     oddsLoaded = false;
@@ -361,6 +396,8 @@ function snapshotScenario() {
     facts: [...predictFacts],
     weights: [...predictWeights],
     market: document.querySelector("#predict-market")?.value ?? null,
+    marketAway: document.querySelector("#predict-market-away")?.value ?? null,
+    marketDraw: document.querySelector("#predict-market-draw")?.value ?? null,
   };
 }
 function setPredictValues(facts, weights) {
@@ -387,8 +424,13 @@ function restoreMyScenario() {
   myScenarioSnapshot = null;
   remixUsername = null;
   setPredictValues(snapshot.facts, snapshot.weights);
-  const marketEl = document.querySelector("#predict-market");
-  if (marketEl && snapshot.market != null) marketEl.value = snapshot.market;
+  const restoreOdds = (selector, value) => {
+    const el = document.querySelector(selector);
+    if (el && value != null) el.value = value;
+  };
+  restoreOdds("#predict-market", snapshot.market);
+  restoreOdds("#predict-market-away", snapshot.marketAway);
+  restoreOdds("#predict-market-draw", snapshot.marketDraw);
   renderRemixNote();
   updatePredict();
   showTab("predict");
@@ -437,6 +479,21 @@ function impliedProb(odds) {
   if (!Number.isFinite(value) || value === 0) return null;
   return value < 0 ? (-value) / (-value + 100) : 100 / (value + 100);
 }
+// Fair (no-vig) home probability: raw implied %s for every outcome
+// add to more than 100% because of the bookmaker's cut, so divide
+// the home raw % by the total. Georgia -900 (90.0% raw) vs BYU
+// +600 (14.3% raw) -> 90 / 104.3 = 86.3% fair. Draw odds join the
+// total for soccer when present. Without away odds there is no
+// vig to strip, so fall back to the raw home % (the UI labels it
+// "raw only" so nobody mistakes it for the fair number).
+function noVigProb(homeOdds, awayOdds, drawOdds) {
+  const home = impliedProb(homeOdds);
+  if (home == null) return null;
+  const away = impliedProb(awayOdds);
+  if (away == null) return home;
+  const draw = impliedProb(drawOdds);
+  return home / (home + away + (draw ?? 0));
+}
 
 let predictSummary = "";
 function setText(selector, value) {
@@ -449,10 +506,17 @@ function setWidth(selector, value) {
 }
 function updatePredict() {
   const marketOdds = parseFloat(document.querySelector("#predict-market")?.value);
-  const market = impliedProb(marketOdds);
+  const awayOdds = parseFloat(document.querySelector("#predict-market-away")?.value);
+  const drawOdds = parseFloat(document.querySelector("#predict-market-draw")?.value);
+  const rawMarket = impliedProb(marketOdds);
+  const market = noVigProb(marketOdds, awayOdds, drawOdds);
   const std = predictProb([1, 1, 1, 1, 1]);
   const you = predictProb(predictWeights);
   setText("#predict-mkt", market == null ? "–" : (market * 100).toFixed(1) + "%");
+  // Teach the gap: fair % up top, raw % small underneath.
+  setText("#predict-mkt-raw", market == null ? ""
+    : impliedProb(awayOdds) == null ? t("marketRawOnly")
+    : t("marketRaw", { pct: (rawMarket * 100).toFixed(1) }));
   setText("#predict-std", (std * 100).toFixed(1) + "%");
   setText("#predict-std-odds", t("fair", { odds: americanOdds(std) }));
   setText("#predict-you", (you * 100).toFixed(1) + "%");
@@ -474,10 +538,12 @@ function updatePredict() {
   // Structured payload (marker + JSON) so chat renders a neat card
   // instead of a wall of text. Stored as-is in history; old plain
   // messages still render as text. Keep under the 500-char limit.
+  // `fairMarket` is the no-vig %; cards posted before no-vig
+  // shipped hold the raw % under `market` and keep that label.
   predictSummary = "📊SCENARIO|" + JSON.stringify({
     home: +(you * 100).toFixed(1),
     fair: americanOdds(you),
-    market: market == null ? null : +(market * 100).toFixed(1),
+    fairMarket: market == null ? null : +(market * 100).toFixed(1),
     std: +(std * 100).toFixed(1),
     factors: PREDICT_FACTORS.map((f, i) => ({
       name: f[1],
@@ -486,7 +552,16 @@ function updatePredict() {
     })),
   });
 }
-document.querySelector("#predict-market")?.addEventListener("input", updatePredict);
+for (const selector of ["#predict-market", "#predict-market-away",
+    "#predict-market-draw"]) {
+  document.querySelector(selector)?.addEventListener("input", updatePredict);
+}
+// Soccer is three-way: show the draw odds input up front (the odds
+// feed also unhides it if draw odds arrive for any league).
+if (league === "la-liga") {
+  const wrap = document.querySelector("#predict-market-draw-wrap");
+  if (wrap) wrap.hidden = false;
+}
 try { updatePredict(); } catch { /* predict must not block startup */ }
 
 document.querySelector("#predict-post")?.addEventListener("click", () => {
@@ -787,6 +862,14 @@ function renderRecap() {
   tip.style.textDecoration = "underline dotted";
   tip.style.cursor = "help";
   note.append(tip);
+  // Market here is graded on its fair (no-vig) %; same dotted
+  // tooltip as Predict explains what "fair" means.
+  const fairTip = document.createElement("abbr");
+  fairTip.textContent = t("recapMarket");
+  fairTip.title = t("noVigTip");
+  fairTip.style.textDecoration = "underline dotted";
+  fairTip.style.cursor = "help";
+  note.append(document.createTextNode(" · "), fairTip);
   panel.append(note);
   for (const sc of postedScenarios) {
     const row = document.createElement("div");
@@ -794,7 +877,7 @@ function renderRecap() {
     row.textContent =
       `${sc.username}: ${t("recapYou")} ${fmt(brier(sc.home, outcome))}` +
       ` · ${t("recapStandard")} ${fmt(brier(sc.std, outcome))}` +
-      ` · ${t("recapMarket")} ${fmt(brier(sc.market, outcome))}`;
+      ` · ${t("recapMarket")} ${fmt(brier(sc.fairMarket ?? sc.market, outcome))}`;
     panel.append(row);
   }
   messagesEl.prepend(panel);
@@ -916,8 +999,13 @@ function scenarioCard(json, username) {
   const head = document.createElement("div");
   head.className = "scenario-head";
   head.textContent = t("scenarioHead", { home: data.home, fair: data.fair })
-  + (data.market != null ? t("scenarioVsMarket", { market: data.market }) : "")
+  + (data.fairMarket != null
+      ? t("scenarioVsMarket", { market: data.fairMarket })
+      : data.market != null
+      ? t("scenarioVsMarketRaw", { market: data.market }) : "")
   + t("scenarioStandard", { std: data.std });
+  // Hovering the head explains the fair-market % (beginner tooltip).
+  if (data.fairMarket != null) head.title = t("noVigTip");
   card.append(head);
   const table = document.createElement("table");
   const header = table.insertRow();
