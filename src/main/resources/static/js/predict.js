@@ -2,7 +2,7 @@ import { t } from "./i18n.js";
 import { predictProb, americanOdds, impliedProb, noVigProb,
   impliedScore, yourImpliedScore, formatScore }
   from "./predict-math.js";
-import { SCENARIO_PREFIX, teamPercentages } from "./scenario.js";
+import { SCENARIO_PREFIX, teamPercentages, scenarioCard } from "./scenario.js";
 
 // Predict tab: facts x belief weights -> win probability, shown
 // three ways (fair/no-vig market, standard model, your model).
@@ -69,7 +69,7 @@ export function predictRow(parent, labelKey, value, min, max, step, format, onIn
 
 export function createPredict({
   gameId, league, apiBase = "/api/espn-data", neutralSite = false,
-  doc = document, onPost,
+  doc = document, onPost, getUsername, getPostedCount,
   fetchFn = (...args) => fetch(...args),
 }) {
   // Neutral site (bowls/playoffs): nobody is hosting, so home
@@ -422,12 +422,56 @@ export function createPredict({
     loadEloBaseline().catch(() => {});
   }
   function resetSliders() {
+    hidePreview();
     setPredictValues([...baselineFacts], PREDICT_FACTORS.map(() => 1));
     updatePredict();
   }
   doc.querySelector("#predict-reset")?.addEventListener("click", resetSliders);
-  doc.querySelector("#predict-post")?.addEventListener("click", () => {
-    onPost?.(predictSummary);
+  // Post preview/confirm: Post never publishes directly. It shows
+  // the exact card (same scenarioCard renderer chat uses), warns
+  // it is public under the current name, and warns every posted
+  // scenario is graded separately. Only Confirm calls onPost.
+  let previewSummary = null;
+  function hidePreview() {
+    previewSummary = null;
+    const panel = doc.querySelector("#post-preview");
+    if (panel) panel.hidden = true;
+    const cardHost = doc.querySelector("#preview-card");
+    if (cardHost) {
+      if (typeof cardHost.replaceChildren === "function") cardHost.replaceChildren();
+      else cardHost.children = [];
+    }
+  }
+  function showPreview() {
+    previewSummary = predictSummary;
+    const panel = doc.querySelector("#post-preview");
+    if (!panel) { onPost?.(previewSummary); return; }
+    const username = getUsername?.() || t("guest");
+    const cardHost = doc.querySelector("#preview-card");
+    if (cardHost) {
+      const json = previewSummary.startsWith(SCENARIO_PREFIX)
+        ? previewSummary.slice(SCENARIO_PREFIX.length) : previewSummary;
+      const card = scenarioCard(json, username, null, {}, doc);
+      card.style.cursor = "default";
+      if (typeof cardHost.replaceChildren === "function") {
+        cardHost.replaceChildren(card);
+      } else { cardHost.children = [card]; }
+    }
+    const pub = doc.querySelector("#preview-public");
+    if (pub) pub.textContent = t("previewPublic", { username });
+    const count = Number(getPostedCount?.(username)) || 0;
+    const multi = doc.querySelector("#preview-multiple");
+    if (multi) multi.textContent = count > 0
+      ? t("previewMultiple", { count }) : t("previewMultipleFirst");
+    panel.hidden = false;
+    panel.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+  }
+  doc.querySelector("#predict-post")?.addEventListener("click", showPreview);
+  doc.querySelector("#preview-cancel")?.addEventListener("click", hidePreview);
+  doc.querySelector("#preview-confirm")?.addEventListener("click", () => {
+    const summary = previewSummary ?? predictSummary;
+    hidePreview();
+    onPost?.(summary);
   });
   return {
     getState, setState, start, rerender, reset: resetSliders,

@@ -52,8 +52,8 @@ export function teamPercentages(homePct, homeTeam, awayTeam) {
   return `${homeTeam} ${home}% · ${awayTeam} ${away}%`;
 }
 
-export function scenarioCard(json, username, onRemix, teams = {}) {
-  const card = document.createElement("div");
+export function scenarioCard(json, username, onRemix, teams = {}, doc = document) {
+  const card = doc.createElement("div");
   card.className = "scenario-card";
   card.dataset.json = json;
   if (username) card.dataset.username = username;
@@ -65,12 +65,12 @@ export function scenarioCard(json, username, onRemix, teams = {}) {
     return card;
   }
   if (username) {
-    const label = document.createElement("div");
+    const label = doc.createElement("div");
     label.className = "scenario-label";
     label.textContent = t("scenarioLabel", { username });
     card.append(label);
   }
-  const head = document.createElement("div");
+  const head = doc.createElement("div");
   head.className = "scenario-head";
   const homeTeam = data.ht || teams.homeTeam || t("home");
   const awayTeam = data.at || teams.awayTeam || t("away");
@@ -80,7 +80,7 @@ export function scenarioCard(json, username, onRemix, teams = {}) {
   head.textContent = t("scenarioHead", { homeTeam, awayTeam,
       home: data.home, away: complement(data.home), fair: data.fair });
   card.append(head);
-  const meta = document.createElement("div");
+  const meta = doc.createElement("div");
   meta.className = "scenario-meta";
   meta.textContent = ((data.fairMarket != null
       ? t("scenarioVsMarket", { homeTeam, awayTeam,
@@ -98,7 +98,7 @@ export function scenarioCard(json, username, onRemix, teams = {}) {
   const yourScore = scorePair(data.yScore);
   const marketScore = scorePair(data.mScore);
   if (yourScore && marketScore) {
-    const score = document.createElement("div");
+    const score = doc.createElement("div");
     score.className = "scenario-score";
     const named = (s) => `${homeTeam} ${formatScore(s, s.home + s.away).split("–")[0]}`
       + `–${awayTeam} ${formatScore(s, s.home + s.away).split("–")[1]}`;
@@ -107,10 +107,10 @@ export function scenarioCard(json, username, onRemix, teams = {}) {
     });
     card.append(score);
   }
-  const table = document.createElement("table");
+  const table = doc.createElement("table");
   const header = table.insertRow();
   [t("factor"), t("fact"), t("myWeight")].forEach((t) => {
-    const th = document.createElement("th"); th.textContent = t; header.append(th);
+    const th = doc.createElement("th"); th.textContent = t; header.append(th);
   });
   const factors = (Array.isArray(data.factors) ? data.factors : [])
     .filter((f) => f && typeof f === "object")
@@ -137,7 +137,7 @@ export function scenarioCard(json, username, onRemix, teams = {}) {
   // The hint is visible text (never hover-only) and the card is
   // keyboard-operable: focusable, Enter/Space remixes.
   if (typeof onRemix === "function") {
-    const hint = document.createElement("div");
+    const hint = doc.createElement("div");
     hint.className = "scenario-hint";
     hint.textContent = t("remixHint");
     card.append(hint);

@@ -864,6 +864,9 @@ test("createPredict getState/setState round-trip + summary payload",()=>{
   const makeEl=(tag)=>({tagName:tag.toUpperCase(),children:[],dataset:{},
     style:{},className:"",textContent:"",value:"",hidden:false,listeners:{},
     append(...kids){for(const k of kids){k.parent=this;this.children.push(k);}},
+    replaceChildren(...kids){this.children=[];this.append(...kids);},
+    insertRow(){const r=makeEl("tr");this.append(r);return r;},
+    insertCell(){const c=makeEl("td");this.append(c);return c;},
     addEventListener(type,fn){this.listeners[type]=fn;},
     attrs:{},setAttribute(k,v){this.attrs[k]=v;},
     getAttribute(k){return this.attrs[k];},
@@ -886,7 +889,9 @@ test("createPredict getState/setState round-trip + summary payload",()=>{
       "#predict-mkt","#predict-mkt-raw","#predict-std","#predict-std-odds",
       "#predict-you","#predict-you-odds","#bar-mkt","#bar-std","#bar-you",
       "#predict-verdict","#predict-score","#predict-score-line",
-      "#predict-post","#predict-reset","#home-name","#away-name"])
+      "#predict-post","#predict-reset","#home-name","#away-name",
+      "#post-preview","#preview-card","#preview-public",
+      "#preview-multiple","#preview-confirm","#preview-cancel"])
     elements[sel]=makeEl("div");
   elements["#predict-market"].value="-110";
   elements["#predict-market-away"].value="-110";
@@ -894,6 +899,7 @@ test("createPredict getState/setState round-trip + summary payload",()=>{
     querySelectorAll:()=>[],createElement:makeEl};
   const posted=[];
   const predict=createPredict({gameId:"1",league:"college-football",doc,
+    getUsername:()=>"eddie", getPostedCount:()=>1,
     onPost:(summary)=>posted.push(summary),
     fetchFn:async()=>({ok:false})});
   // Sliders built: 6 facts + 6 weights (coaching appended).
@@ -929,9 +935,23 @@ test("createPredict getState/setState round-trip + summary payload",()=>{
   assert.equal(payload.factors[1].weight,2);
   assert.deepEqual(payload.factors[5],
     {name:"Coaching edge",fact:-1.5,weight:2});
-  // Post button fires onPost with the current summary.
+  // Post opens preview only: exact card + public/multiple warnings,
+  // nothing posted until Confirm. Cancel returns to editing.
+  elements["#post-preview"].hidden=true;
   elements["#predict-post"].listeners.click();
+  assert.deepEqual(posted,[]);
+  assert.equal(elements["#post-preview"].hidden,false);
+  assert.equal(elements["#preview-card"].children.length,1);
+  assert.match(elements["#preview-public"].textContent,/public.*eddie/);
+  assert.match(elements["#preview-multiple"].textContent,/already posted 1/);
+  assert.match(elements["#preview-multiple"].textContent,/graded separately/);
+  elements["#preview-cancel"].listeners.click();
+  assert.equal(elements["#post-preview"].hidden,true);
+  assert.deepEqual(posted,[]);
+  elements["#predict-post"].listeners.click();
+  elements["#preview-confirm"].listeners.click();
   assert.deepEqual(posted,[summary]);
+  assert.equal(elements["#post-preview"].hidden,true);
   // Reset sliders returns facts/weights to baseline defaults.
   predict.setState({facts:[150,6,10,5,7,3],weights:[3,3,3,3,3,3]});
   elements["#predict-reset"].listeners.click();
