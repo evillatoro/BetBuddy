@@ -3,6 +3,8 @@ import { I18N, t, setLang, translateStatus, translateEventText } from "../src/ma
 import { predictProb, americanOdds, impliedProb, noVigProb, impliedScore,
   normInv, yourImpliedScore, formatScore, brier }
   from "../src/main/resources/static/js/predict-math.js";
+import { createTimeline, buildTimelineQuote, EVENT_ICONS }
+  from "../src/main/resources/static/js/timeline.js";
 const main=fs.readFileSync("src/main/resources/static/js/main.js","utf8");
 const chat=fs.readFileSync("src/main/resources/static/js/chat.js","utf8");
 const chatHtml=fs.readFileSync("src/main/resources/static/chat.html","utf8");
@@ -342,9 +344,9 @@ test("scenarioCard carries the username scenario label",()=>{
 // Startup must run after all module consts exist; a sync init throw
 // previously left history/timeline running against TDZ consts.
 test("chat startup is after pill/icons/predict init, no static STOMP import",()=>{
-  const startup=chat.lastIndexOf("loadHistory, connect, startScoreboard, startTimeline");
+  const startup=chat.lastIndexOf("loadHistory, connect, startScoreboard, timeline.start");
   assert.ok(startup>chat.indexOf("const newPill"));
-  assert.ok(startup>chat.indexOf("const EVENT_ICONS"));
+  assert.ok(startup>chat.indexOf("const timeline = createTimeline"));
   assert.ok(startup>chat.indexOf("const predictWeightSliders"));
   assert.ok(!chat.includes('import { Client }'));
   assert.ok(chat.includes('await import('));
@@ -428,26 +430,72 @@ test("i18n translators tolerate non-strings",()=>{
   assert.equal(translateEventText(null),null);
 });
 
-// Timeline/history with fake DOM + fetch.
-const league="college-football";
-const EVENT_ICONS={score:"x"};
-const activeTab="chat";
-let knownEventCount=0;
-let lastEvents=null;
-const timelineTabButton=document.createElement("button");
-const timelineEmptyEl={hidden:false};
-const timelineListEl={rows:[],replaceChildren(...rows){this.rows=rows;}};
-const quoteTimelineEvent=()=>{};
-const eventRow=eval(`(${extract(chat,"eventRow")})`);
-const renderTimeline=eval(`(${extract(chat,"renderTimeline")})`);
-test("renderTimeline tolerates non-array and malformed events",()=>{
-  assert.doesNotThrow(()=>renderTimeline(null));
-  assert.doesNotThrow(()=>renderTimeline({error:"x"}));
-  renderTimeline([null,{kind:"score",text:"TD",period:1,clock:"1:00"},42,{}]);
-  assert.equal(timelineListEl.rows.length,2);
-  assert.equal(timelineEmptyEl.hidden,true);
-  assert.doesNotThrow(()=>eventRow(null));
-  assert.doesNotThrow(()=>eventRow({text:123,team:"Georgia"}));
+// Timeline via direct timeline.js import (fake DOM + fetch).
+// timeline.js reads the global document at call time; the fake
+// const document above only shadows it inside this module.
+globalThis.document=document;
+const activeTab="chat"; // renderMessage extraction below reads it
+function fakeTimeline(overrides={}){
+  const state={rows:[],emptyHidden:false,hasNew:false,quotes:[],urls:[]};
+  const timeline=createTimeline({
+    gameId:"401874342",league:"college-football",
+    listEl:{replaceChildren(...rows){state.rows=rows;}},
+    emptyEl:{set hidden(v){state.emptyHidden=v;},get hidden(){return state.emptyHidden;}},
+    tabButton:{classList:{add(c){if(c==="has-new")state.hasNew=true;}}},
+    isActive:()=>false,
+    onQuote:(q)=>state.quotes.push(q),
+    fetchFn:async(url)=>{state.urls.push(url);
+      return {ok:true,json:async()=>[{kind:"score",text:"TD",period:1,clock:"1:00"}]};},
+    ...overrides,
+  });
+  return {timeline,state};
+}
+test("timeline render tolerates non-array and malformed events",()=>{
+  const {timeline,state}=fakeTimeline();
+  assert.doesNotThrow(()=>timeline.render(null));
+  assert.doesNotThrow(()=>timeline.render({error:"x"}));
+  timeline.render([null,{kind:"score",text:"TD",period:1,clock:"1:00"},42,{}]);
+  assert.equal(state.rows.length,2);
+  assert.equal(state.emptyHidden,true);
+  // Newest first: the {} event was last in, so it renders first.
+  assert.equal(state.rows[1].children[0].textContent,EVENT_ICONS.score);
+  timeline.render([]);
+  assert.equal(state.emptyHidden,false);
+  assert.doesNotThrow(()=>timeline.eventRow(null));
+  assert.doesNotThrow(()=>timeline.eventRow({text:123,team:"Georgia"}));
+  // chat.js imports the timeline; it no longer defines it inline.
+  assert.ok(chat.includes('from "./timeline.js"'));
+  assert.ok(!chat.includes("function renderTimeline("));
+  assert.ok(!chat.includes("const EVENT_ICONS"));
+});
+test("timeline quote builds label and calls back into chat",()=>{
+  const {timeline,state}=fakeTimeline();
+  const event={kind:"score",team:"Georgia",text:"TD run",awayScore:0,homeScore:7};
+  assert.equal(buildTimelineQuote(event,"Q1 1:00"),
+    t("timelineQuote",{event:"Q1 1:00 · Georgia — TD run · 0–7"}));
+  timeline.quote(event,"Q1 1:00");
+  assert.equal(state.quotes.length,1);
+  assert.ok(state.quotes[0].includes("Georgia — TD run"));
+  // Malformed events never reach the composer.
+  timeline.quote(null,"Q1"); timeline.quote("x","Q1");
+  assert.equal(state.quotes.length,1);
+  // Missing text/score degrade to whatever parts exist.
+  assert.ok(buildTimelineQuote({team:"Georgia"},"").includes("Georgia"));
+  assert.doesNotThrow(()=>buildTimelineQuote({text:123},null));
+});
+test("timeline load fetches by game/league, new events dot the tab",async()=>{
+  const {timeline,state}=fakeTimeline();
+  await timeline.load();
+  assert.equal(state.urls[0],
+    "/api/espn-data/games/401874342/timeline?league=college-football");
+  assert.equal(state.rows.length,1);
+  assert.equal(state.hasNew,false); // first load never dots
+  timeline.render([{kind:"score",text:"TD"},{kind:"penalty",text:"Flag"}]);
+  assert.equal(state.hasNew,true); // new event while tab inactive
+  // Failed fetch keeps whatever is shown, never throws.
+  const failing=fakeTimeline({fetchFn:async()=>({ok:false,status:500})});
+  await failing.timeline.load();
+  assert.equal(failing.state.rows.length,0);
 });
 
 const seenMessageIds=new Set();
