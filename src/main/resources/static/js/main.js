@@ -218,7 +218,13 @@ function showSkeletons() {
     }));
 }
 
+// Splash once per session (see inline gate in index.html):
+// if it was already seen this tab session, it is gone already.
 let splashHidden = false;
+try {
+    splashHidden = sessionStorage.getItem("betbuddy-splash-seen") === "1"
+        && !document.querySelector("#splash");
+} catch { /* private mode */ }
 function hideSplash() {
     if (splashHidden) return;
     splashHidden = true;

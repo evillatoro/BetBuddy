@@ -220,7 +220,8 @@ first to comment") when the room is empty — purple is reserved for
 activity. Kickoff countdown shows
 only within 24 hours. Language, league/filter, and username persist
 in `localStorage`; the date deliberately does not. The loading
-splash fades once the initial load settles — success, error, or
+splash shows once per tab session (returning home does not replay
+it) and fades once the initial load settles — success, error, or
 timeout — and a failed load shows the error with a Retry button
 (EN/ES) instead of leaving the splash covering the page.
 
@@ -435,6 +436,8 @@ beliefs:
   weights (1x standard, 2x twice as much, 0x ignore) in plain
   words EN/ES, and **Reset sliders** returns facts/weights to the
   baseline (Elo strength edge once loaded, other defaults, 1x).
+  Sliders **autosave per game** on the device and restore on
+  return/reload; Reset clears the saved state.
 - **Fair (no-vig) market %**: raw implied %s for both teams add to
   more than 100% (the bookmaker's cut), so the market number is
   home raw ÷ total raw — Georgia -900/+600 shows 86.3% fair with
@@ -518,7 +521,7 @@ Live lock: at kickoff pregame calls lock; new Predict posts are labeled Live cal
   date-bucket merge, admin endpoint, Buddy featured pick /
   window / cap / idempotency / opinion rotation / predict-math
   parity.
-- JS logic tests (`node --test tests/logic.test.mjs`, 60):
+- JS logic tests (`node --test tests/logic.test.mjs`, 61):
   featured scoring, Brier, predictProb facts/weights/weather
   (direct `predict-math.js` import), timeline render/quote/load
   (direct `timeline.js` import, fake DOM/fetch, malformed events,

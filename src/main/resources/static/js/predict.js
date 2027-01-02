@@ -71,17 +71,49 @@ export function createPredict({
   gameId, league, apiBase = "/api/espn-data", neutralSite = false,
   doc = document, onPost, getUsername, getPostedCount, getPhase,
   fetchFn = (...args) => fetch(...args),
+  storage = (() => { try { return localStorage; } catch { return null; } })(),
 }) {
   // Neutral site (bowls/playoffs): nobody is hosting, so home
   // advantage defaults to 0 instead of 2.5. Buddy already did
   // this server-side; the homepage passes neutralSite through.
   const defaultFacts = PREDICT_FACTORS.map((f) => f[2]);
   if (neutralSite) defaultFacts[1] = 0;
-  const predictFacts = [...defaultFacts];
+  // Slider autosave, per game on this device: leaving the room
+  // or reloading must not throw away slider work. Restored
+  // values are validated/clamped; corrupt saves are ignored.
+  const autosaveKey = `betbuddy-predict-${league}-${gameId}`;
+  let restored = null;
+  try {
+    const raw = storage?.getItem(autosaveKey);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed?.facts) && Array.isArray(parsed?.weights)) {
+        restored = {
+          facts: PREDICT_FACTORS.map((f, i) => {
+            const v = parseFloat(parsed.facts[i]);
+            return Number.isFinite(v)
+              ? Math.max(f[3], Math.min(f[4], v)) : defaultFacts[i];
+          }),
+          weights: PREDICT_FACTORS.map((f, i) => {
+            const v = parseFloat(parsed.weights[i]);
+            return Number.isFinite(v) ? Math.max(0, Math.min(3, v)) : 1;
+          }),
+        };
+      }
+    }
+  } catch { restored = null; }
+  const predictFacts = restored ? [...restored.facts] : [...defaultFacts];
   // Reset target: defaults, with strength replaced by the Elo
   // baseline once it loads (that is the starting point, not 0).
   const baselineFacts = [...defaultFacts];
-  const predictWeights = PREDICT_FACTORS.map(() => 1);
+  const predictWeights = restored ? [...restored.weights]
+    : PREDICT_FACTORS.map(() => 1);
+  function autosave() {
+    try {
+      storage?.setItem(autosaveKey, JSON.stringify({
+        facts: predictFacts, weights: predictWeights }));
+    } catch { /* private mode: sliders still work */ }
+  }
 
   let oddsLoaded = false;
   let oddsSourceParts = null; // {provider, details, overUnder} once loaded
@@ -177,12 +209,16 @@ export function createPredict({
         return;
       }
       const edge = Math.max(-200, Math.min(200, Math.round(elo.edge)));
-      predictFacts[0] = edge;
       baselineFacts[0] = edge;
-      const slider = predictFactSliders[0];
-      if (slider) {
-        slider.value = edge;
-        slider.dispatchEvent(new Event("input"));
+      // Autosaved slider work wins over the Elo baseline fill;
+      // baseline still drives Reset.
+      if (!restored) {
+        predictFacts[0] = edge;
+        const slider = predictFactSliders[0];
+        if (slider) {
+          slider.value = edge;
+          slider.dispatchEvent(new Event("input"));
+        }
       }
       eloState = (!elo.homeGames && !elo.awayGames)
         ? "unavailable"
@@ -215,15 +251,15 @@ export function createPredict({
   const predictFactsEl = doc.querySelector("#predict-facts");
   const predictWeightsEl = doc.querySelector("#predict-weights");
   PREDICT_FACTORS.forEach((f, i) =>
-  predictRow(predictFactsEl, f[0], defaultFacts[i], f[3], f[4], f[5], f[6],
-    (v) => { predictFacts[i] = v; updatePredict(); }, doc, directionFor(i),
+  predictRow(predictFactsEl, f[0], predictFacts[i], f[3], f[4], f[5], f[6],
+    (v) => { predictFacts[i] = v; autosave(); updatePredict(); }, doc, directionFor(i),
     "gameFacts"));
   const predictFactSliders =
     predictFactsEl?.querySelectorAll('input[type="range"]') ?? [];
   PREDICT_FACTORS.forEach((f, i) =>
-  predictRow(predictWeightsEl, f[0] + "Short", 1, 0, 3, 0.1,
+  predictRow(predictWeightsEl, f[0] + "Short", predictWeights[i], 0, 3, 0.1,
     (v) => v.toFixed(1) + "×",
-    (v) => { predictWeights[i] = v; updatePredict(); }, doc, null,
+    (v) => { predictWeights[i] = v; autosave(); updatePredict(); }, doc, null,
     "beliefWeights"));
 
   const predictWeightSliders =
@@ -408,6 +444,7 @@ export function createPredict({
     restore("#predict-market-draw", state.marketDraw);
     restore("#predict-spread", state.spread);
     restore("#predict-total", state.total);
+    autosave();
     updatePredict();
   }
   function rerender() {
@@ -424,6 +461,8 @@ export function createPredict({
   }
   function resetSliders() {
     hidePreview();
+    restored = null;
+    try { storage?.removeItem(autosaveKey); } catch { /* ignore */ }
     setPredictValues([...baselineFacts], PREDICT_FACTORS.map(() => 1));
     updatePredict();
   }
