@@ -20,8 +20,12 @@ cross-device sync and no history reconstructed from the chat
 window), graded with Brier against fair market once final, with
 Pregame and Live averages kept separate and a small-sample warning
 under 20 graded calls, in EN/ES.
-Game rooms keep a compact hierarchy (20px title, compact
-scoreboard, no footer) within WCAG AA floors. A greyscale footer
+Game rooms keep a compact hierarchy within WCAG AA floors: no
+redundant room title or footer — the scoreboard is the heading,
+team names carry their rankings, and presence sits small below
+it. The EN/ES toggle lives on the homepage only; the saved
+language (`betbuddy-lang`) applies on every page, and user chat
+messages are never translated. A greyscale footer
 on the homepage carries the
 tagline, the Socratic learning loop, and "Built by Eddie with Muse"
 in EN/ES.
@@ -541,7 +545,7 @@ Live lock: at kickoff pregame calls lock; new Predict posts are labeled Live cal
   date-bucket merge, admin endpoint, Buddy featured pick /
   window / cap / idempotency / opinion rotation / predict-math
   parity.
-- JS logic tests (`node --test tests/logic.test.mjs`, 64):
+- JS logic tests (`node --test tests/logic.test.mjs`, 65):
   featured scoring, Brier, predictProb facts/weights/weather
   (direct `predict-math.js` import), timeline render/quote/load
   (direct `timeline.js` import, fake DOM/fetch, malformed events,

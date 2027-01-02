@@ -32,7 +32,7 @@ test("post scenario, card renders, remix restores beliefs", async ({ page }) => 
   }
   const yourPct = await page.locator("#predict-you").textContent();
   // Team-labeled both sides: "Georgia Bulldogs x% · BYU Cougars y%".
-  expect(yourPct).toMatch(/Georgia Bulldogs [\d.]+% · BYU Cougars [\d.]+%/);
+  expect(yourPct).toMatch(/#1 Georgia Bulldogs [\d.]+% · #8 BYU Cougars [\d.]+%/);
   const homePct = yourPct.match(/Georgia Bulldogs ([\d.]+%)/)[1];
 
   await page.locator("#predict-post").click();
