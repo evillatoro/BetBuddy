@@ -131,6 +131,7 @@ test("chat page: scoreboard, timeline, and predict all render", async ({ page })
   await page.locator(".no-vig-tip summary").first().click();
   await expect(page.locator(".no-vig-tip").first())
     .toContainText(/vig/);
+  await page.locator(".no-vig-tip summary").first().click();
   // Implied score (home-away): spread -14 / total 54 auto-fill and
   // split to market 34-20; your 73.5% vs 86.3% fair pulls the same
   // total closer to 31-23, with the beginner spread/total tooltip.
@@ -145,6 +146,7 @@ test("chat page: scoreboard, timeline, and predict all render", async ({ page })
   await page.locator('#predict-score .no-vig-tip summary').click();
   await expect(page.locator('#predict-score .no-vig-tip'))
     .toContainText(/Spread = expected winning margin/);
+  await page.locator('#predict-score .no-vig-tip summary').click();
   await expect(page.locator("#predict-std")).toContainText("%");
   await expect(page.locator("#predict-you")).toContainText("%");
   await expect(page.locator("#predict-odds-source")).toContainText("Elo");
