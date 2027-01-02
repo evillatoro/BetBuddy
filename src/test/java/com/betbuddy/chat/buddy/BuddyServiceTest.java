@@ -126,7 +126,8 @@ class BuddyServiceTest {
         // Neutral site: rotation must skip home opinions.
         assertThat(scenario).doesNotContain(
                 "\"name\":\"Home advantage\",\"fact\":\"0\",\"weight\":2");
-        assertThat(scenario).contains("\"fairMarket\":75.7");
+        // -312/+253: raw home 75.7%, no-vig fair 72.8%.
+        assertThat(scenario).contains("\"fairMarket\":72.8");
         assertThat(scenario).contains("\"std\":");
         assertThat(scenario).contains("\"yScore\":");
         verify(messaging, times(2)).convertAndSend(
@@ -209,7 +210,9 @@ class BuddyServiceTest {
                 new GameOdds("401", "DK", "AWAY -3", 3.0, 54.0,
                         142, -170, null));
         assertThat(json).contains("\"home\":71");
-        assertThat(json).contains("\"fair\":\"-245\"");
+        // Like predict.js americanOdds: negative fair odds are a
+        // JSON number, positive are a "+153" string.
+        assertThat(json).contains("\"fair\":-245");
         assertThat(json).contains("\"fairMarket\":39.6");
         assertThat(json).contains("\"std\":73.5");
         assertThat(json).contains(
