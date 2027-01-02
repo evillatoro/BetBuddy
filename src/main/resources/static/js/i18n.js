@@ -342,6 +342,12 @@ export function initialLang() {
 
 export function applyI18n() {
   document.documentElement.lang = currentLang;
+  // Native date pickers take their format/calendar language from the
+  // input's own lang, not the page text -- without this the picker
+  // stayed in English while the rest of the UI was Spanish.
+  document.querySelectorAll('input[type="date"]').forEach((el) => {
+    el.lang = currentLang === "es" ? "es-ES" : "en-US";
+  });
   document.querySelectorAll("[data-i18n]").forEach((el) => {
     el.textContent = t(el.dataset.i18n);
   });
