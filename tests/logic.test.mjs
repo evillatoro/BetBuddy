@@ -1015,9 +1015,9 @@ test("team-labeled percentages both sides, EN/ES",()=>{
   assert.ok(predictSrc.includes('directionFor'));
   assert.ok(chat.includes("recapCall"));
 });
-test("beginner Predict glosses, reset, visible Remix EN/ES",()=>{
-  for(const key of ["predictGlossTitle","eloGloss","spreadGloss","oddsGloss","weightsGloss","resetSliders","remixButton"]){
-    assert.ok(chatHtml.includes(`data-i18n="${key}"`)||key==="remixButton",key);
+test("beginner Predict glosses, reset, tap-to-remix EN/ES",()=>{
+  for(const key of ["predictGlossTitle","eloGloss","spreadGloss","oddsGloss","weightsGloss","resetSliders"]){
+    assert.ok(chatHtml.includes(`data-i18n="${key}"`),key);
     assert.ok(I18N.en[key]?.length>0,key); assert.ok(I18N.es[key]?.length>0,key);
   }
   assert.ok(I18N.en.eloGloss.includes("team-strength"));
@@ -1026,15 +1026,28 @@ test("beginner Predict glosses, reset, visible Remix EN/ES",()=>{
   assert.ok(chatHtml.includes('id="predict-reset"'));
   assert.ok(predictSrc.includes("baselineFacts"));
   assert.ok(predictSrc.includes("resetSliders"));
-  // Visible Remix button on card fires onRemix once.
+  // No visible Remix button; tapping the card remixes.
   globalThis.document=document;
   let remixed=null;
   const card=scenarioCard(JSON.stringify({ht:"Wake",at:"Texas",home:42.5,fair:135,std:45,factors:[]}),
     "eddie",(data,user)=>{remixed=[data.home,user];});
-  const btn=card.children.find(c=>c.className==="scenario-remix");
-  assert.ok(btn); assert.equal(btn.textContent,"Remix this call");
-  btn.listeners.click({stopPropagation(){}});
+  assert.equal(card.children.find(c=>c.className==="scenario-remix"),undefined);
+  assert.ok(!("remixButton" in I18N.en)); assert.ok(!("remixButton" in I18N.es));
+  card.listeners.click();
   assert.deepEqual(remixed,[42.5,"eddie"]);
+});
+test("one-time room onboarding EN/ES",()=>{
+  assert.ok(/id="room-onboarding"[^>]*hidden/.test(chatHtml));
+  assert.ok(chatHtml.includes('id="room-onboard-dismiss"'));
+  for(const key of ["roomOnboardTitle","roomOnboardChat","roomOnboardTimeline","roomOnboardPredict","roomOnboardRemix"]){
+    assert.ok(chatHtml.includes(`data-i18n="${key}"`),key);
+    assert.ok(I18N.en[key]?.length>0,key); assert.ok(I18N.es[key]?.length>0,key);
+  }
+  assert.ok(I18N.en.roomOnboardRemix.includes("Tap any scenario card"));
+  assert.ok(I18N.en.roomOnboardPredict.includes("get graded"));
+  assert.ok(chat.includes('"betbuddy-room-onboarding-seen"'));
+  assert.ok(chat.includes("roomOnboardingEl.hidden = false"));
+  assert.ok(chat.includes("roomOnboardingEl.hidden = true"));
 });
 test("homepage onboarding explains BetBuddy EN/ES",()=>{
   assert.ok(indexHtml.includes('class="wordmark">BetBuddy</p>'));
