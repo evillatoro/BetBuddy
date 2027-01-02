@@ -21,6 +21,8 @@ const filterInput = document.querySelector("#filter");
 const message = document.querySelector("#message");
 const gamesSection = document.querySelector("#games");
 const retryButton = document.querySelector("#retry");
+const clearSearchButton = document.querySelector("#clear-search");
+const backToTodayButton = document.querySelector("#back-to-today");
 
 const ALIASES = { uga: "georgia", bama: "alabama", unc: "north carolina",
   barca: "barcelona" };
@@ -32,6 +34,25 @@ let searching = false;
 let browseGames = null;
 let searchSeq = 0;
 let searchTimer = null;
+
+// Dim the stale list while a search is in flight so intermediate
+// (locally filtered) results never read as final search results.
+let searchPending = false;
+function setSearchPending(pending) {
+    searchPending = pending;
+    gamesSection.classList.toggle("searching", pending);
+    gamesSection.setAttribute("aria-busy", String(pending));
+}
+
+// Reset affordances: clear-search only in a no-match empty state,
+// back-to-today whenever the picker is not on today (a far-future
+// date with no games must not be a dead end).
+function updateResetButtons(emptySearch = false) {
+    if (clearSearchButton) clearSearchButton.hidden = !emptySearch;
+    if (backToTodayButton) {
+        backToTodayButton.hidden = dateInput.value === todayAsInputValue();
+    }
+}
 
 const kickoffFormat = () => new Intl.DateTimeFormat(
     getLang() === "es" ? "es" : undefined, {
@@ -69,6 +90,7 @@ async function loadNextSchedule() {
         }
         const next = await response.json();
         dateInput.value = next.date;
+        updateResetButtons();
         allGames = next.games;
         renderGames();
         if (filterInput.value.trim().length >= 2) {
@@ -280,7 +302,10 @@ async function runSearch(quiet = false, freshBrowse = false) {
     if (!searching || freshBrowse) browseGames = allGames;
     searching = true;
     const seq = ++searchSeq;
-    if (!quiet) showMessage(() => t("searchingGames", { query }));
+    if (!quiet) {
+        setSearchPending(true);
+        showMessage(() => t("searchingGames", { query }));
+    }
     try {
         const params = new URLSearchParams({
             league: leagueSelect.value, q: query, date: todayAsInputValue(),
@@ -294,15 +319,19 @@ async function runSearch(quiet = false, freshBrowse = false) {
         const games = await response.json();
         if (seq !== searchSeq) return;
         allGames = games;
+        setSearchPending(false);
         renderGames();
     } catch (error) {
         if (seq === searchSeq && !quiet) {
+            setSearchPending(false);
+            updateResetButtons(true);
             showMessage(() => t("couldNotLoadGames", { error: error.message }), true);
         }
     }
 }
 
 function exitSearch() {
+    setSearchPending(false);
     if (!searching) { renderGames(); return; }
     searching = false;
     searchSeq++;
@@ -360,6 +389,9 @@ function renderGames() {
     }
     loadChatCounts();
 
+    if (searchPending) return;
+    updateResetButtons(games.length === 0
+        && filterInput.value.trim().length >= 2);
     if (searching) {
         const query = filterInput.value.trim();
         showMessage(() => games.length === 0
@@ -625,6 +657,7 @@ teamInput.addEventListener("keydown", (event) => {
   }
 });
 dateInput.addEventListener("change", () => {
+    updateResetButtons();
     if (searching) {
         searching = false;
         searchSeq++;
@@ -691,8 +724,40 @@ leagueSelect.addEventListener("change", () => {
 filterInput.addEventListener("input", () => {
     savePrefs();
     clearTimeout(searchTimer);
-    if (filterInput.value.trim().length < 2) { exitSearch(); return; }
+    const query = filterInput.value.trim();
+    if (query.length < 2) {
+        // Spaces-only looks empty but is not: normalize it away.
+        if (query.length === 0) filterInput.value = "";
+        exitSearch();
+        return;
+    }
+    // Enter the searching state now, not after the debounce, so a
+    // re-render in between cannot locally filter the browse list
+    // and present those intermediate matches as search results.
+    if (!searching) browseGames = allGames;
+    searching = true;
+    setSearchPending(true);
+    showMessage(() => t("searchingGames", { query }));
     searchTimer = setTimeout(() => runSearch(), 300);
+});
+
+clearSearchButton?.addEventListener("click", () => {
+    filterInput.value = "";
+    savePrefs();
+    exitSearch();
+    filterInput.focus();
+});
+
+backToTodayButton?.addEventListener("click", () => {
+    dateInput.value = todayAsInputValue();
+    filterInput.value = "";
+    searching = false;
+    searchSeq++;
+    browseGames = null;
+    setSearchPending(false);
+    updateResetButtons();
+    savePrefs();
+    loadSchedule();
 });
 
 function savePrefs() {

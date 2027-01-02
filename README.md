@@ -198,6 +198,11 @@ EN | ES toggle, and **multi-date team search** — type 2+ characters
 (name, abbreviation, or alias like `uga`/`bama`/`barca`,
 accent-insensitive) and it searches the next 30 days in the selected
 league, grouped by date; clearing restores the date browse. The
+search box is labeled "Searches the next 30 days" up front, the
+stale list dims (and ignores clicks) while a search is in flight so
+intermediate matches never read as final, a no-match empty state
+offers Clear search, and whenever the date picker is not on today a
+Back to today button resets it. The
 featured game (ranked matchup, comment heat, live, soon kickoff) is
 always pinned first, including in search. Each card's comment hint
 is emphasized so the room draws the eye: **purple bold** ("12
@@ -491,7 +496,7 @@ itself translates EN/ES like any other.
   date-bucket merge, admin endpoint, Buddy featured pick /
   window / cap / idempotency / opinion rotation / predict-math
   parity.
-- JS logic tests (`node --test tests/logic.test.mjs`, 53):
+- JS logic tests (`node --test tests/logic.test.mjs`, 55):
   featured scoring, Brier, predictProb facts/weights/weather
   (direct `predict-math.js` import), timeline render/quote/load
   (direct `timeline.js` import, fake DOM/fetch, malformed events,

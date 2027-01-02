@@ -237,6 +237,20 @@ test("search strings exist EN ES",()=>{
     assert.ok(t("noGamesMatchNext30",{query:"uga"},lang).includes("uga"));
   }
 });
+test("search honesty: scope label, dimming, reset buttons EN/ES",()=>{
+  for(const lang of ["en","es"]){
+    assert.ok(t("searchScope",{},lang).includes("30"),lang);
+    assert.ok(t("clearSearch",{},lang).length>0,lang);
+    assert.ok(t("backToToday",{},lang).length>0,lang);
+  }
+  assert.ok(indexHtml.includes('data-i18n="searchScope"'));
+  assert.ok(indexHtml.includes('id="clear-search"'));
+  assert.ok(indexHtml.includes('id="back-to-today"'));
+  assert.ok(indexHtml.includes("#games.searching"));
+  assert.ok(main.includes("setSearchPending(true)"));
+  assert.ok(main.includes("updateResetButtons"));
+  assert.ok(main.includes("todayAsInputValue()"));
+});
 
 const isPostponed=eval(`(${extract(main,"isPostponed")})`);
 const isPostponedOrCancelled=eval(`(${extract(chat,"isPostponedOrCancelled")})`);
