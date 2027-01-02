@@ -3,7 +3,7 @@
 // Language: localStorage "betbuddy-lang", else the browser language.
 export const I18N = {
   en: {
-    tagline: "Disagreement, made visible.",
+    tagline: "Your Buddy's got a call. Beat it.",
     language: "Language",
     league: "League",
     date: "Date",
@@ -163,7 +163,7 @@ export const I18N = {
     predictionPanel: "Prediction panel",
   },
   es: {
-    tagline: "El desacuerdo, hecho visible.",
+    tagline: "Tu Buddy ya hizo su llamada. Supérala.",
     language: "Idioma",
     league: "Liga",
     date: "Fecha",
