@@ -58,6 +58,13 @@
         #message { color: var(--muted); margin: 16px 0; }
         #message.error { color: var(--live); }
         #retry { margin: 0 0 16px; }
+        .search-hint { font-size: 12px; color: var(--muted); }
+        /* While a search is in flight the old list is stale: dim it
+           and block clicks so intermediate results never look final. */
+        #games.searching { opacity: 0.45; pointer-events: none; }
+        .reset-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+        .reset-actions button { background: transparent; border-color: var(--border);
+          color: var(--text); }
         .game, .game:visited {
           display: block;
           background: var(--card);
@@ -177,12 +184,17 @@
         <label id="search">
             <span data-i18n="filter">Search games</span>
             <input type="search" id="filter" placeholder="e.g. Georgia">
+            <span class="search-hint" data-i18n="searchScope">Searches the next 30 days</span>
         </label>
         
     </div>
 
     <p id="message" role="status"></p>
     <button type="button" id="retry" data-i18n="retry" hidden>Retry</button>
+    <div class="reset-actions">
+        <button type="button" id="clear-search" data-i18n="clearSearch" hidden>Clear search</button>
+        <button type="button" id="back-to-today" data-i18n="backToToday" hidden>Back to today</button>
+    </div>
     <section id="games" aria-live="polite"></section>
 </main>
 
