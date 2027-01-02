@@ -248,6 +248,11 @@
       #timeline-list .when { flex-basis: 62px; }
       #messages { min-height: 64px; margin-bottom: 8px; padding: 10px 12px; }
       .scenario-card { padding: 14px; }
+      /* Compact footer on phones: brand + credit only, so the
+         44px targets above never push the panels off-screen. */
+      .site-footer { padding: 4px 8px 0; margin-top: 4px; }
+      .site-footer .footer-tagline, .site-footer .footer-learn { display: none; }
+      .site-footer .footer-credit { margin-top: 2px; }
     }
     .new-messages-pill { min-height: 44px; position: absolute; left: 50%; transform: translateX(-50%);
     bottom: 5.5rem; z-index: 5; border: none; border-radius: 999px;
@@ -417,9 +422,9 @@
       <div><span data-i18n="yourModel">Your model</span><strong id="predict-you">–</strong>
         <small id="predict-you-odds"></small><div class="prob-bar" aria-hidden="true"><div id="bar-you" class="prob-fill yours"></div></div></div>
     </div>
-    <p id="predict-score" hidden><span data-i18n="impliedScore">Implied score</span>
+    <div id="predict-score" hidden><span data-i18n="impliedScore">Implied score</span>
       <details class="no-vig-tip"><summary aria-label="About implied score">?</summary><p data-i18n="impliedScoreTip">Spread = expected winning margin (negative = home favored). Total = expected combined points. The market score splits the total by the spread: -14 with a 54 total means 34–20. Yours keeps the same total and moves the margin with your % — a smaller home % means a closer score. Estimate only.</p></details>
-      <strong id="predict-score-line"></strong></p>
+      <strong id="predict-score-line"></strong></div>
     <p id="predict-verdict"></p>
     <button id="predict-post" type="button" data-i18n="postScenario">Post my scenario to chat</button>
   </section>
@@ -452,7 +457,7 @@
     <footer class="site-footer">
         <p class="footer-brand">BetBuddy</p>
         <p class="footer-tagline" data-i18n="tagline">Your Buddy's got a call. Beat it.</p>
-        <p data-i18n="footerLearn">Learn Socratic-style: predict, get graded, improve.</p>
+        <p class="footer-learn" data-i18n="footerLearn">Learn Socratic-style: predict, get graded, improve.</p>
         <p class="footer-credit" data-i18n="footerCredit">Built by Eddie with Muse</p>
     </footer>
 </main>
