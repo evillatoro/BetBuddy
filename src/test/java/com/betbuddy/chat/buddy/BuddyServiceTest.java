@@ -222,7 +222,10 @@ class BuddyServiceTest {
                 new double[]{1, 1, 2, 1, 1, 2},
                 0.71, 0.735, 0.396,
                 new GameOdds("401", "DK", "AWAY -3", 3.0, 54.0,
-                        142, -170, null));
+                        142, -170, null),
+                "Wake Forest Demon Deacons", "Texas Longhorns");
+        assertThat(json).contains("\"ht\":\"Wake Forest Demon Deacons\"");
+        assertThat(json).contains("\"at\":\"Texas Longhorns\"");
         assertThat(json).contains("\"home\":71");
         // Like predict.js americanOdds: negative fair odds are a
         // JSON number, positive are a "+153" string.

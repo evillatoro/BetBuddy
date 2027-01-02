@@ -412,6 +412,10 @@ beliefs:
 - Three numbers: fair market, standard model (all weights 1x, kept
   independent of the market so grading isn't circular), and your
   model — each with fair American odds and a plain-English verdict.
+  Every percentage names both teams ("Wake Forest 42.5% · Texas
+  57.5%") in Predict, scenario cards, verdict, and recap, and factor
+  sliders say which team they help — a bare home % at a neutral site
+  made a new user post the opposite belief (2027-01-02 QA).
 - **Fair (no-vig) market %**: raw implied %s for both teams add to
   more than 100% (the bookmaker's cut), so the market number is
   home raw ÷ total raw — Georgia -900/+600 shows 86.3% fair with

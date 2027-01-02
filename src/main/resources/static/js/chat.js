@@ -482,7 +482,12 @@ function renderRecap() {
     const row = document.createElement("div");
     const fmt = (v) => v == null || !Number.isFinite(v) ? "—" : v.toFixed(3);
     row.textContent =
-      `${sc.username}: ${t("recapYou")} ${fmt(brier(sc.home, outcome))}` +
+      `${sc.username}: ${t("recapCall", {
+          homeTeam: sc.ht || finalScore.homeTeam || t("home"),
+          awayTeam: sc.at || finalScore.awayTeam || t("away"),
+          home: sc.home,
+          away: Math.round((100 - Number(sc.home)) * 10) / 10 })}` +
+      ` · ${t("recapYou")} ${fmt(brier(sc.home, outcome))}` +
       ` · ${t("recapStandard")} ${fmt(brier(sc.std, outcome))}` +
       ` · ${t("recapMarket")} ${fmt(brier(sc.fairMarket ?? sc.market, outcome))}`;
     panel.append(row);
@@ -524,7 +529,9 @@ function renderMessage(message) {
   const body = document.createElement("div");
   if (text.startsWith(SCENARIO_PREFIX)) {
     body.append(scenarioCard(
-      text.slice(SCENARIO_PREFIX.length), message.username, remixScenario));
+      text.slice(SCENARIO_PREFIX.length), message.username, remixScenario,
+      { homeTeam: typeof lastScore !== "undefined" ? lastScore?.homeTeam : undefined,
+        awayTeam: typeof lastScore !== "undefined" ? lastScore?.awayTeam : undefined }));
   } else {
     body.textContent = text;
   }

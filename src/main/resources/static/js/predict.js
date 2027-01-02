@@ -2,7 +2,7 @@ import { t } from "./i18n.js";
 import { predictProb, americanOdds, impliedProb, noVigProb,
   impliedScore, yourImpliedScore, formatScore }
   from "./predict-math.js";
-import { SCENARIO_PREFIX } from "./scenario.js";
+import { SCENARIO_PREFIX, teamPercentages } from "./scenario.js";
 
 // Predict tab: facts x belief weights -> win probability, shown
 // three ways (fair/no-vig market, standard model, your model).
@@ -30,7 +30,7 @@ export const PREDICT_FACTORS = [
 
 
 export function predictRow(parent, labelKey, value, min, max, step, format, onInput,
-    doc = document) {
+    doc = document, directionFor = null) {
   if (!parent) return;
   const row = doc.createElement("div");
   row.className = "predict-row";
@@ -40,7 +40,10 @@ export function predictRow(parent, labelKey, value, min, max, step, format, onIn
   name.textContent = t(labelKey);
   const val = doc.createElement("b");
   val.textContent = format(value);
-  head.append(name, val);
+  const direction = doc.createElement("small");
+  direction.className = "factor-direction";
+  if (directionFor) direction.textContent = directionFor(value);
+  head.append(name, direction, val);
   const slider = doc.createElement("input");
   slider.type = "range";
   slider.min = min; slider.max = max; slider.step = step; slider.value = value;
@@ -48,6 +51,7 @@ export function predictRow(parent, labelKey, value, min, max, step, format, onIn
     const v = parseFloat(slider.value);
     if (!Number.isFinite(v)) return;
     val.textContent = format(v);
+    if (directionFor) direction.textContent = directionFor(v);
     onInput(v);
   });
   row.append(head, slider);
@@ -182,11 +186,25 @@ export function createPredict({
     }
   }
 
+  const teamNames = () => ({
+    homeTeam: doc.querySelector("#home-name")?.textContent || t("home"),
+    awayTeam: doc.querySelector("#away-name")?.textContent || t("away"),
+  });
+  // Slider direction in plain words: who does this fact help?
+  // Strength/rest/coaching/home: + helps home. Injuries: + hurts
+  // home. Weather pulls the % toward 50/50 either way.
+  const directionFor = (i) => (v) => {
+    const { homeTeam, awayTeam } = teamNames();
+    if (!v) return "";
+    if (i === 2) return t("pullsToFifty");
+    if (i === 3) return t("hurtsTeam", { team: homeTeam });
+    return t("helpsTeam", { team: v > 0 ? homeTeam : awayTeam });
+  };
   const predictFactsEl = doc.querySelector("#predict-facts");
   const predictWeightsEl = doc.querySelector("#predict-weights");
   PREDICT_FACTORS.forEach((f, i) =>
   predictRow(predictFactsEl, f[0], defaultFacts[i], f[3], f[4], f[5], f[6],
-    (v) => { predictFacts[i] = v; updatePredict(); }, doc));
+    (v) => { predictFacts[i] = v; updatePredict(); }, doc, directionFor(i)));
   const predictFactSliders =
     predictFactsEl?.querySelectorAll('input[type="range"]') ?? [];
   PREDICT_FACTORS.forEach((f, i) =>
@@ -209,6 +227,9 @@ export function createPredict({
         if (predictFactSliders[i]) predictFactSliders[i].value = fact;
         const factVal = predictFactSliders[i]?.closest(".predict-row")?.querySelector("b");
         if (factVal) factVal.textContent = factor[6](fact);
+        const dir = predictFactSliders[i]?.closest(".predict-row")
+          ?.querySelector(".factor-direction");
+        if (dir) dir.textContent = directionFor(i)(fact);
       }
       const w = Array.isArray(weights) && i >= weights.length
         ? 1 : parseFloat(weights?.[i]);
@@ -224,6 +245,11 @@ export function createPredict({
   function relabelPredictRows() {
     doc.querySelectorAll(".predict-row span[data-i18n]").forEach((el) => {
       el.textContent = t(el.dataset.i18n);
+    });
+    predictFactSliders.forEach((slider, i) => {
+      const dir = slider?.closest(".predict-row")
+        ?.querySelector(".factor-direction");
+      if (dir) dir.textContent = directionFor(i)(predictFacts[i]);
     });
   }
   let predictSummary = "";
@@ -243,14 +269,16 @@ export function createPredict({
     const market = noVigProb(marketOdds, awayOdds, drawOdds);
     const std = predictProb(predictFacts, [1, 1, 1, 1, 1]);
     const you = predictProb(predictFacts, predictWeights);
-    setText("#predict-mkt", market == null ? "–" : (market * 100).toFixed(1) + "%");
+    const { homeTeam, awayTeam } = teamNames();
+    const both = (p) => teamPercentages((p * 100).toFixed(1), homeTeam, awayTeam);
+    setText("#predict-mkt", market == null ? "–" : both(market));
     // Teach the gap: fair % up top, raw % small underneath.
     setText("#predict-mkt-raw", market == null ? ""
       : impliedProb(awayOdds) == null ? t("marketRawOnly")
-      : t("marketRaw", { pct: (rawMarket * 100).toFixed(1) }));
-    setText("#predict-std", (std * 100).toFixed(1) + "%");
+      : t("marketRaw", { team: homeTeam, pct: (rawMarket * 100).toFixed(1) }));
+    setText("#predict-std", both(std));
     setText("#predict-std-odds", t("fair", { odds: americanOdds(std) }));
-    setText("#predict-you", (you * 100).toFixed(1) + "%");
+    setText("#predict-you", both(you));
     setText("#predict-you-odds", t("fair", { odds: americanOdds(you) }));
     setWidth("#bar-mkt", market == null ? "0%" : (market * 100) + "%");
     setWidth("#bar-std", (std * 100) + "%");
@@ -263,8 +291,8 @@ export function createPredict({
       if (verdict) verdict.textContent = Math.abs(edge) < 0.5
       ? t("verdictAgree")
       : edge > 0
-      ? t("verdictUnderpriced", { points: edge.toFixed(1) })
-      : t("verdictOverpriced", { points: Math.abs(edge).toFixed(1) });
+      ? t("verdictUnderpriced", { team: homeTeam, points: edge.toFixed(1) })
+      : t("verdictOverpriced", { team: homeTeam, points: Math.abs(edge).toFixed(1) });
     }
     // Implied raw score, market vs yours (option B): one clean line
     // under the three numbers, hidden until a spread + total exist
@@ -277,9 +305,12 @@ export function createPredict({
     if (scoreEl) {
       scoreEl.hidden = !(marketScore && yourScore);
       if (marketScore && yourScore) {
+        const named = (s) => {
+          const [h, a] = formatScore(s, total).split("–");
+          return `${homeTeam} ${h}–${awayTeam} ${a}`;
+        };
         setText("#predict-score-line", t("impliedScoreLine", {
-          market: formatScore(marketScore, total),
-          yours: formatScore(yourScore, total),
+          market: named(marketScore), yours: named(yourScore),
         }));
       }
     }
@@ -289,6 +320,7 @@ export function createPredict({
     // `fairMarket` is the no-vig %; cards posted before no-vig
     // shipped hold the raw % under `market` and keep that label.
     predictSummary = SCENARIO_PREFIX + JSON.stringify({
+      ht: homeTeam, at: awayTeam,
       home: +(you * 100).toFixed(1),
       fair: americanOdds(you),
       fairMarket: market == null ? null : +(market * 100).toFixed(1),

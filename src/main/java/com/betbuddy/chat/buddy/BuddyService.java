@@ -147,7 +147,8 @@ public class BuddyService {
         Double fairMarket = odds == null ? null : BuddyMath.noVigProb(
                 odds.homeMoneyline(), odds.awayMoneyline(), odds.drawMoneyline());
         String scenario = SCENARIO_PREFIX + scenarioJson(
-                facts, weights, you, std, fairMarket, odds);
+                facts, weights, you, std, fairMarket, odds,
+                game.homeTeam(), game.awayTeam());
 
         postMessage(roomId, opinion.thesis(), now);
         postMessage(roomId, scenario, now.plusMillis(1));
@@ -385,7 +386,8 @@ public class BuddyService {
      */
     static String scenarioJson(double[] facts, double[] weights,
                                double you, double std,
-                               Double fairMarket, GameOdds odds) {
+                               Double fairMarket, GameOdds odds,
+                               String homeTeam, String awayTeam) {
         double[] yourScore = odds == null ? null : BuddyMath.yourImpliedScore(
                 odds.spread(), odds.overUnder(), you, fairMarket);
         double[] marketScore = odds == null ? null : BuddyMath.impliedScore(
@@ -394,7 +396,11 @@ public class BuddyService {
                 "Bad weather severity", "Key injuries", "Rest advantage",
                 "Coaching edge"};
         StringBuilder json = new StringBuilder("{");
-        json.append("\"home\":").append(pct(you));
+        // Team names ride along so every % on the card is labeled
+        // both sides, never a bare home % (new-user QA 2027-01-02).
+        json.append("\"ht\":\"").append(jsonEscape(homeTeam)).append("\"");
+        json.append(",\"at\":\"").append(jsonEscape(awayTeam)).append("\"");
+        json.append(",\"home\":").append(pct(you));
         json.append(",\"fair\":").append(BuddyMath.americanOddsJson(you));
         json.append(",\"fairMarket\":")
                 .append(fairMarket == null ? "null" : pct(fairMarket));
@@ -414,6 +420,11 @@ public class BuddyService {
                     .append('}');
         }
         return json.append("]}").toString();
+    }
+
+    private static String jsonEscape(String s) {
+        return s == null ? "" : s.replace("\\", "\\\\")
+                .replace("\"", "\\\"");
     }
 
     private static String pct(double p) {

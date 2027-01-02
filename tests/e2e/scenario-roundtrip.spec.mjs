@@ -31,7 +31,9 @@ test("post scenario, card renders, remix restores beliefs", async ({ page }) => 
     }, value);
   }
   const yourPct = await page.locator("#predict-you").textContent();
-  expect(yourPct).toMatch(/%$/);
+  // Team-labeled both sides: "Georgia Bulldogs x% · BYU Cougars y%".
+  expect(yourPct).toMatch(/Georgia Bulldogs [\d.]+% · BYU Cougars [\d.]+%/);
+  const homePct = yourPct.match(/Georgia Bulldogs ([\d.]+%)/)[1];
 
   await page.locator("#predict-post").click();
 
@@ -41,7 +43,8 @@ test("post scenario, card renders, remix restores beliefs", async ({ page }) => 
   await expect(cards).toHaveCount(2); // history card + just posted
   const mine = cards.last();
   await expect(mine.locator(".scenario-label")).toContainText("smoke-tester");
-  await expect(mine).toContainText(yourPct.replace("%", ""));
+  await expect(mine).toContainText("Georgia Bulldogs " + homePct);
+  await expect(mine).toContainText("BYU Cougars");
   await expect(mine).toContainText(/Coaching edge/);
 
   // Change beliefs, then remix my card: posted values come back.
@@ -56,7 +59,7 @@ test("post scenario, card renders, remix restores beliefs", async ({ page }) => 
   await expect(page.locator("#predict")).toBeVisible();
   await expect(coachingFact).toHaveValue("2");
   await expect(coachingWeight).toHaveValue("2");
-  await expect(page.locator("#predict-you")).toHaveText(yourPct);
+  await expect(page.locator("#predict-you")).toContainText("Georgia Bulldogs " + homePct);
 
   expect(errors).toEqual([]);
 });
@@ -71,7 +74,9 @@ test("final score grades posted scenarios in recap (Brier)", async ({ page }) =>
   const recap = page.locator("#recap");
   await expect(recap).toBeVisible();
   await expect(recap).toContainText("Postgame recap");
-  await expect(recap).toContainText("eddie: you 0.070");
+  await expect(recap).toContainText("call");
+  await expect(recap).toContainText("73.5%");
+  await expect(recap).toContainText("you 0.070");
   await expect(recap).toContainText("standard 0.070");
   await expect(recap).toContainText("0.019");
   // No predicting a finished game.
