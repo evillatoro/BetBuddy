@@ -181,7 +181,14 @@ in `localStorage`; the date deliberately does not.
 **Postponed/cancelled games** (`STATUS_POSTPONED`/`STATUS_CANCELED`)
 show an amber Postponed/Aplazado badge with the new kickoff (or
 "New date TBD"), group under their actual rescheduled date, are
-never featured or graded, and keep chat/Predict open.
+never featured or graded, and keep chat/Predict open. ESPN also
+files some postponed games under their original date with a plain
+scheduled status (Texas-Wake Forest, Jan 2027), so schedule reads
+fetch the neighbouring date buckets, dedupe by game id, keep only
+games kicking off on the requested date in the viewer's timezone
+(`tz` param), and flag games filed under an earlier date with a
+**Moved/Movido** badge and "Moved to {date}" — they appear only
+on their new date, never the original one.
 
 ## Per-game chatrooms (WebSocket/STOMP)
 
@@ -415,9 +422,10 @@ replay of final results, incremental refresh persisted in Postgres
 
 ## Testing
 
-- Java tests (`./mvnw test`, 49): ESPN parsing, controllers, chat,
-  history, Elo math, TTL cache, postponed status, admin endpoint.
-- JS logic tests (`node --test tests/logic.test.mjs`, 43):
+- Java tests (`./mvnw test`, 50): ESPN parsing, controllers, chat,
+  history, Elo math, TTL cache, postponed status, moved-game
+  date-bucket merge, admin endpoint.
+- JS logic tests (`node --test tests/logic.test.mjs`, 44):
   featured scoring, Brier, i18n dictionary parity, plain-word
   weights, postponed/grouping, chat-init regression, remix
   snapshot/"My scenario" restore, XSS-safe amber-bold remix
@@ -428,7 +436,8 @@ replay of final results, incremental refresh persisted in Postgres
   draw, raw fallback) and its EN/ES label/tooltip, implied-score
   math (spread/total split, belief-scaled margin, soccer
   decimals, missing-line guards) and its EN/ES label/tooltip/
-  scenario line, full-width scenario-card CSS.
+  scenario line, full-width scenario-card CSS, moved-game
+  badge EN/ES.
 - **E2E smoke (Playwright, `tests/e2e/`)**: real Chromium with
   mocked APIs — homepage games + featured pin, card click into
   chat with full history rendering, scenario card spanning the
