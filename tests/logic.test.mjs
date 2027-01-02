@@ -229,6 +229,14 @@ test("postponed game groups under actual kickoff day",()=>{
   assert.equal(groups.length,2);
   assert.deepEqual(groups[1][1].map(g=>g.id),["tex"]);
 });
+test("moved game badge strings and markup EN ES",()=>{
+  assert.equal(t("moved",{},"en"),"Moved");
+  assert.equal(t("moved",{},"es"),"Movido");
+  assert.ok(t("movedTo",{date:"Sat, Jan 2"},"en").includes("Sat, Jan 2"));
+  assert.ok(t("movedTo",{date:"sáb, 2 ene"},"es").includes("sáb, 2 ene"));
+  assert.ok(main.includes('game.moved ? "moved" : "postponed"'));
+  assert.ok(main.includes("tz: Intl.DateTimeFormat()"));
+});
 test("postponed strings EN ES",()=>{
   assert.equal(t("postponed",{},"en"),"Postponed");
   assert.equal(t("postponed",{},"es"),"Aplazado");

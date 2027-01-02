@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 
 @RestController
@@ -35,8 +36,21 @@ public class EspnDataController {
     public List<GameSchedule> schedule(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam(defaultValue = "90") int groups,
-            @RequestParam(defaultValue = "college-football") String league) {
-        return client.getGamesOn(League.fromId(league), date, groups);
+            @RequestParam(defaultValue = "college-football") String league,
+            // Browser timezone: kickoff-date filtering must match
+            // the viewer's calendar, not the server's (UTC).
+            @RequestParam(required = false) String tz) {
+        return client.getGamesOn(League.fromId(league), date, groups,
+                zone(tz));
+    }
+
+    static ZoneId zone(String tz) {
+        try {
+            return tz == null || tz.isBlank()
+                    ? ZoneId.of("America/New_York") : ZoneId.of(tz);
+        } catch (RuntimeException e) {
+            return ZoneId.of("America/New_York");
+        }
     }
 
     /**
@@ -55,9 +69,11 @@ public class EspnDataController {
             // 7pm ET LocalDate.now() is already tomorrow and tonight's
             // games would be skipped.
             @RequestParam(required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required = false) String tz) {
         LocalDate from = date != null ? date : LocalDate.now();
-        return client.getNextGames(League.fromId(league), from, groups, 30);
+        return client.getNextGames(League.fromId(league), from, groups, 30,
+                zone(tz));
     }
 
     /**

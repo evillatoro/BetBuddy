@@ -59,6 +59,7 @@ async function loadNextSchedule() {
             groups: groupsSelect.value,
             // Browser-local date: server is UTC and would skip tonight.
             date: todayAsInputValue(),
+            tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
         });
         const response = await fetch(`${API_BASE}/api/espn-data/schedule/next?${params}`);
         if (!response.ok) {
@@ -144,7 +145,7 @@ async function loadSchedule(quiet = false) {
     }
 
     try {
-        const params = new URLSearchParams({ date, groups: groupsSelect.value, league: leagueSelect.value });
+        const params = new URLSearchParams({ date, groups: groupsSelect.value, league: leagueSelect.value, tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
         const response = await fetch(`${API_BASE}/api/espn-data/schedule?${params}`);
         if (!response.ok) {
             throw new Error(t("scheduleFailed", { status: response.status }));
@@ -396,7 +397,7 @@ function gameCard(game) {
     card.href = `chat.html?${chatParams}`;
     if (gamePhase(game) === 0) card.classList.add("live");
     if (gamePhase(game) === 2) card.classList.add("final");
-    if (isPostponed(game)) card.classList.add("postponed");
+    if (isPostponed(game) || game.moved) card.classList.add("postponed");
 
     const matchup = document.createElement("div");
     matchup.className = "matchup";
@@ -431,10 +432,12 @@ function gameCard(game) {
         badge.textContent = t("live");
         logos.append(badge);
     }
-    if (isPostponed(game)) {
+    if (isPostponed(game) || game.moved) {
         const badge = document.createElement("span");
         badge.className = "postponed-badge";
-        badge.textContent = t("postponed");
+        // "Moved" tells fans plainly the game changed dates, even
+        // when ESPN never marks it postponed.
+        badge.textContent = t(game.moved ? "moved" : "postponed");
         logos.append(badge);
     }
     card.append(logos, matchup);
@@ -443,10 +446,10 @@ function gameCard(game) {
     meta.className = "meta";
 
     const parts = [];
-    if (isPostponed(game)) {
+    if (isPostponed(game) || game.moved) {
         // kickoff is the rescheduled time when ESPN provides one.
         parts.push(game.kickoff
-            ? t("postponedNewKickoff",
+            ? t("movedTo",
                 { date: kickoffFormat().format(new Date(game.kickoff)) })
             : t("postponedTbd"));
     } else if (game.kickoff) {
@@ -463,7 +466,8 @@ function gameCard(game) {
     // ESPN status for upcoming games is just the kickoff time
     // again, so show a countdown instead of duplicating it.
     const phase = gamePhase(game);
-    let statusText = isPostponed(game) ? "" : translateStatus(game.status);
+    let statusText = (isPostponed(game) || game.moved) && phase !== 1
+        ? "" : translateStatus(game.status);
     if (phase === 1 && game.kickoff) {
         const mins = Math.round((new Date(game.kickoff) - Date.now()) / 60000);
         if (mins > 0 && mins < 1440) {

@@ -13,6 +13,7 @@ import org.springframework.web.client.RestClient;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -87,15 +88,96 @@ public class EspnClient {
     }
 
     public List<GameSchedule> getGamesOn(League league, LocalDate date, int groups) {
+        return getGamesOn(league, date, groups, ZoneId.of("America/New_York"));
+    }
+
+    /**
+     * Games whose kickoff falls on {@code date} in {@code zone}.
+     * ESPN files a postponed game under its ORIGINAL date even
+     * after kickoff moves (Texas-Wake Forest stayed in the Jan 1
+     * bucket with a Jan 2 kickoff and a plain scheduled status),
+     * so fetch the neighbouring buckets too, dedupe by id, keep
+     * only games kicking off on the requested local date, and
+     * flag games ESPN filed under an earlier date as moved.
+     * Neighbour fetches hit the TTL cache, so repeat views of
+     * adjacent days reuse them.
+     */
+    public List<GameSchedule> getGamesOn(League league, LocalDate date,
+                                         int groups, ZoneId zone) {
         if (league == League.COLLEGE_FOOTBALL && groups == GROUP_DIVISION_I) {
             Map<String, GameSchedule> gamesById = new LinkedHashMap<>();
-            getGamesOn(league, date, GROUP_FBS).forEach(g -> gamesById.putIfAbsent(g.id(), g));
-            getGamesOn(league, date, GROUP_FCS).forEach(g -> gamesById.putIfAbsent(g.id(), g));
+            getGamesOn(league, date, GROUP_FBS, zone)
+                    .forEach(g -> gamesById.putIfAbsent(g.id(), g));
+            getGamesOn(league, date, GROUP_FCS, zone)
+                    .forEach(g -> gamesById.putIfAbsent(g.id(), g));
             return gamesById.values().stream()
                     .sorted(Comparator.comparing(GameSchedule::kickoff,
                             Comparator.nullsLast(Comparator.naturalOrder())))
                     .toList();
         }
+        Map<LocalDate, List<GameSchedule>> buckets = new LinkedHashMap<>();
+        for (int offset = -1; offset <= 1; offset++) {
+            LocalDate bucket = date.plusDays(offset);
+            buckets.put(bucket, fetchBucket(league, bucket, groups));
+        }
+        return mergeBuckets(buckets, date, zone);
+    }
+
+    /**
+     * Dedupe neighbouring ESPN date buckets and keep the games
+     * kicking off on {@code date} in {@code zone}. A game ESPN
+     * filed under an earlier bucket whose kickoff is on/after
+     * {@code date} at a normal hour was moved (postponed); the
+     * 6am guard avoids flagging late-night games that merely
+     * cross midnight in the viewer's zone. Games with no kickoff
+     * (postponed, date TBD) stay on their bucket date.
+     */
+    static List<GameSchedule> mergeBuckets(
+            Map<LocalDate, List<GameSchedule>> buckets,
+            LocalDate date, ZoneId zone) {
+        Map<String, GameSchedule> gamesById = new LinkedHashMap<>();
+        buckets.forEach((bucket, games) -> games.forEach(game -> {
+            boolean onDate = game.kickoff() == null
+                    ? bucket.equals(date)
+                    : LocalDate.ofInstant(game.kickoff(), zone).equals(date);
+            if (!onDate) {
+                return;
+            }
+            boolean moved = game.kickoff() != null
+                    && bucket.isBefore(LocalDate.ofInstant(game.kickoff(), zone))
+                    && game.kickoff().atZone(zone).getHour() >= 6
+                    && !isFinalOrLive(game.status());
+            GameSchedule kept = moved && !game.moved()
+                    ? withMoved(game) : game;
+            // Prefer the moved-flagged copy if buckets disagree.
+            gamesById.merge(game.id(), kept,
+                    (a, b) -> a.moved() ? a : b);
+        }));
+        return gamesById.values().stream()
+                .sorted(Comparator.comparing(GameSchedule::kickoff,
+                        Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+    }
+
+    private static boolean isFinalOrLive(String status) {
+        if (status == null) return false;
+        String s = status.toLowerCase(Locale.ROOT);
+        return s.contains("final") || s.contains("quarter")
+                || s.contains("half") || s.contains("overtime");
+    }
+
+    private static GameSchedule withMoved(GameSchedule g) {
+        return new GameSchedule(g.id(), g.name(), g.shortName(),
+                g.kickoff(), g.status(), g.homeTeam(), g.awayTeam(),
+                g.homeScore(), g.awayScore(), g.venue(), g.city(),
+                g.state(), g.neutralSite(), g.homeLogo(), g.awayLogo(),
+                g.homeColor(), g.awayColor(), g.homeRank(), g.awayRank(),
+                g.homeAbbr(), g.awayAbbr(), true);
+    }
+
+    /** One raw ESPN date bucket, unfiltered. */
+    private List<GameSchedule> fetchBucket(League league, LocalDate date,
+                                           int groups) {
         String url = league.path() + "/scoreboard?dates="
                 + date.format(DateTimeFormatter.BASIC_ISO_DATE)
                 + "&limit=400&groups=" + groups;
@@ -172,9 +254,15 @@ public class EspnClient {
      * Each empty day costs one ESPN request, so keep maxDays modest.
      */
     public NextGames getNextGames(League league, LocalDate from, int groups, int maxDays) {
+        return getNextGames(league, from, groups, maxDays,
+                ZoneId.of("America/New_York"));
+    }
+
+    public NextGames getNextGames(League league, LocalDate from, int groups,
+                                  int maxDays, ZoneId zone) {
         for (int i = 0; i <= maxDays; i++) {
             LocalDate date = from.plusDays(i);
-            List<GameSchedule> games = getGamesOn(league, date, groups);
+            List<GameSchedule> games = getGamesOn(league, date, groups, zone);
             if (!games.isEmpty()) {
                 return new NextGames(date, games);
             }
