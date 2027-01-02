@@ -412,6 +412,11 @@ export function createPredict({
     previewSummary = null;
     const panel = doc.querySelector("#post-preview");
     if (panel) panel.hidden = true;
+    const cardHost = doc.querySelector("#preview-card");
+    if (cardHost) {
+      if (typeof cardHost.replaceChildren === "function") cardHost.replaceChildren();
+      else cardHost.children = [];
+    }
   }
   function showPreview() {
     previewSummary = predictSummary;
