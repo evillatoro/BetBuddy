@@ -4,7 +4,9 @@ package com.betbuddy.chat.buddy;
  * Server-side mirror of js/predict-math.js, so Buddy's posted
  * scenario prices beliefs exactly like the Predict tab does.
  * Coefficients must stay in sync with predictProb there:
- * elo = edge*w0 + homePts*25*w1 - injuries*18*w3 + rest*6*w4,
+ * elo = edge*w0 + homePts*25*w1 - injuries*18*w3 + rest*6*w4
+ * + coaching*20*w5 (index 5 appended; old 5-factor arrays
+ * still work, missing coaching counts as 0 / weight 1),
  * p = 1 / (1 + 10^(-elo/400)), weather pulls p toward 50%.
  * Parity is pinned by BuddyServiceTest against values computed
  * from the JS formulas.
@@ -15,14 +17,26 @@ public final class BuddyMath {
     }
 
     public static double predictProb(double[] facts, double[] w) {
-        double elo = facts[0] * w[0]
-                + facts[1] * 25 * w[1]
-                - facts[3] * 18 * w[3]
-                + facts[4] * 6 * w[4];
+        double elo = fact(facts, 0) * weight(w, 0)
+                + fact(facts, 1) * 25 * weight(w, 1)
+                - fact(facts, 3) * 18 * weight(w, 3)
+                + fact(facts, 4) * 6 * weight(w, 4)
+                + fact(facts, 5) * 20 * weight(w, 5);
         double p = 1 / (1 + Math.pow(10, -elo / 400));
-        double weatherPull = Math.min(Math.max(facts[2] * w[2] / 40, 0), 0.45);
+        double weatherPull = Math.min(
+                Math.max(fact(facts, 2) * weight(w, 2) / 40, 0), 0.45);
         p = p + (0.5 - p) * weatherPull;
         return Double.isFinite(p) ? Math.min(1, Math.max(0, p)) : 0.5;
+    }
+
+    private static double fact(double[] facts, int i) {
+        return facts != null && i < facts.length
+                && Double.isFinite(facts[i]) ? facts[i] : 0;
+    }
+
+    private static double weight(double[] w, int i) {
+        return w != null && i < w.length
+                && Double.isFinite(w[i]) ? w[i] : 1;
     }
 
     /**

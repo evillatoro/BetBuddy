@@ -399,7 +399,11 @@ Each game chat has a **Predict tab**. No betting — it prices your
 beliefs:
 
 - **Game facts** (team strength/Elo edge, home advantage, weather,
-  injuries, rest) × **your belief weights** (1x = market-standard).
+  injuries, rest, coaching edge -3..+3 pts at ~20 Elo/pt, home
+  perspective) × **your belief weights** (1x = market-standard).
+  Neutral-site games (bowls/playoffs) default home advantage to 0.
+  Coaching is factor index 5, appended so older 5-factor scenarios
+  still remix (coaching resets to 0 / 1x).
 - Three numbers: fair market, standard model (all weights 1x, kept
   independent of the market so grading isn't circular), and your
   model — each with fair American odds and a plain-English verdict.
@@ -455,9 +459,11 @@ One clearly-labeled AI student, **Buddy (AI)**, posts its own
 scenario in the featured game room ~2h before kickoff so the room
 never opens empty. Personality: standard model + one rotating
 plain-words opinion per game (home advantage / injuries / rest /
-weather / team strength), stated humbly in a thesis message
+weather / coaching / team strength), stated humbly in a thesis
+message
 ("Remix my scenario if you disagree — I get graded too").
-Weather/injuries/rest facts are Buddy's stated guesses until those
+Weather/injuries/rest/coaching facts are Buddy's stated guesses
+until those
 feeds auto-fill. The scenario is an ordinary chat message, so it
 renders, remixes, and is graded in the postgame recap like
 everyone. Snapshot rule: Buddy posts once per game and never

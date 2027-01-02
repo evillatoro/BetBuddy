@@ -420,6 +420,15 @@ test("predictProb from predict-math: facts, weights, weather, malformed",()=>{
   const calm=predictProb([400,0,0,0,0],[1,1,1,1,1]);
   const storm=predictProb([400,0,18,0,0],[1,1,1,1,1]);
   assert.ok(storm<calm && storm>0.5);
+  // Coaching edge: +1 pt at 1x = +20 Elo; -2 pts at 2x = -80.
+  // Values pinned for BuddyMath parity in BuddyServiceTest.
+  assert.ok(Math.abs(predictProb([0,0,0,0,0,1],[1,1,1,1,1,1])
+    -0.5287505638922686)<1e-12);
+  assert.ok(Math.abs(predictProb([0,0,0,0,0,-2],[1,1,1,1,1,2])
+    -0.3868631798468569)<1e-12);
+  // Old 5-factor arrays still work: coaching defaults to 0.
+  assert.equal(predictProb([115,2.5,0,0,0],[1,1,1,1,1]),
+    predictProb([115,2.5,0,0,0,0],[1,1,1,1,1,1]));
   // Malformed facts/weights degrade to standard, never NaN.
   assert.equal(predictProb(null,null),0.5);
   assert.equal(predictProb([NaN],["x"]),0.5);
@@ -867,20 +876,23 @@ test("createPredict getState/setState round-trip + summary payload",()=>{
   const predict=createPredict({gameId:"1",league:"college-football",doc,
     onPost:(summary)=>posted.push(summary),
     fetchFn:async()=>({ok:false})});
-  // Sliders built: 5 facts + 5 weights.
+  // Sliders built: 6 facts + 6 weights (coaching appended).
   assert.equal(elements["#predict-facts"].querySelectorAll(
-    'input[type="range"]').length,5);
+    'input[type="range"]').length,6);
   assert.equal(elements["#predict-weights"].querySelectorAll(
-    'input[type="range"]').length,5);
+    'input[type="range"]').length,6);
   // Full snapshot in, identical state back out.
-  const state={facts:[115,2.5,0,0,0],weights:[1,2,0.5,1,1],
+  const state={facts:[115,2.5,0,0,0,-1.5],weights:[1,2,0.5,1,1,2],
     market:"-900",marketAway:"600",marketDraw:"",spread:"-14",total:"54"};
   predict.setState(state);
   assert.deepEqual(predict.getState(),state);
   // Partial setState (remix) leaves market inputs untouched.
+  // An old 5-factor scenario resets coaching to 0 / 1x instead
+  // of keeping the snapshot's -1.5 / 2x.
   predict.setState({facts:[80,2.5,5,0,0],weights:[1,1,1,1,1]});
   assert.equal(predict.getState().market,"-900");
-  assert.deepEqual(predict.getState().facts,[80,2.5,5,0,0]);
+  assert.deepEqual(predict.getState().facts,[80,2.5,5,0,0,0]);
+  assert.deepEqual(predict.getState().weights,[1,1,1,1,1,1]);
   // Malformed state is a no-op, never a throw.
   assert.doesNotThrow(()=>predict.setState(null));
   assert.doesNotThrow(()=>predict.setState({facts:"x",weights:[NaN]}));
@@ -892,11 +904,24 @@ test("createPredict getState/setState round-trip + summary payload",()=>{
   assert.equal(payload.fairMarket,86.3);
   assert.deepEqual(payload.mScore,[34,20]);
   assert.ok(Array.isArray(payload.yScore));
-  assert.equal(payload.factors.length,5);
+  assert.equal(payload.factors.length,6);
   assert.equal(payload.factors[1].weight,2);
+  assert.deepEqual(payload.factors[5],
+    {name:"Coaching edge",fact:-1.5,weight:2});
   // Post button fires onPost with the current summary.
   elements["#predict-post"].listeners.click();
   assert.deepEqual(posted,[summary]);
+  // Neutral site: home advantage defaults to 0, not 2.5.
+  const neutralEls={};
+  for(const sel of Object.keys(elements)) neutralEls[sel]=makeEl("div");
+  const neutralPredict=createPredict({gameId:"2",
+    league:"college-football",neutralSite:true,
+    doc:{querySelector:(s)=>neutralEls[s]??null,
+      querySelectorAll:()=>[],createElement:makeEl},
+    onPost:()=>{},fetchFn:async()=>({ok:false})});
+  assert.equal(neutralPredict.getState().facts[1],0);
+  assert.ok(main.includes('chatParams.set("neutral", "1")'));
+  assert.ok(chat.includes('neutralSite: params.get("neutral") === "1"'));
   // chat.js wires the module; no inline Predict logic remains.
   assert.ok(chat.includes('from "./predict.js"'));
   assert.ok(!chat.includes("function updatePredict("));

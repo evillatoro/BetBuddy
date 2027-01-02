@@ -25,6 +25,7 @@ export const PREDICT_FACTORS = [
   ["factorWeather", "Bad weather severity", 0, 0, 10, 1, (v) => v + "/10"],
   ["factorInjuries", "Key injuries", 0, 0, 5, 1, (v) => v],
   ["factorRest", "Rest advantage", 0, -7, 7, 1, (v) => v],
+  ["factorCoaching", "Coaching edge", 0, -3, 3, 0.5, (v) => v],
 ];
 
 
@@ -55,11 +56,16 @@ export function predictRow(parent, labelKey, value, min, max, step, format, onIn
 
 
 export function createPredict({
-  gameId, league, apiBase = "/api/espn-data",
+  gameId, league, apiBase = "/api/espn-data", neutralSite = false,
   doc = document, onPost,
   fetchFn = (...args) => fetch(...args),
 }) {
-  const predictFacts = PREDICT_FACTORS.map((f) => f[2]);
+  // Neutral site (bowls/playoffs): nobody is hosting, so home
+  // advantage defaults to 0 instead of 2.5. Buddy already did
+  // this server-side; the homepage passes neutralSite through.
+  const defaultFacts = PREDICT_FACTORS.map((f) => f[2]);
+  if (neutralSite) defaultFacts[1] = 0;
+  const predictFacts = [...defaultFacts];
   const predictWeights = PREDICT_FACTORS.map(() => 1);
 
   let oddsLoaded = false;
@@ -179,7 +185,7 @@ export function createPredict({
   const predictFactsEl = doc.querySelector("#predict-facts");
   const predictWeightsEl = doc.querySelector("#predict-weights");
   PREDICT_FACTORS.forEach((f, i) =>
-  predictRow(predictFactsEl, f[0], f[2], f[3], f[4], f[5], f[6],
+  predictRow(predictFactsEl, f[0], defaultFacts[i], f[3], f[4], f[5], f[6],
     (v) => { predictFacts[i] = v; updatePredict(); }, doc));
   const predictFactSliders =
     predictFactsEl?.querySelectorAll('input[type="range"]') ?? [];
@@ -193,14 +199,19 @@ export function createPredict({
 
   function setPredictValues(facts, weights) {
     PREDICT_FACTORS.forEach((factor, i) => {
-      const fact = parseFloat(facts?.[i]);
+      // Remixing an old 5-factor scenario: factors it never had
+      // (coaching) reset to defaults instead of keeping whatever
+      // the sliders happened to hold.
+      const fact = Array.isArray(facts) && i >= facts.length
+        ? defaultFacts[i] : parseFloat(facts?.[i]);
       if (!Number.isNaN(fact)) {
         predictFacts[i] = fact;
         if (predictFactSliders[i]) predictFactSliders[i].value = fact;
         const factVal = predictFactSliders[i]?.closest(".predict-row")?.querySelector("b");
         if (factVal) factVal.textContent = factor[6](fact);
       }
-      const w = parseFloat(weights?.[i]);
+      const w = Array.isArray(weights) && i >= weights.length
+        ? 1 : parseFloat(weights?.[i]);
       if (!Number.isNaN(w)) {
         predictWeights[i] = w;
         if (predictWeightSliders[i]) predictWeightSliders[i].value = w;
