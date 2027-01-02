@@ -119,6 +119,17 @@
   .game.featured { box-shadow: 0 2px 14px rgba(180,83,9,.35); }
   .date-heading { font-size: 15px; color: var(--muted); margin: 18px 0 8px;
     text-transform: capitalize; }
+  .wordmark { font-size: 15px; font-weight: 800; letter-spacing: 0.04em;
+    text-transform: uppercase; color: var(--yours); margin: 0 0 2px; }
+  .how-it-works { background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px 16px; margin: 4px 0 18px; }
+  .how-it-works p { margin: 0 0 10px; color: var(--text); }
+  .how-steps { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0;
+    padding-left: 20px; color: var(--muted); }
+  .how-steps strong { color: var(--text); }
+  .featured-note { margin: 10px 0 0 !important; color: var(--muted) !important;
+    font-size: 14px; }
+  .featured-note strong { color: var(--featured); }
 </style>
 </head>
 <body>
@@ -127,6 +138,7 @@
     <p class="splash-tagline" data-i18n="tagline">Your Buddy's got a call. Beat it.</p>
 </div>
 <main>
+    <p class="wordmark">BetBuddy</p>
     <div class="page-header">
         <h1 id="heading">College Football Schedule</h1>
         <div class="lang-toggle" role="group" data-i18n-aria="language" aria-label="Language">
@@ -134,6 +146,16 @@
             <button type="button" data-lang="es" aria-pressed="false">ES</button>
         </div>
     </div>
+
+    <section class="how-it-works" data-i18n-aria="howItWorksLabel" aria-label="How BetBuddy works">
+        <p data-i18n="howItWorksIntro">Learn to predict games with friends — no betting, just your call against the market and your Buddy.</p>
+        <ol class="how-steps">
+            <li><strong data-i18n="howStepPick">Pick a game</strong></li>
+            <li><strong data-i18n="howStepCall">Make your call</strong></li>
+            <li><strong data-i18n="howStepGraded">Get graded</strong></li>
+        </ol>
+        <p class="featured-note"><strong data-i18n="featured">Featured</strong> <span data-i18n="featuredNote">is the game to watch — ranked teams, live action, or the room fans are talking in. Buddy posts its call there before kickoff.</span></p>
+    </section>
 
     <div class="controls">
         <label>
