@@ -24,4 +24,12 @@ public interface ChatMessageRepository extends JpaRepository<StoredChatMessage, 
     /** Retention cleanup; returns how many rows were deleted. */
     @Modifying
     long deleteByCreatedAtBefore(Instant cutoff);
+
+    /** Buddy idempotency: has Buddy already posted a scenario here? */
+    boolean existsByGameIdAndUsernameAndTextStartingWith(
+            String gameId, String username, String textPrefix);
+
+    /** Buddy daily-cap counting: its scenario posts since a cutoff. */
+    List<StoredChatMessage> findByUsernameAndTextStartingWithAndCreatedAtAfter(
+            String username, String textPrefix, Instant after);
 }
