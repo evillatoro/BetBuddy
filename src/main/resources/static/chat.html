@@ -233,6 +233,11 @@
        and composer all fit the initial screen without scrolling. */
     @media (max-width: 600px) {
       main { padding: 10px 12px 10px; overflow: hidden; }
+      /* Panels absorb the squeeze (44px targets + onboarding
+         banner) instead of pushing composer/footer off-screen. */
+      #messages, #predict, #timeline { min-height: 0; }
+      .page-header, #scoreboard, .tabs, .room-onboarding,
+      form, .site-footer { flex: none; }
       h1 { font-size: 19px; margin: 4px 0 2px; }
       #status { margin: 0 0 8px; font-size: 14px; }
       #scoreboard { padding: 8px 12px; margin-bottom: 8px; }
