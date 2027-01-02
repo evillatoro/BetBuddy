@@ -1186,3 +1186,63 @@ test("live emphasis: filled pill, grouped clock, big score EN/ES",()=>{
   assert.ok(I18N.en.live.includes("LIVE")); assert.ok(I18N.es.live.includes("EN VIVO"));
   assert.ok(indexHtml.includes("prefers-reduced-motion: reduce"));
 });
+test("splash once per session + slider autosave per game",()=>{
+  // Splash: sessionStorage gate in index (no flash on return home)
+  // and main.js, so it shows on first load of a tab session only.
+  assert.ok(indexHtml.includes("betbuddy-splash-seen"));
+  assert.ok(indexHtml.includes("sessionStorage"));
+  assert.ok(main.includes("betbuddy-splash-seen"));
+  assert.ok(I18N.en.autosavedSliders?.length>0);
+  assert.ok(I18N.es.autosavedSliders?.length>0);
+  assert.ok(chatHtml.includes('data-i18n="autosavedSliders"'));
+  // Autosave: fake storage + fake DOM, change sliders, recreate
+  // Predict for same game -> restored; other game -> defaults;
+  // reset clears the saved state.
+  const store=new Map();
+  const storage={getItem:(k)=>store.get(k)??null,
+    setItem:(k,v)=>store.set(k,String(v)),
+    removeItem:(k)=>store.delete(k)};
+  const makeEl=(tag)=>({tagName:tag.toUpperCase(),children:[],dataset:{},
+    style:{},className:"",textContent:"",value:"",hidden:false,listeners:{},
+    append(...kids){for(const k of kids){k.parent=this;this.children.push(k);}},
+    replaceChildren(...kids){this.children=[];this.append(...kids);},
+    addEventListener(type,fn){this.listeners[type]=fn;},
+    attrs:{},setAttribute(k,v){this.attrs[k]=v;},
+    querySelector(sel){const want=sel.toUpperCase();
+      for(const c of this.children){
+        if(c.tagName===want) return c;
+        const hit=c.querySelector?.(sel); if(hit) return hit;}
+      return null;},
+    querySelectorAll(sel){const out=[];
+      const walk=(el)=>{for(const c of el.children){
+        if(sel.includes("range")&&c.tagName==="INPUT"&&c.type==="range")
+          out.push(c);
+        walk(c);}};
+      walk(this); return out;},
+    closest(){return this.parent?.parent??null;}});
+  const build=(gameId)=>{
+    const elements={};
+    for(const sel of ["#predict-facts","#predict-weights","#predict-market",
+        "#predict-market-away","#predict-market-draw","#predict-spread",
+        "#predict-total","#predict-reset","#home-name","#away-name"])
+      elements[sel]=makeEl("div");
+    elements["#predict-market"].value="-110";
+    elements["#predict-market-away"].value="-110";
+    const doc={querySelector:(s)=>elements[s]??null,
+      querySelectorAll:()=>[],createElement:makeEl};
+    const predict=createPredict({gameId,league:"college-football",doc,
+      storage,onPost:()=>{},fetchFn:async()=>({ok:false})});
+    return {predict,elements};
+  };
+  const first=build("401874321");
+  first.predict.setState({facts:[10,0,0,0,2,-3],
+    weights:[1,1,1,1,1,2]});
+  assert.ok([...store.keys()].some((k)=>k.includes("401874321")));
+  const restored=build("401874321");
+  assert.deepEqual(restored.predict.getState().facts,[10,0,0,0,2,-3]);
+  assert.deepEqual(restored.predict.getState().weights,[1,1,1,1,1,2]);
+  const other=build("999");
+  assert.deepEqual(other.predict.getState().facts,[0,2.5,0,0,0,0]);
+  restored.elements["#predict-reset"].listeners.click();
+  assert.equal([...store.keys()].some((k)=>k.includes("401874321")),false);
+});
