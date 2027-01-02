@@ -116,8 +116,8 @@ test("chat page: scoreboard, timeline, and predict all render", async ({ page })
   // market odds + Elo auto-filled from the mocked endpoints.
   await page.locator("#tab-predict").click();
   await expect(page.locator("#predict")).toBeVisible();
-  await expect(page.locator('#predict-facts input[type="range"]')).toHaveCount(5);
-  await expect(page.locator('#predict-weights input[type="range"]')).toHaveCount(5);
+  await expect(page.locator('#predict-facts input[type="range"]')).toHaveCount(6);
+  await expect(page.locator('#predict-weights input[type="range"]')).toHaveCount(6);
   await expect(page.locator("#predict-market")).toHaveValue("-900");
   await expect(page.locator("#predict-market-away")).toHaveValue("600");
   // No-vig: -900/+600 is 90.0% raw but 86.3% fair, raw shown small.
