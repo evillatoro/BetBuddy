@@ -1,5 +1,8 @@
 import test from "node:test"; import assert from "node:assert"; import fs from "node:fs";
 import { I18N, t, setLang, translateStatus, translateEventText } from "../src/main/resources/static/js/i18n.js";
+import { predictProb, americanOdds, impliedProb, noVigProb, impliedScore,
+  normInv, yourImpliedScore, formatScore, brier }
+  from "../src/main/resources/static/js/predict-math.js";
 const main=fs.readFileSync("src/main/resources/static/js/main.js","utf8");
 const chat=fs.readFileSync("src/main/resources/static/js/chat.js","utf8");
 const chatHtml=fs.readFileSync("src/main/resources/static/chat.html","utf8");
@@ -7,7 +10,7 @@ const indexHtml=fs.readFileSync("src/main/resources/static/index.html","utf8");
 function extract(src,name){const i=src.indexOf(`function ${name}`);let d=0,j=src.indexOf("{",i);for(let k=j;k<src.length;k++){if(src[k]==="{")d++;if(src[k]==="}"&&--d===0)return src.slice(i,k+1);}throw new Error(name);}
 let chatCounts={}; const leagueSelect={value:"college-football"};
 const gamePhase=g=>g.phase;
-const featuredScore=eval(`(${extract(main,"featuredScore")})`); const brier=eval(`(${extract(chat,"brier")})`);
+const featuredScore=eval(`(${extract(main,"featuredScore")})`);;
 test("ranked matchup beats unranked",()=>assert.ok(featuredScore({id:"1",homeRank:1,awayRank:8,phase:1})>featuredScore({id:"2",phase:1})));
 test("final penalized",()=>assert.ok(featuredScore({id:"1",homeRank:1,awayRank:2,phase:2})<0));
 test("live bonus",()=>assert.ok(featuredScore({id:"1",phase:0})>featuredScore({id:"2",phase:1})));
@@ -351,8 +354,24 @@ test("weightPhrase tolerates malformed weights",()=>{
   assert.equal(weightPhrase("x"),t("weightStandardRest"));
   assert.equal(weightPhrase("2"),t("weightTwice"));
 });
-const americanOdds=eval(`(${extract(chat,"americanOdds")})`);
-const impliedProb=eval(`(${extract(chat,"impliedProb")})`);
+test("predictProb from predict-math: facts, weights, weather, malformed",()=>{
+  // Even facts -> coin flip; +400 Elo edge -> 1/(1+10^-1) = 90.9%.
+  assert.equal(predictProb([0,0,0,0,0],[1,1,1,1,1]),0.5);
+  assert.ok(Math.abs(predictProb([400,0,0,0,0],[1,1,1,1,1])-0.9091)<0.001);
+  // Belief weight scales the fact: 200 edge at 2x = 400 at 1x.
+  assert.equal(predictProb([200,0,0,0,0],[2,1,1,1,1]),
+    predictProb([400,0,0,0,0],[1,1,1,1,1]));
+  // Severe weather pulls the probability toward 50%.
+  const calm=predictProb([400,0,0,0,0],[1,1,1,1,1]);
+  const storm=predictProb([400,0,18,0,0],[1,1,1,1,1]);
+  assert.ok(storm<calm && storm>0.5);
+  // Malformed facts/weights degrade to standard, never NaN.
+  assert.equal(predictProb(null,null),0.5);
+  assert.equal(predictProb([NaN],["x"]),0.5);
+  // chat.js imports the math; it no longer defines it inline.
+  assert.ok(chat.includes('from "./predict-math.js"'));
+  assert.ok(!chat.includes("function predictProb("));
+});
 test("odds helpers stay finite on edge input",()=>{
   assert.ok(Number.isFinite(americanOdds(0)));
   assert.ok(Number.isFinite(americanOdds(1)));
@@ -361,8 +380,6 @@ test("odds helpers stay finite on edge input",()=>{
   assert.equal(impliedProb("x"),null);
   assert.equal(impliedProb(-100),0.5);
 });
-const noVigProb=eval(`(()=>{${extract(chat,"impliedProb")}
-  ${extract(chat,"noVigProb")} return noVigProb;})()`);
 test("noVigProb strips the bookmaker cut",()=>{
   // Georgia -900 (90.0% raw) vs BYU +600 (14.3% raw): 90/104.3.
   assert.ok(Math.abs(noVigProb(-900,600)-0.863)<0.001);
@@ -617,10 +634,6 @@ test("scenario card spans full chat width",()=>{
     ".scenario-card { padding: 10px 12px; }"));
 });
 
-const impliedScore=eval(`(${extract(chat,"impliedScore")})`);
-const normInv=eval(`(${extract(chat,"normInv")})`);
-const yourImpliedScore=eval(`(${extract(chat,"yourImpliedScore")})`);
-const formatScore=eval(`(${extract(chat,"formatScore")})`);
 test("implied score splits total by spread, yours moves with belief",()=>{
   // Home favored: spread -14, total 54 -> 34-20 (home-away).
   assert.deepEqual(impliedScore(-14,54),{home:34,away:20});
