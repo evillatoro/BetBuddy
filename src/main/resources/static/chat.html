@@ -87,7 +87,8 @@
     /* Dotted underline = hover/tap for a beginner explanation,
        same cue as the Brier tooltip in the recap. */
     .no-vig-tip { text-decoration: underline dotted; cursor: help; }
-    .predict-numbers strong { font-size: 22px; }
+    .predict-numbers strong { display: block; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+    .factor-direction { color: var(--muted); font-size: 12px; }
     .predict-numbers small { display: block; color: var(--muted); }
     #predict-verdict { text-align: center; font-weight: 600; }
     #predict-score { text-align: center; color: var(--muted); margin: 12px 0 0; font-size: 14px; }
@@ -351,7 +352,7 @@
       <div><span data-i18n="yourModel">Your model</span><strong id="predict-you">–</strong>
         <small id="predict-you-odds"></small><div class="prob-bar"><div id="bar-you" class="prob-fill yours"></div></div></div>
     </div>
-    <p id="predict-score" hidden><span data-i18n="impliedScore">Implied score (home–away)</span>
+    <p id="predict-score" hidden><span data-i18n="impliedScore">Implied score</span>
       <abbr class="no-vig-tip" data-i18n-title="impliedScoreTip" title="Spread = expected winning margin (negative = home favored). Total = expected combined points. The market score splits the total by the spread: -14 with a 54 total means 34–20. Yours keeps the same total and moves the margin with your % — a smaller home % means a closer score. Estimate only.">?</abbr>
       <strong id="predict-score-line"></strong></p>
     <p id="predict-verdict"></p>
