@@ -8,8 +8,11 @@
 export function predictProb(facts, w) {
   const fact = (i) => Number.isFinite(facts?.[i]) ? facts[i] : 0;
   const weight = (i) => Number.isFinite(w?.[i]) ? w[i] : 1;
+  // Coaching edge (index 5, appended so old 5-factor scenarios
+  // still parse): ~20 Elo per point, home perspective.
   const elo = fact(0) * weight(0) + fact(1) * 25 * weight(1)
-  - fact(3) * 18 * weight(3) + fact(4) * 6 * weight(4);
+  - fact(3) * 18 * weight(3) + fact(4) * 6 * weight(4)
+  + fact(5) * 20 * weight(5);
   let p = 1 / (1 + Math.pow(10, -elo / 400));
   p = p + (0.5 - p) * Math.min(Math.max(fact(2) * weight(2) / 40, 0), 0.45);
   return Number.isFinite(p) ? Math.min(1, Math.max(0, p)) : 0.5;
