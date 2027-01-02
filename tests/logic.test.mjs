@@ -1098,13 +1098,14 @@ test("homepage onboarding explains BetBuddy EN/ES",()=>{
   assert.ok(mainSrc.includes("section.hidden = false"));
   assert.ok(mainSrc.includes("section.hidden = true"));
 });
-test("greyscale footer on homepage and room EN ES",()=>{
-  for(const html of [indexHtml,chatHtml]){
-    assert.ok(html.includes('class="site-footer"'));
-    assert.ok(html.includes('data-i18n="footerLearn"'));
-    assert.ok(html.includes('data-i18n="footerCredit"'));
-    assert.ok(html.includes("Built by Eddie with Muse"));
-  }
+test("greyscale footer homepage only, none in chatroom EN ES",()=>{
+  assert.ok(indexHtml.includes('class="site-footer"'));
+  assert.ok(indexHtml.includes('data-i18n="footerLearn"'));
+  assert.ok(indexHtml.includes('data-i18n="footerCredit"'));
+  assert.ok(indexHtml.includes("Built by Eddie with Muse"));
+  // Room screen is for chat/Predict: no footer markup or CSS.
+  assert.ok(!chatHtml.includes("site-footer"));
+  assert.ok(!chatHtml.includes("footerCredit"));
   assert.equal(I18N.en.footerCredit,"Built by Eddie with Muse");
   assert.equal(I18N.es.footerCredit,"Creado por Eddie con Muse");
   assert.ok(I18N.en.footerLearn.includes("Socratic-style"));
