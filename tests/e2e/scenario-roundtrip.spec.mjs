@@ -45,7 +45,7 @@ test("post scenario, card renders, remix restores beliefs", async ({ page }) => 
 
   // Posting switches to Chat and the echoed card renders full-width.
   await expect(page.locator("#messages")).toBeVisible();
-  const cards = page.locator(".scenario-card");
+  const cards = page.locator("#messages .scenario-card");
   await expect(cards).toHaveCount(2); // history card + just posted
   const mine = cards.last();
   await expect(mine.locator(".scenario-label")).toContainText("smoke-tester");
