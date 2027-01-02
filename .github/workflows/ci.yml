@@ -31,5 +31,17 @@ jobs:
           java-version: '17'
           cache: maven
       - run: ./mvnw -B test
-      - run: node --check src/main/resources/static/js/main.js && node --check src/main/resources/static/js/chat.js
+      - run: node --check src/main/resources/static/js/main.js && node --check src/main/resources/static/js/chat.js && node --check src/main/resources/static/js/i18n.js && node --check src/main/resources/static/js/predict-math.js && node --check src/main/resources/static/js/timeline.js && node --check src/main/resources/static/js/scenario.js && node --check src/main/resources/static/js/predict.js
       - run: node --test tests/logic.test.mjs
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm install
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
