@@ -1,8 +1,9 @@
-import { t, getLang, initI18n, translateStatus, translateEventText,
+import { t, getLang, initI18n, translateStatus,
   translateFactorName } from "./i18n.js";
 import { predictProb, americanOdds, impliedProb, noVigProb,
   impliedScore, yourImpliedScore, formatScore, brier }
   from "./predict-math.js";
+import { createTimeline } from "./timeline.js";
 
 // The game id in the URL is the chatroom key: ?gameId=401628334&title=...
 const params = new URLSearchParams(location.search);
@@ -25,7 +26,6 @@ const scoreStatusEl = document.querySelector("#score-status");
 let scoreTimer = null;
 const timelineListEl = document.querySelector("#timeline-list");
 const timelineEmptyEl = document.querySelector("#timeline-empty");
-let timelineTimer = null;
 const chatTabButton = document.querySelector("#tab-chat");
 const timelineTabButton = document.querySelector("#tab-timeline");
 const predictTabButton = document.querySelector("#tab-predict");
@@ -33,12 +33,10 @@ const timelineEl = document.querySelector("#timeline");
 const predictEl = document.querySelector("#predict");
 let activeTab = "chat";
 let stompClient = null;
-let knownEventCount = 0;
 const seenMessageIds = new Set();
 const postedScenarios = [];
 let finalScore = null;
 let lastScore = null;
-let lastEvents = null;
 let connectionState = "connecting";
 let remixUsername = null;
 let myScenarioSnapshot = null;
@@ -123,6 +121,30 @@ predictTabButton?.addEventListener("click", () => {
   showTab("predict");
   loadMarketOdds().catch(() => {});
   loadEloBaseline().catch(() => {});
+});
+
+// Timeline lives in timeline.js; chat only supplies the page
+// deps and the quote-into-composer callback.
+function quoteIntoChat(quote) {
+  if (!textInput) return;
+  const draft = textInput.value.trim();
+  const max = Number(textInput.maxLength) > 0 ? Number(textInput.maxLength) : 500;
+  if (quote.length + draft.length > max) {
+    quote = quote.slice(0, Math.max(0, max - draft.length - 1)) + " ";
+  }
+  textInput.value = draft ? quote + draft : quote;
+  showTab("chat");
+  textInput.focus?.();
+  try {
+    textInput.setSelectionRange(textInput.value.length, textInput.value.length);
+  } catch { /* some input types reject selection ranges */ }
+}
+const timeline = createTimeline({
+  gameId, league,
+  listEl: timelineListEl, emptyEl: timelineEmptyEl,
+  tabButton: timelineTabButton,
+  isActive: () => activeTab === "timeline",
+  onQuote: quoteIntoChat,
 });
 
 // --- Scroll hint ----------------------------------------------------
@@ -647,123 +669,8 @@ function renderScore(score) {
     clearInterval(scoreTimer);
     scoreTimer = null;
     // One last timeline fetch so the final events land, then stop.
-    loadTimeline();
-    if (timelineTimer !== null) {
-      clearInterval(timelineTimer);
-      timelineTimer = null;
-    }
+    timeline.finish();
   }
-}
-
-// --- Event timeline -------------------------------------------------
-// Scoring plays, flags, and turnovers, newest first — the football
-// version of a LoL kill/objective feed. Polls on the same 30s beat
-// as the scoreboard and stops when the game is final.
-
-function startTimeline() {
-  loadTimeline();
-  timelineTimer = setInterval(loadTimeline, 30_000);
-}
-
-async function loadTimeline() {
-  try {
-    const response = await fetch(`/api/espn-data/games/${encodeURIComponent(gameId)}/timeline?league=${encodeURIComponent(league)}`);
-    if (!response.ok) {
-      throw new Error(t("timelineFailed", { status: response.status }));
-    }
-    renderTimeline(await response.json());
-  } catch {
-    // Keep whatever is already shown; the next poll may succeed.
-  }
-}
-
-const EVENT_ICONS = {
-  score: "🏈", penalty: "🚩", turnover: "🔁",
-  goal: "⚽", "yellow-card": "🟨", "red-card": "🟥", substitution: "🔄",
-};
-
-function renderTimeline(events) {
-  if (!Array.isArray(events)) return;
-  events = events.filter((e) => e && typeof e === "object");
-  lastEvents = events;
-  if (events.length > knownEventCount && activeTab !== "timeline"
-  && knownEventCount > 0) {
-    timelineTabButton?.classList.add("has-new");
-  }
-  knownEventCount = events.length;
-  if (timelineEmptyEl) timelineEmptyEl.hidden = events.length > 0;
-  // Server sends oldest first; display newest at the top.
-  timelineListEl?.replaceChildren(...[...events].reverse().map(eventRow));
-}
-
-// Clicking a timeline event quotes it in the chat composer so
-// users can reference the exact play without retyping it. The
-// label prefix follows the UI language; the event text itself
-// is quoted as-is.
-function quoteTimelineEvent(event, whenText) {
-  if (!event || typeof event !== "object" || !textInput) return;
-  const eventText = typeof event.text === "string" ? event.text : "";
-  const parts = [whenText,
-    event.team && eventText ? `${event.team} — ${eventText}` : eventText || event.team,
-    event.awayScore != null && event.homeScore != null
-      ? `${event.awayScore}–${event.homeScore}` : null,
-  ].filter(Boolean);
-  const draft = textInput.value.trim();
-  const max = Number(textInput.maxLength) > 0 ? Number(textInput.maxLength) : 500;
-  let quote = t("timelineQuote", { event: parts.join(" · ") });
-  if (quote.length + draft.length > max) {
-    quote = quote.slice(0, Math.max(0, max - draft.length - 1)) + " ";
-  }
-  textInput.value = draft ? quote + draft : quote;
-  showTab("chat");
-  textInput.focus?.();
-  try {
-    textInput.setSelectionRange(textInput.value.length, textInput.value.length);
-  } catch { /* some input types reject selection ranges */ }
-}
-
-function eventRow(event) {
-  if (!event || typeof event !== "object") event = {};
-  const row = document.createElement("li");
-  row.title = t("timelineQuoteHint");
-  row.tabIndex = 0;
-  row.setAttribute("role", "button");
-
-  const icon = document.createElement("span");
-  icon.className = "icon";
-  icon.textContent = EVENT_ICONS[event.kind] ?? "•";
-
-  const when = document.createElement("span");
-  when.className = "when";
-  when.textContent = league === "la-liga"
-  ? (event.clock ?? "")
-  : event.period
-  ? `${t("quarter", { period: event.period })} ${event.clock ?? ""}`.trim()
-  : (event.clock ?? "");
-
-  const what = document.createElement("span");
-  what.className = "what";
-  const eventText = typeof event.text === "string" ? event.text : "";
-  what.textContent = event.team && eventText
-    ? `${event.team} — ${translateEventText(eventText)}`
-    : translateEventText(eventText) || event.team || "";
-
-  row.append(icon, when, what);
-
-  if (event.awayScore != null && event.homeScore != null) {
-    const scoreAfter = document.createElement("span");
-    scoreAfter.className = "score-after";
-    scoreAfter.textContent = `${event.awayScore}–${event.homeScore}`;
-    row.append(scoreAfter);
-  }
-  row.addEventListener("click", () => quoteTimelineEvent(event, when.textContent));
-  row.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      quoteTimelineEvent(event, when.textContent);
-    }
-  });
-  return row;
 }
 
 async function connect() {
@@ -1054,7 +961,7 @@ try { initI18n(() => {
     renderMyScenarioChip,
     renderOddsSource, updatePredict, renderRecap,
     () => { if (lastScore) renderScore(lastScore); },
-    () => { if (lastEvents) renderTimeline(lastEvents); },
+    () => timeline.rerender(),
     () => document.querySelectorAll(".scenario-card[data-json]")
       .forEach((card) => {
         card.replaceWith(scenarioCard(card.dataset.json, card.dataset.username));
@@ -1072,7 +979,7 @@ if (!gameId) {
   connectionState = "no-game";
   renderStatus();
 } else {
-  for (const start of [loadHistory, connect, startScoreboard, startTimeline]) {
+  for (const start of [loadHistory, connect, startScoreboard, timeline.start]) {
     try {
       const result = start();
       if (result?.catch) result.catch(() => {});
