@@ -36,6 +36,12 @@ test("post scenario, card renders, remix restores beliefs", async ({ page }) => 
   const homePct = yourPct.match(/Georgia Bulldogs ([\d.]+%)/)[1];
 
   await page.locator("#predict-post").click();
+  // Preview first: exact card + public/multiple-graded warnings.
+  await expect(page.locator("#post-preview")).toBeVisible();
+  await expect(page.locator("#preview-card .scenario-card")).toContainText("smoke-tester");
+  await expect(page.locator("#preview-public")).toContainText("public");
+  await expect(page.locator("#preview-multiple")).toContainText("graded separately");
+  await page.locator("#preview-confirm").click();
 
   // Posting switches to Chat and the echoed card renders full-width.
   await expect(page.locator("#messages")).toBeVisible();
