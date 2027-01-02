@@ -4,6 +4,11 @@ The tutor fans wish existed: predict with your beliefs, post your
 scenario, discuss in the room, get graded after the game. No betting
 in the app. Live: https://betbuddy-knkw.onrender.com/
 
+The homepage keeps the BetBuddy wordmark after the splash and
+explains the loop for new users in EN/ES: pick a game, make your
+call, get graded — plus what the Featured badge means and that
+Buddy posts its call in the featured room before kickoff.
+
 Spring Boot app (Java 17) covering college football, NFL, and
 La Liga: schedules, live scores, per-game chatrooms, a Predict tab,
 full English/Spanish UI, dark mode for everyone.
@@ -486,7 +491,7 @@ itself translates EN/ES like any other.
   date-bucket merge, admin endpoint, Buddy featured pick /
   window / cap / idempotency / opinion rotation / predict-math
   parity.
-- JS logic tests (`node --test tests/logic.test.mjs`, 52):
+- JS logic tests (`node --test tests/logic.test.mjs`, 53):
   featured scoring, Brier, predictProb facts/weights/weather
   (direct `predict-math.js` import), timeline render/quote/load
   (direct `timeline.js` import, fake DOM/fetch, malformed events,
@@ -506,7 +511,8 @@ itself translates EN/ES like any other.
   decimals, missing-line guards) and its EN/ES label/tooltip/
   scenario line, full-width scenario-card CSS, moved-game
   badge EN/ES, comment-hint emphasis (purple active / white zero),
-  date-picker `lang` following the EN/ES toggle.
+  date-picker `lang` following the EN/ES toggle, homepage
+  onboarding wordmark/steps/featured note EN/ES.
 - **E2E smoke (Playwright, `tests/e2e/`)**: real Chromium with
   mocked APIs — homepage games + featured pin, card click into
   chat with full history rendering, scenario card spanning the
@@ -521,12 +527,15 @@ itself translates EN/ES like any other.
   stays in Chat), and zero
   console/page errors, scenario round trip (post -> card ->
   remix restores beliefs, via echoing STOMP stub) and final-score
-  recap Brier grading. Run `npm install &&
-  npx playwright install chromium && npm run test:e2e`.
+  recap Brier grading. Run `npm ci &&
+  npx playwright install chromium && npm run test:e2e`
+  (`package-lock.json` is committed, so installs are reproducible).
 - CI (`.github/workflows/ci.yml`) runs Java tests (Postgres 16
   service), `node --check` on all JS modules, the JS logic tests,
   and Playwright E2E (since PR #142) on PRs and `main` pushes;
-  merge only on green. Render
+  merge only on green. Switching CI itself to `npm ci` +
+  Playwright browser caching is pending a `ci.yml` workflow
+  paste (the Muse GitHub App has no Workflows permission). Render
   auto-deploys `main`, so branch protection requiring the `test`
   check is the gate. Verify deploys via
   `GET /api/espn-data/version`, then send the live link.
