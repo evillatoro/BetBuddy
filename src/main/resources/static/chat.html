@@ -11,7 +11,7 @@
           --muted: #9aa3b2; --border: #303642;
           --accent: #eef1f6; --on-accent: #111318;
           --market: #9aa3b2; --standard: #4ade80; --yours: #c4b5fd;
-          --live: #f87171; --featured: #fbbf24; --bubble: #232a3a;
+          --live: #f87171; --live-fill: #b91c1c; --featured: #fbbf24; --bubble: #232a3a;
         }
     * { box-sizing: border-box; }
     html, body { height: 100%; }
@@ -64,7 +64,12 @@
       border-radius: 999px; border: 1px solid var(--border);
       color: var(--muted); font-size: 14px; font-weight: 600;
     }
-    #score-status.live { color: var(--live); border-color: var(--live); }
+    /* Filled, larger LIVE pill: white on --live-fill is 6.5:1 (AA). */
+    #scoreboard.live { border-color: var(--live);
+      box-shadow: 0 0 0 2px rgba(248,113,113,.45); }
+    #score-status.live { background: var(--live-fill); color: #fff;
+      border-color: var(--live-fill); font-size: 16px; font-weight: 800;
+      padding: 6px 16px; }
     #score-status.final { color: var(--accent); border-color: var(--accent); }
     [hidden] { display: none !important; }
     .tabs {
@@ -248,6 +253,7 @@
       #scoreboard .team-score { font-size: 24px; }
       #scoreboard .versus { font-size: 14px; }
       #score-status { margin-top: 4px; font-size: 14px; padding: 2px 10px; }
+      #score-status.live { font-size: 16px; padding: 6px 16px; }
       .tabs { margin-bottom: 8px; }
       #timeline, #predict { padding: 10px 12px; margin-bottom: 8px; }
       #timeline h2, #predict h2 { font-size: 16px; margin-bottom: 6px; }

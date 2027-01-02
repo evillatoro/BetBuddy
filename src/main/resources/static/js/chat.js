@@ -375,6 +375,7 @@ function renderScore(score) {
   if (!score || typeof score !== "object") return;
   lastScore = score;
   if (scoreboardEl) scoreboardEl.hidden = false;
+  scoreboardEl?.classList.toggle("live", score.state === "in");
   setText("#away-name", score.awayTeam ?? t("away"));
   setText("#home-name", score.homeTeam ?? t("home"));
 
