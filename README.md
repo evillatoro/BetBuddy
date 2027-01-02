@@ -290,8 +290,13 @@ docker run --name betbuddy-db -e POSTGRES_DB=betbuddy \
 The chat page header shows the current/final score: `chat.js` polls
 `GET /api/espn-data/games/{gameId}/score` every 30 seconds
 (backed by ESPN's `summary?event={gameId}` endpoint) and stops
-polling once the game is final. Live games show a red LIVE status,
-the final score stays up with the winner highlighted.
+polling once the game is final. Live games get strong emphasis:
+a filled red LIVE pill (white text, WCAG AA contrast) with the
+quarter/clock grouped beside it and a big bold score on the
+homepage card, and a filled larger LIVE pill with a red-accented
+scoreboard in the room (EN "LIVE" / ES "EN VIVO"; pulse respects
+prefers-reduced-motion). The final score stays up with the winner
+highlighted.
 
 Below the scoreboard are Chat / Timeline / Predict tabs; the
 scoreboard and message composer stay visible. Timeline events are
@@ -518,7 +523,7 @@ Live lock: at kickoff pregame calls lock; new Predict posts are labeled Live cal
   date-bucket merge, admin endpoint, Buddy featured pick /
   window / cap / idempotency / opinion rotation / predict-math
   parity.
-- JS logic tests (`node --test tests/logic.test.mjs`, 60):
+- JS logic tests (`node --test tests/logic.test.mjs`, 61):
   featured scoring, Brier, predictProb facts/weights/weather
   (direct `predict-math.js` import), timeline render/quote/load
   (direct `timeline.js` import, fake DOM/fetch, malformed events,

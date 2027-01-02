@@ -1161,3 +1161,28 @@ test("live lock: phase label, banner, separate recap grading EN/ES",()=>{
   assert.ok(chat.includes("recapPregame")&&chat.includes("recapLive"));
   assert.ok(chatHtml.includes('id="predict-live-banner"'));
 });
+test("live emphasis: filled pill, grouped clock, big score EN/ES",()=>{
+  // Filled red pill, white text: contrast must clear WCAG AA 4.5:1.
+  const fill=indexHtml.match(/--live-fill:\s*(#[0-9a-f]{6})/i)?.[1];
+  assert.ok(fill,"live fill token");
+  assert.ok(chatHtml.includes(`--live-fill: ${fill}`));
+  const lum=(h)=>{const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255)
+    .map(x=>x<=0.04045?x/12.92:((x+0.055)/1.055)**2.4);
+    return 0.2126*c[0]+0.7152*c[1]+0.0722*c[2];};
+  assert.ok((lum("#ffffff")+0.05)/(lum(fill)+0.05)>=4.5,"pill contrast");
+  // Homepage: pill + quarter/clock grouped in a live row, score big/bold.
+  assert.ok(indexHtml.includes(".live-badge { background: var(--live-fill); color: #fff;"));
+  assert.ok(indexHtml.includes(".live-row {"));
+  assert.ok(indexHtml.includes(".live-score {"));
+  assert.ok(indexHtml.includes("font-size: 20px; font-weight: 800"));
+  assert.ok(main.includes('row.className = "live-row"'));
+  assert.ok(main.includes('status.className = "live-status"'));
+  assert.ok(main.includes('score.className = phase === 0 ? "live-score" : "meta"'));
+  // Room: filled, larger LIVE pill + red-accented scoreboard.
+  assert.ok(chatHtml.includes("#score-status.live { background: var(--live-fill); color: #fff;"));
+  assert.ok(chatHtml.includes("#scoreboard.live {"));
+  assert.ok(chat.includes('scoreboardEl?.classList.toggle("live", score.state === "in")'));
+  // EN/ES live labels stay; reduced motion kills the pulse.
+  assert.ok(I18N.en.live.includes("LIVE")); assert.ok(I18N.es.live.includes("EN VIVO"));
+  assert.ok(indexHtml.includes("prefers-reduced-motion: reduce"));
+});

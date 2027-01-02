@@ -457,8 +457,9 @@ function gameCard(game) {
     // Predict defaults home advantage to 0 at neutral sites.
     if (game.neutralSite) chatParams.set("neutral", "1");
     card.href = `chat.html?${chatParams}`;
-    if (gamePhase(game) === 0) card.classList.add("live");
-    if (gamePhase(game) === 2) card.classList.add("final");
+    const phase = gamePhase(game);
+    if (phase === 0) card.classList.add("live");
+    if (phase === 2) card.classList.add("final");
     if (isPostponed(game) || game.moved) card.classList.add("postponed");
 
     const matchup = document.createElement("div");
@@ -488,12 +489,6 @@ function gameCard(game) {
         logos.append(badge);
         card.classList.add("featured");
     }
-    if (gamePhase(game) === 0) {
-        const badge = document.createElement("span");
-        badge.className = "live-badge";
-        badge.textContent = t("live");
-        logos.append(badge);
-    }
     if (isPostponed(game) || game.moved) {
         const badge = document.createElement("span");
         badge.className = "postponed-badge";
@@ -514,7 +509,9 @@ function gameCard(game) {
             ? t("movedTo",
                 { date: kickoffFormat().format(new Date(game.kickoff)) })
             : t("postponedTbd"));
-    } else if (game.kickoff) {
+    } else if (game.kickoff && phase !== 0) {
+        // Live cards skip the (past) kickoff time; the live row
+        // carries the quarter/clock instead.
         parts.push(kickoffFormat().format(new Date(game.kickoff)));
     }
     const venue = [game.venue, [game.city, game.state].filter(Boolean).join(", ")]
@@ -527,7 +524,6 @@ function gameCard(game) {
 
     // ESPN status for upcoming games is just the kickoff time
     // again, so show a countdown instead of duplicating it.
-    const phase = gamePhase(game);
     let statusText = (isPostponed(game) || game.moved) && phase !== 1
         ? "" : translateStatus(game.status);
     if (phase === 1 && game.kickoff) {
@@ -541,7 +537,23 @@ function gameCard(game) {
             statusText = "";
         }
     }
-    if (statusText) {
+    if (phase === 0) {
+        // Quarter/clock grouped with the filled LIVE pill, never
+        // buried at the end of the gray metadata line.
+        const row = document.createElement("div");
+        row.className = "live-row";
+        const badge = document.createElement("span");
+        badge.className = "live-badge";
+        badge.textContent = t("live");
+        row.append(badge);
+        if (statusText) {
+            const status = document.createElement("span");
+            status.className = "live-status";
+            status.textContent = statusText;
+            row.append(status);
+        }
+        card.append(row);
+    } else if (statusText) {
         const status = document.createElement("span");
         status.className = "status";
         status.textContent = statusText;
@@ -552,10 +564,11 @@ function gameCard(game) {
     // "0" for both teams before kickoff, so only show them when the
     // status is no longer a scheduled kickoff time.
     const hasScore = game.homeScore != null && game.awayScore != null &&
-    (Number(game.homeScore) > 0 || Number(game.awayScore) > 0);
+    (phase === 0 || phase === 2 ||
+     Number(game.homeScore) > 0 || Number(game.awayScore) > 0);
     if (hasScore) {
         const score = document.createElement("div");
-        score.className = "meta";
+        score.className = phase === 0 ? "live-score" : "meta";
         score.textContent =
         `${game.awayTeam} ${game.awayScore} — ${game.homeTeam} ${game.homeScore}`;
         card.append(score);
