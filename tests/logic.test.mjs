@@ -466,7 +466,7 @@ test("fair market label and beginner tooltip EN ES",()=>{
   assert.equal(t("marketFair",{},"es"),"Mercado (justo)");
   assert.ok(t("noVigTip",{},"en").includes("vig"));
   assert.ok(t("noVigTip",{},"es").includes("vig"));
-  assert.equal(t("marketRaw",{pct:"90.0"},"en"),"raw 90.0%");
+  assert.equal(t("marketRaw",{team:"Georgia Bulldogs",pct:"90.0"},"en"),"Georgia Bulldogs raw 90.0%");
   assert.equal(t("recapMarket",{},"en"),"fair market");
   assert.equal(t("recapMarket",{},"es"),"mercado justo");
   // Predict markup: away/draw inputs, raw line, dotted tooltip.

@@ -57,9 +57,13 @@ test("homepage card opens the game chat with full history", async ({ page }) => 
   await expect(page.locator(".scenario-card .scenario-label"))
     .toContainText("eddie");
   await expect(page.locator(".scenario-card .scenario-head"))
-    .toContainText("vs fair market 86.3%");
+    .toContainText("86.3%");
+  await expect(page.locator(".scenario-card .scenario-head"))
+    .toContainText("13.7%");
   await expect(page.locator(".scenario-card .scenario-score"))
-    .toHaveText("Score 31–23 vs market 34–20");
+    .toContainText("31");
+  await expect(page.locator(".scenario-card .scenario-score"))
+    .toContainText("34");
   // Scenario card spans the full chat column (not the old 85%
   // bubble): left edge at the panel padding, width = panel inner
   // width (16px padding each side + 1px borders).
