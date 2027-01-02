@@ -1344,3 +1344,29 @@ test("compact scoreboard: no room title, rankings in scoreboard, homepage-only l
   assert.ok(chatHtml.includes('class="back"'));
   assert.ok(!/font-size:\s*1[123]px/.test(chatHtml));
 });
+
+test("QA highs: pending count, featured live status, team odds, Spanish gaps",()=>{
+  // My calls always shows graded + pending counts (EN/ES), so a
+  // pending call never reads as "no calls".
+  for(const lang of ["en","es"]){
+    const s=t("myCallsCounts",{graded:0,pending:1},lang);
+    assert.ok(s.includes("0")&&s.includes("1"),lang+s);
+    assert.ok(t("kickoffPassed",{},lang).length>0);
+    assert.ok(t("featuredWhy",{},lang).length>0);
+    assert.ok(t("marketOddsTeam",{team:"Texas"},lang).includes("Texas"));
+    assert.ok(t("spreadTeam",{team:"Texas"},lang).includes("Texas"));
+  }
+  assert.ok(main.includes("myCallsCounts"));
+  // Kickoff passed but ESPN status lagging: treated live, not blank.
+  assert.ok(main.includes("kickoffPassed"));
+  assert.ok(main.includes("featuredWhy"));
+  // Elo/strength value shown as magnitude; direction names team.
+  const predict=fs.readFileSync("src/main/resources/static/js/predict.js","utf8");
+  assert.ok(predict.includes("Math.abs(v)"));
+  // Market odds/spread labels carry team names, not home/away.
+  assert.ok(predict.includes("marketOddsTeam"));
+  assert.ok(!chatHtml.includes('data-i18n="marketOddsHome"'));
+  // Spanish: status with clock prefix + DraftKings line label.
+  const i18nSrc=fs.readFileSync("src/main/resources/static/js/i18n.js","utf8");
+  assert.ok(i18nSrc.includes("DraftKings"));
+});

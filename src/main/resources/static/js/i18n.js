@@ -47,6 +47,8 @@ export const I18N = {
     commentCountMany: "{count} comments",
     beFirstToComment: "Be the first to comment",
     featured: "Featured",
+    featuredWhy: "Why featured: ranked teams, live action, or the room fans are talking in. Buddy posts its call here.",
+    kickoffPassed: "Kickoff passed — awaiting live status",
     howItWorksLabel: "How BetBuddy works",
     howItWorksIntro: "Learn to predict games with friends — no betting, just your call against the market and your Buddy.",
     howStepPick: "Pick a game",
@@ -91,7 +93,8 @@ export const I18N = {
     predictIntro: "Set the game facts, then how much you think each factor matters vs. the market. Entertainment/education only — no betting here.",
     gameFacts: "Game facts",
     beliefWeights: "Your belief weights (1× = market)",
-    marketOddsHome: "Market odds (home)",
+    marketOddsTeam: "Market odds ({team})",
+    spreadTeam: "Spread ({team})",
     marketOddsAway: "Market odds (away)",
     marketOddsDraw: "Market odds (draw)",
     market: "Market",
@@ -180,6 +183,7 @@ export const I18N = {
     myCallsSmallSample: "Early record: under 20 graded calls, averages are noisy. Keep posting before judging skill.",
     myCallsSummary: "{count} graded · average Brier {brier} (lower is better, 0.25 = coin flip) · fair market {market}",
     myCallsPending: "not graded yet",
+    myCallsCounts: "{graded} graded · {pending} pending",
     myCallsResult: "final {homeTeam} {homeScore}–{awayTeam} {awayScore} · your Brier {brier} · market {market}",
     scenarioHead: "📊 My model: {homeTeam} {home}% · {awayTeam} {away}% (fair {fair})",
     scenarioVsMarket: " vs fair market {homeTeam} {market}% · {awayTeam} {awayMarket}%",
@@ -257,6 +261,8 @@ export const I18N = {
     commentCountMany: "{count} comentarios",
     beFirstToComment: "Sé la primera persona en comentar",
     featured: "Destacado",
+    featuredWhy: "Por qué destacado: equipos clasificados, acción en vivo o la sala donde hablan los fans. Buddy publica su llamada aquí.",
+    kickoffPassed: "Ya empezó — esperando estado en vivo",
     howItWorksLabel: "Cómo funciona BetBuddy",
     howItWorksIntro: "Aprende a predecir partidos con amigos: sin apuestas, solo tu llamada contra el mercado y tu Buddy.",
     howStepPick: "Elige un partido",
@@ -301,7 +307,8 @@ export const I18N = {
     predictIntro: "Define los datos del partido y luego cuánto crees que importa cada factor frente al mercado. Solo entretenimiento y educación — aquí no se apuesta.",
     gameFacts: "Datos del partido",
     beliefWeights: "Tus pesos de creencia (1× = mercado)",
-    marketOddsHome: "Cuotas del mercado (local)",
+    marketOddsTeam: "Cuotas del mercado ({team})",
+    spreadTeam: "Hándicap ({team})",
     marketOddsAway: "Cuotas del mercado (visitante)",
     marketOddsDraw: "Cuotas del mercado (empate)",
     market: "Mercado",
@@ -390,6 +397,7 @@ export const I18N = {
     myCallsSmallSample: "Historial temprano: con menos de 20 llamadas calificadas, los promedios son ruidosos. Sigue publicando antes de juzgar tu nivel.",
     myCallsSummary: "{count} calificadas · Brier promedio {brier} (menor es mejor, 0.25 = lanzar una moneda) · mercado justo {market}",
     myCallsPending: "aún sin calificar",
+    myCallsCounts: "{graded} calificadas · {pending} pendientes",
     myCallsResult: "final {homeTeam} {homeScore}–{awayTeam} {awayScore} · tu Brier {brier} · mercado {market}",
     scenarioHead: "📊 Mi modelo: {homeTeam} {home}% · {awayTeam} {away}% (justa {fair})",
     scenarioVsMarket: " vs mercado justo {homeTeam} {market}% · {awayTeam} {awayMarket}%",
@@ -498,6 +506,8 @@ const STATUS_ES = [
   [/^Halftime$/i, "Medio tiempo"],
   [/^End of (\d)(?:st|nd|rd|th) Quarter$/i, "Fin del cuarto $1"],
   [/^(\d)(?:st|nd|rd|th) Quarter$/i, "Cuarto $1"],
+  [/^(\d+:\d+)\s*-\s*(\d)(?:st|nd|rd|th) Quarter$/i, "$1 - Cuarto $2"],
+  [/^(\d+:\d+)\s*-\s*Halftime$/i, "$1 - Medio tiempo"],
   [/^Overtime$/i, "Tiempo extra"],
   [/^In Progress$/i, "En curso"],
   [/^Delayed$/i, "Retrasado"],
@@ -505,6 +515,11 @@ const STATUS_ES = [
   [/^Full Time$/i, "Final"],
   [/^Half Time$/i, "Medio tiempo"],
 ];
+export function translateOddsSource(text) {
+  if (typeof text !== "string" || currentLang !== "es") return text;
+  return text.replace(/DraftKings line/gi, "Línea de DraftKings")
+    .replace(/\bline\b/gi, "línea");
+}
 export function translateStatus(status) {
   if (typeof status !== "string" || !status || currentLang !== "es") return status;
   for (const [pattern, replacement] of STATUS_ES) {
