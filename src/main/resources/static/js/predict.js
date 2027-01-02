@@ -70,6 +70,9 @@ export function createPredict({
   const defaultFacts = PREDICT_FACTORS.map((f) => f[2]);
   if (neutralSite) defaultFacts[1] = 0;
   const predictFacts = [...defaultFacts];
+  // Reset target: defaults, with strength replaced by the Elo
+  // baseline once it loads (that is the starting point, not 0).
+  const baselineFacts = [...defaultFacts];
   const predictWeights = PREDICT_FACTORS.map(() => 1);
 
   let oddsLoaded = false;
@@ -167,6 +170,7 @@ export function createPredict({
       }
       const edge = Math.max(-200, Math.min(200, Math.round(elo.edge)));
       predictFacts[0] = edge;
+      baselineFacts[0] = edge;
       const slider = predictFactSliders[0];
       if (slider) {
         slider.value = edge;
@@ -393,11 +397,16 @@ export function createPredict({
     loadMarketOdds().catch(() => {});
     loadEloBaseline().catch(() => {});
   }
+  function resetSliders() {
+    setPredictValues([...baselineFacts], PREDICT_FACTORS.map(() => 1));
+    updatePredict();
+  }
+  doc.querySelector("#predict-reset")?.addEventListener("click", resetSliders);
   doc.querySelector("#predict-post")?.addEventListener("click", () => {
     onPost?.(predictSummary);
   });
   return {
-    getState, setState, start, rerender,
+    getState, setState, start, rerender, reset: resetSliders,
     update: updatePredict,
     loadOdds: loadMarketOdds,
     loadElo: loadEloBaseline,

@@ -423,6 +423,11 @@ beliefs:
   57.5%") in Predict, scenario cards, verdict, and recap, and factor
   sliders say which team they help — a bare home % at a neutral site
   made a new user post the opposite belief (2027-01-02 QA).
+- **Beginner glosses** at the top of Predict explain Elo, spread
+  (-3.5 must win by 4+), odds (-185 favorite / +154 underdog), and
+  weights (1x standard, 2x twice as much, 0x ignore) in plain
+  words EN/ES, and **Reset sliders** returns facts/weights to the
+  baseline (Elo strength edge once loaded, other defaults, 1x).
 - **Fair (no-vig) market %**: raw implied %s for both teams add to
   more than 100% (the bookmaker's cut), so the market number is
   home raw ÷ total raw — Georgia -900/+600 shows 86.3% fair with
@@ -451,7 +456,8 @@ beliefs:
   bubble (100% of the chat column, tighter padding on phones, so
   the factor table is not crowded on small screens) with
   plain-word beliefs ("Home advantage matters twice as much to
-  me"), defaults hidden. Clicking someone's scenario loads their
+  me"), defaults hidden. A visible **Remix this call** button on
+  each card (card click still works) loads their
   beliefs into your Predict tab to remix and post your own, with
   their username highlighted amber bold in the remix note; your
   own scenario is snapshotted first, and a purple-outline

@@ -131,6 +131,17 @@ export function scenarioCard(json, username, onRemix, teams = {}) {
   }
   card.append(table);
   if (typeof onRemix === "function") {
+    const remix = document.createElement("button");
+    remix.type = "button";
+    remix.className = "scenario-remix";
+    remix.textContent = t("remixButton");
+    remix.addEventListener("click", (event) => {
+      event?.stopPropagation?.();
+      onRemix(data, username);
+    });
+    card.append(remix);
+  }
+  if (typeof onRemix === "function") {
     card.addEventListener("click", () => onRemix(data, username));
   }
   return card;

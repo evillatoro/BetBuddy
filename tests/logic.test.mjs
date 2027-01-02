@@ -881,7 +881,7 @@ test("createPredict getState/setState round-trip + summary payload",()=>{
       "#predict-mkt","#predict-mkt-raw","#predict-std","#predict-std-odds",
       "#predict-you","#predict-you-odds","#bar-mkt","#bar-std","#bar-you",
       "#predict-verdict","#predict-score","#predict-score-line",
-      "#predict-post","#home-name","#away-name"])
+      "#predict-post","#predict-reset","#home-name","#away-name"])
     elements[sel]=makeEl("div");
   elements["#predict-market"].value="-110";
   elements["#predict-market-away"].value="-110";
@@ -927,6 +927,11 @@ test("createPredict getState/setState round-trip + summary payload",()=>{
   // Post button fires onPost with the current summary.
   elements["#predict-post"].listeners.click();
   assert.deepEqual(posted,[summary]);
+  // Reset sliders returns facts/weights to baseline defaults.
+  predict.setState({facts:[150,6,10,5,7,3],weights:[3,3,3,3,3,3]});
+  elements["#predict-reset"].listeners.click();
+  assert.deepEqual(predict.getState().facts,[0,2.5,0,0,0,0]);
+  assert.deepEqual(predict.getState().weights,[1,1,1,1,1,1]);
   // Neutral site: home advantage defaults to 0, not 2.5.
   const neutralEls={};
   for(const sel of Object.keys(elements)) neutralEls[sel]=makeEl("div");
@@ -1009,6 +1014,27 @@ test("team-labeled percentages both sides, EN/ES",()=>{
   assert.ok(predictSrc.includes("teamPercentages"));
   assert.ok(predictSrc.includes('directionFor'));
   assert.ok(chat.includes("recapCall"));
+});
+test("beginner Predict glosses, reset, visible Remix EN/ES",()=>{
+  for(const key of ["predictGlossTitle","eloGloss","spreadGloss","oddsGloss","weightsGloss","resetSliders","remixButton"]){
+    assert.ok(chatHtml.includes(`data-i18n="${key}"`)||key==="remixButton",key);
+    assert.ok(I18N.en[key]?.length>0,key); assert.ok(I18N.es[key]?.length>0,key);
+  }
+  assert.ok(I18N.en.eloGloss.includes("team-strength"));
+  assert.ok(I18N.en.spreadGloss.includes("win by 4+"));
+  assert.ok(I18N.en.oddsGloss.includes("-185")&&I18N.en.oddsGloss.includes("+154"));
+  assert.ok(chatHtml.includes('id="predict-reset"'));
+  assert.ok(predictSrc.includes("baselineFacts"));
+  assert.ok(predictSrc.includes("resetSliders"));
+  // Visible Remix button on card fires onRemix once.
+  globalThis.document=document;
+  let remixed=null;
+  const card=scenarioCard(JSON.stringify({ht:"Wake",at:"Texas",home:42.5,fair:135,std:45,factors:[]}),
+    "eddie",(data,user)=>{remixed=[data.home,user];});
+  const btn=card.children.find(c=>c.className==="scenario-remix");
+  assert.ok(btn); assert.equal(btn.textContent,"Remix this call");
+  btn.listeners.click({stopPropagation(){}});
+  assert.deepEqual(remixed,[42.5,"eddie"]);
 });
 test("homepage onboarding explains BetBuddy EN/ES",()=>{
   assert.ok(indexHtml.includes('class="wordmark">BetBuddy</p>'));
