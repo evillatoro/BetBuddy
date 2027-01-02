@@ -172,8 +172,12 @@ timeline (30s polling, rendering, quote-a-play), also extracted
 from `chat.js`: `chat.js` passes page deps plus one `onQuote`
 callback into `createTimeline(...)`, so there are no circular
 imports and logic tests drive it with a fake DOM/fetch.
-`chat.js` keeps the remaining UI/state
-(including `weightPhrase`, which renders EN/ES strings). Plain script references (no `?v=`
+`js/scenario.js` is the scenario card (plain-word belief
+weights, fair-market/implied-score lines, malformed-payload
+guards), also extracted from `chat.js`: data in, card out, with
+one `onRemix` callback back into chat; remix state, the
+"My scenario" snapshot, and Predict wiring stay in `chat.js`.
+`chat.js` keeps the remaining UI/state. Plain script references (no `?v=`
 cache-busters; `spring.web.resources.cache.cachecontrol.no-cache=true`).
 
 Schedule page: league selector (College Football / NFL / La Liga),
@@ -440,11 +444,13 @@ replay of final results, incremental refresh persisted in Postgres
 - Java tests (`./mvnw test`, 50): ESPN parsing, controllers, chat,
   history, Elo math, TTL cache, postponed status, moved-game
   date-bucket merge, admin endpoint.
-- JS logic tests (`node --test tests/logic.test.mjs`, 49):
+- JS logic tests (`node --test tests/logic.test.mjs`, 50):
   featured scoring, Brier, predictProb facts/weights/weather
   (direct `predict-math.js` import), timeline render/quote/load
   (direct `timeline.js` import, fake DOM/fetch, malformed events,
-  has-new tab dot), i18n dictionary parity, plain-word
+  has-new tab dot), scenario parse/card/remix-click, defaults
+  hidden and sorted by impact (direct `scenario.js` import),
+  i18n dictionary parity, plain-word
   weights, postponed/grouping, chat-init regression, remix
   snapshot/"My scenario" restore, XSS-safe amber-bold remix
   username, shared panel-heading style, chip inline beside the
@@ -472,7 +478,7 @@ replay of final results, incremental refresh persisted in Postgres
   console/page errors. Run `npm install &&
   npx playwright install chromium && npm run test:e2e`.
 - CI (`.github/workflows/ci.yml`) runs Java tests (Postgres 16
-  service), `node --check` (add `js/predict-math.js` and `js/timeline.js` to its file
+  service), `node --check` (add `js/predict-math.js`, `js/timeline.js`, and `js/scenario.js` to its file
   list — workflow edits are the repo owner's), and the JS logic
   tests on PRs and
   `main` pushes; merge only on green. The E2E step's exact YAML is

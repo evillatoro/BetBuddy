@@ -1,9 +1,10 @@
-import { t, getLang, initI18n, translateStatus,
-  translateFactorName } from "./i18n.js";
+import { t, getLang, initI18n, translateStatus } from "./i18n.js";
 import { predictProb, americanOdds, impliedProb, noVigProb,
   impliedScore, yourImpliedScore, formatScore, brier }
   from "./predict-math.js";
 import { createTimeline } from "./timeline.js";
+import { SCENARIO_PREFIX, parseScenario, scenarioCard }
+  from "./scenario.js";
 
 // The game id in the URL is the chatroom key: ?gameId=401628334&title=...
 const params = new URLSearchParams(location.search);
@@ -553,7 +554,7 @@ function updatePredict() {
   // messages still render as text. Keep under the 500-char limit.
   // `fairMarket` is the no-vig %; cards posted before no-vig
   // shipped hold the raw % under `market` and keep that label.
-  predictSummary = "📊SCENARIO|" + JSON.stringify({
+  predictSummary = SCENARIO_PREFIX + JSON.stringify({
     home: +(you * 100).toFixed(1),
     fair: americanOdds(you),
     fairMarket: market == null ? null : +(market * 100).toFixed(1),
@@ -788,14 +789,10 @@ function renderMessage(message) {
     seenMessageIds.add(message.id);
   }
   const text = typeof message.text === "string" ? message.text : "";
-  if (text.startsWith("📊SCENARIO|")) {
-    try {
-      const data = JSON.parse(text.slice("📊SCENARIO|".length));
-      if (data && typeof data === "object") {
-        postedScenarios.push({ username: message.username, ...data });
-        renderRecap();
-      }
-    } catch { /* malformed scenario still renders as card/text */ }
+  const scenario = parseScenario(text);
+  if (scenario) {
+    postedScenarios.push({ username: message.username, ...scenario });
+    renderRecap();
   }
   messagesEl.querySelector(".empty")?.remove();
   document.querySelector("#chat-skeleton")?.remove();
@@ -817,8 +814,9 @@ function renderMessage(message) {
       });
 
   const body = document.createElement("div");
-  if (text.startsWith("📊SCENARIO|")) {
-    body.append(scenarioCard(text.slice("📊SCENARIO|".length), message.username));
+  if (text.startsWith(SCENARIO_PREFIX)) {
+    body.append(scenarioCard(
+      text.slice(SCENARIO_PREFIX.length), message.username, remixScenario));
   } else {
     body.textContent = text;
   }
@@ -864,91 +862,6 @@ messagesEl?.addEventListener("scroll", () => {
       - messagesEl.clientHeight < 120) hideNewPill();
 });
 
-function weightPhrase(w) {
-  w = Number(w);
-  if (!Number.isFinite(w)) return t("weightStandardRest");
-  if (w === 0) return t("weightNone");
-  if (w === 0.5) return t("weightHalf");
-  if (w === 2) return t("weightTwice");
-  if (w === 3) return t("weightThree");
-  const n = Number(w.toFixed(2)).toString();
-  return w > 1 ? t("weightMore", { n }) : t("weightLess", { n });
-}
-
-function scenarioCard(json, username) {
-  const card = document.createElement("div");
-  card.className = "scenario-card";
-  card.dataset.json = json;
-  if (username) card.dataset.username = username;
-  card.style.cursor = "pointer";
-  card.title = t("remixHint");
-  let data;
-  try { data = JSON.parse(json); } catch { card.textContent = json; return card; }
-  if (!data || typeof data !== "object") {
-    card.textContent = typeof json === "string" ? json : "";
-    return card;
-  }
-  if (username) {
-    const label = document.createElement("div");
-    label.className = "scenario-label";
-    label.textContent = t("scenarioLabel", { username });
-    card.append(label);
-  }
-  const head = document.createElement("div");
-  head.className = "scenario-head";
-  head.textContent = t("scenarioHead", { home: data.home, fair: data.fair })
-  + (data.fairMarket != null
-      ? t("scenarioVsMarket", { market: data.fairMarket })
-      : data.market != null
-      ? t("scenarioVsMarketRaw", { market: data.market }) : "")
-  + t("scenarioStandard", { std: data.std });
-  // Hovering the head explains the fair-market % (beginner tooltip).
-  if (data.fairMarket != null) head.title = t("noVigTip");
-  card.append(head);
-  const scorePair = (value) => Array.isArray(value) && value.length === 2
-    && value.every((n) => Number.isFinite(Number(n)))
-    ? { home: Number(value[0]), away: Number(value[1]) } : null;
-  const yourScore = scorePair(data.yScore);
-  const marketScore = scorePair(data.mScore);
-  if (yourScore && marketScore) {
-    const score = document.createElement("div");
-    score.className = "scenario-score";
-    score.title = t("impliedScoreTip");
-    score.textContent = t("scenarioScore", {
-      yours: formatScore(yourScore, yourScore.home + yourScore.away),
-      market: formatScore(marketScore, marketScore.home + marketScore.away),
-    });
-    card.append(score);
-  }
-  const table = document.createElement("table");
-  const header = table.insertRow();
-  [t("factor"), t("fact"), t("myWeight")].forEach((t) => {
-    const th = document.createElement("th"); th.textContent = t; header.append(th);
-  });
-  const factors = (Array.isArray(data.factors) ? data.factors : [])
-    .filter((f) => f && typeof f === "object")
-    .map((f) => ({ ...f, weight: Number.isFinite(Number(f.weight))
-      ? Number(f.weight) : 1 }));
-  const changed = factors.filter((f) => f.weight !== 1)
-    .sort((a, b) => Math.abs(b.weight - 1) - Math.abs(a.weight - 1));
-  changed.forEach((f) => {
-    const row = table.insertRow();
-    row.className = "scenario-belief";
-    [translateFactorName(f.name ?? ""), String(f.fact ?? ""), weightPhrase(f.weight)].forEach((t) => {
-      const td = row.insertCell(); td.textContent = t;
-    });
-  });
-  if (changed.length < factors.length) {
-    const row = table.insertRow();
-    const td = row.insertCell();
-    td.colSpan = 3;
-    td.textContent = t("weightStandardRest");
-  }
-  card.append(table);
-  card.addEventListener("click", () => remixScenario(data, username));
-  return card;
-}
-
 // --- Startup ------------------------------------------------------
 // Everything above must be initialized before any async work starts:
 // a throw during module init previously left timers/history running
@@ -964,7 +877,8 @@ try { initI18n(() => {
     () => timeline.rerender(),
     () => document.querySelectorAll(".scenario-card[data-json]")
       .forEach((card) => {
-        card.replaceWith(scenarioCard(card.dataset.json, card.dataset.username));
+        card.replaceWith(scenarioCard(
+          card.dataset.json, card.dataset.username, remixScenario));
       }),
     () => { if (!newPill.hidden) showNewPill(); },
   ];

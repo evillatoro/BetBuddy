@@ -5,6 +5,8 @@ import { predictProb, americanOdds, impliedProb, noVigProb, impliedScore,
   from "../src/main/resources/static/js/predict-math.js";
 import { createTimeline, buildTimelineQuote, EVENT_ICONS }
   from "../src/main/resources/static/js/timeline.js";
+import { SCENARIO_PREFIX, parseScenario, weightPhrase, scenarioCard }
+  from "../src/main/resources/static/js/scenario.js";
 const main=fs.readFileSync("src/main/resources/static/js/main.js","utf8");
 const chat=fs.readFileSync("src/main/resources/static/js/chat.js","utf8");
 const chatHtml=fs.readFileSync("src/main/resources/static/chat.html","utf8");
@@ -37,7 +39,6 @@ test("t interpolates and falls back to English",()=>{
   assert.equal(t("startsIn",{time:"2h 5m"},"en"),"starts in 2h 5m");
 });
 
-const weightPhrase=eval(`(${extract(chat,"weightPhrase")})`);
 test("weightPhrase plain words",()=>{
   assert.equal(weightPhrase(0),t("weightNone"));
   assert.equal(weightPhrase(0.5),t("weightHalf"));
@@ -300,7 +301,7 @@ const document={
     const el={tag,children:[],dataset:{},style:{},
       append(...kids){this.children.push(...kids);},
       prepend(...kids){this.children.unshift(...kids);},
-      addEventListener(){},
+      addEventListener(type,fn){(this.listeners??={})[type]=fn;},
       setAttribute(){},
       classList:{add(){},remove(){},toggle(){}},
       querySelector(){return null;},
@@ -312,10 +313,10 @@ const document={
   querySelector(){return null;},
   querySelectorAll(){return [];},
 };
-const translateFactorName=(name)=>name;
-const remixScenario=()=>{};
+// scenario.js reads the global document at call time; the fake
+// const document above only shadows it inside this module.
+globalThis.document=document;
 const predictRow=eval(`(${extract(chat,"predictRow")})`);
-const scenarioCard=eval(`(${extract(chat,"scenarioCard")})`);
 test("predictRow builds a slider row without throwing",()=>{
   const parent=document.createElement("div");
   predictRow(parent,"factorHomeAdvantage",2.5,0,6,0.5,(v)=>v,()=>{});
@@ -339,6 +340,33 @@ test("scenarioCard carries the username scenario label",()=>{
   assert.ok(!old.children[1].textContent.includes("fair market"));
 });
 
+test("parseScenario + card click remixes, defaults hidden, sorted",()=>{
+  const payload={home:73.5,fair:-278,fairMarket:86.3,std:73.5,factors:[
+    {name:"Rest advantage",fact:1,weight:1},
+    {name:"Key injuries",fact:1,weight:0.5},
+    {name:"Home advantage",fact:2.5,weight:2}]};
+  assert.deepEqual(parseScenario(SCENARIO_PREFIX+JSON.stringify(payload)),payload);
+  assert.equal(parseScenario("plain chat"),null);
+  assert.equal(parseScenario(SCENARIO_PREFIX+"not json"),null);
+  assert.equal(parseScenario(SCENARIO_PREFIX+"null"),null);
+  assert.equal(parseScenario(null),null);
+  const remixes=[];
+  const card=scenarioCard(JSON.stringify(payload),"eddie",
+    (data,username)=>remixes.push([data,username]));
+  card.listeners.click();
+  assert.deepEqual(remixes,[[payload,"eddie"]]);
+  // Table: header, changed beliefs sorted by impact (2x before
+  // 0.5x), then the standard-rest row for the hidden 1x default.
+  const rows=card.children[2].children;
+  assert.equal(rows.length,4);
+  assert.equal(rows[1].children[2].textContent,t("weightTwice"));
+  assert.equal(rows[2].children[2].textContent,t("weightHalf"));
+  assert.equal(rows[3].children[0].textContent,t("weightStandardRest"));
+  // chat.js imports the scenario module; no inline copies remain.
+  assert.ok(chat.includes('from "./scenario.js"'));
+  assert.ok(!chat.includes("function scenarioCard("));
+  assert.ok(!chat.includes("function weightPhrase("));
+});
 
 // --- Crash audit regressions ---------------------------------------
 // Startup must run after all module consts exist; a sync init throw
@@ -513,6 +541,7 @@ const messagesEl={
   append(row){this.children.push(row);},
   querySelector(){return null;},
 };
+const remixScenario=()=>{}; // onRemix callback chat passes in
 const renderMessage=eval(`(${extract(chat,"renderMessage")})`);
 test("renderMessage tolerates malformed messages, dedupes scenarios",()=>{
   assert.doesNotThrow(()=>renderMessage(null));
