@@ -9,12 +9,15 @@ import com.betbuddy.chat.league.TeamInfo;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.client.ExpectedCount;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -40,7 +43,10 @@ class EspnClientTest {
     }
 
     private void respond(String urlPart, String json) {
-        server.expect(requestTo(containsString(urlPart)))
+        // Schedule reads fetch neighbouring date buckets too
+        // (postponed-game fix), so one stub may serve 1-6 calls.
+        server.expect(ExpectedCount.between(1, 10),
+                        requestTo(containsString(urlPart)))
                 .andRespond(withSuccess(json, MediaType.APPLICATION_JSON));
     }
 
@@ -319,6 +325,44 @@ class EspnClientTest {
         assertThat(games.get(0).kickoff())
                 .isEqualTo(Instant.parse("2027-01-02T21:00:00Z"));
         server.verify();
+    }
+
+    @Test
+    void movedGameShowsOnlyOnKickoffDateWithMovedFlag() {
+        // Texas-Wake Forest, Jan 2027: ESPN filed it under Jan 1
+        // with a Jan 2 kickoff and a plain scheduled status.
+        GameSchedule texas = new GameSchedule("401874321", "Texas at Wake",
+                "TEX vs WAKE", Instant.parse("2027-01-02T21:00:00Z"),
+                "Sat, January 2nd at 4:00 PM EST", "Wake Forest", "Texas",
+                "0", "0", "Rose Bowl", "Pasadena", "CA", true);
+        GameSchedule georgia = new GameSchedule("401874342", "BYU at Georgia",
+                "BYU vs UGA", Instant.parse("2027-01-01T21:00:00Z"),
+                "Final", "Georgia", "BYU", "31", "15", null, null, null,
+                false);
+        Map<LocalDate, List<GameSchedule>> buckets = Map.of(
+                LocalDate.of(2027, 1, 1), List.of(georgia, texas),
+                LocalDate.of(2027, 1, 2), List.of(),
+                LocalDate.of(2027, 1, 3), List.of());
+        ZoneId et = ZoneId.of("America/New_York");
+
+        List<GameSchedule> jan1 = EspnClient.mergeBuckets(
+                buckets, LocalDate.of(2027, 1, 1), et);
+        assertThat(jan1).extracting(GameSchedule::id)
+                .containsExactly("401874342");
+
+        List<GameSchedule> jan2 = EspnClient.mergeBuckets(
+                buckets, LocalDate.of(2027, 1, 2), et);
+        assertThat(jan2).hasSize(1);
+        assertThat(jan2.get(0).moved()).isTrue();
+
+        // A late-night game crossing midnight is not "moved".
+        GameSchedule late = new GameSchedule("9", "A at B", "A @ B",
+                Instant.parse("2027-01-02T05:30:00Z"), "Scheduled",
+                "B", "A", "0", "0", null, null, null, false);
+        List<GameSchedule> lateJan2 = EspnClient.mergeBuckets(
+                Map.of(LocalDate.of(2027, 1, 1), List.of(late)),
+                LocalDate.of(2027, 1, 2), et);
+        assertThat(lateJan2.get(0).moved()).isFalse();
     }
 
     @Test
