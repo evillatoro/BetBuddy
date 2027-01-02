@@ -996,3 +996,15 @@ test("team-labeled percentages both sides, EN/ES",()=>{
   assert.ok(predictSrc.includes('directionFor'));
   assert.ok(chat.includes("recapCall"));
 });
+test("homepage onboarding explains BetBuddy EN/ES",()=>{
+  assert.ok(indexHtml.includes('class="wordmark">BetBuddy</p>'));
+  for(const key of ["howItWorksLabel","howItWorksIntro","howStepPick","howStepCall","howStepGraded","featuredNote"]){
+    assert.ok(indexHtml.includes(`data-i18n="${key}"`)||indexHtml.includes(`data-i18n-aria="${key}"`),key);
+    assert.ok(I18N.en[key]?.length>0,key);
+    assert.ok(I18N.es[key]?.length>0,key);
+  }
+  assert.equal(I18N.en.howStepPick,"Pick a game");
+  assert.equal(I18N.en.howStepCall,"Make your call");
+  assert.equal(I18N.en.howStepGraded,"Get graded");
+  assert.ok(I18N.en.featuredNote.includes("Buddy posts its call"));
+});
