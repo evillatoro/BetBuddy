@@ -5,7 +5,8 @@ import { predictProb, americanOdds, impliedProb, noVigProb, impliedScore,
   from "../src/main/resources/static/js/predict-math.js";
 import { createTimeline, buildTimelineQuote, EVENT_ICONS }
   from "../src/main/resources/static/js/timeline.js";
-import { SCENARIO_PREFIX, parseScenario, weightPhrase, scenarioCard, teamPercentages }
+import { SCENARIO_PREFIX, parseScenario, weightPhrase, scenarioCard, teamPercentages,
+  MY_CALLS_KEY, recordMyCall, readMyCalls, dismissRecapReturn, pickRecapReturn, isFinalScore }
   from "../src/main/resources/static/js/scenario.js";
 import { createPredict, predictRow }
   from "../src/main/resources/static/js/predict.js";
@@ -1245,4 +1246,42 @@ test("splash once per session + slider autosave per game",()=>{
   assert.deepEqual(other.predict.getState().facts,[0,2.5,0,0,0,0]);
   restored.elements["#predict-reset"].listeners.click();
   assert.equal([...store.keys()].some((k)=>k.includes("401874321")),false);
+});
+
+test("recap return: record, most-recent final, dismiss permanent EN/ES",()=>{
+  const store=new Map();
+  const storage={getItem:(k)=>store.get(k)??null,
+    setItem:(k,v)=>store.set(k,String(v))};
+  recordMyCall(storage,{gameId:"1",league:"college-football",title:"A vs B",username:"eddie",postedAt:100});
+  recordMyCall(storage,{gameId:"2",league:"nfl",title:"C at D",username:"eddie",postedAt:200});
+  recordMyCall(storage,{gameId:"1",league:"college-football",title:"A vs B",username:"eddie",postedAt:300});
+  const calls=readMyCalls(storage);
+  assert.equal(calls.length,2); // re-post dedupes, updates recency
+  assert.ok(store.has(MY_CALLS_KEY));
+  const final={completed:true,status:"Final",state:"post"};
+  const live={completed:false,status:"2nd Quarter",state:"in"};
+  assert.equal(isFinalScore(final),true);
+  assert.equal(isFinalScore({completed:true,status:"Postponed"}),false);
+  // Most recent final wins; unfinished never shows.
+  assert.equal(pickRecapReturn(calls,{"college-football:1":final,"nfl:2":final}).gameId,"1");
+  assert.equal(pickRecapReturn(calls,{"college-football:1":live,"nfl:2":live}),null);
+  assert.equal(pickRecapReturn([],{}),null);
+  // Dismiss hides that game permanently, next final surfaces.
+  dismissRecapReturn(storage,"college-football","1");
+  const after=readMyCalls(storage);
+  assert.equal(pickRecapReturn(after,{"college-football:1":final,"nfl:2":final}).gameId,"2");
+  recordMyCall(storage,{gameId:"1",league:"college-football",title:"A vs B",username:"eddie",postedAt:400});
+  assert.equal(pickRecapReturn(readMyCalls(storage),
+    {"college-football:1":final,"nfl:2":final}).gameId,"2");
+  // Corrupt storage degrades to no banner, never throws.
+  store.set(MY_CALLS_KEY,"{bad json");
+  assert.deepEqual(readMyCalls(storage),[]);
+  // Wiring: chat records on post, homepage banner + dismiss, EN/ES.
+  assert.ok(chat.includes("recordMyCall"));
+  assert.ok(main.includes("pickRecapReturn"));
+  assert.ok(indexHtml.includes('id="recap-return"'));
+  for(const lang of ["en","es"]){
+    assert.ok(t("recapReturn",{title:"A vs B"},lang).includes("A vs B"));
+    assert.ok(t("recapReturnDismiss",{},lang).length>0);
+  }
 });

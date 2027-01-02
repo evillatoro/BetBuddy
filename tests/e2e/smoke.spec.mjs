@@ -338,3 +338,47 @@ test("small screen scroll hint fades in until panel bottom", async ({ page }) =>
 
   expect(errors).toEqual([]);
 });
+
+test("recap return banner leads to graded recap", async ({ page }) => {
+  await mockApis(page, { final: true });
+  await page.addInitScript((gameId) => {
+    localStorage.setItem("betbuddy-my-calls", JSON.stringify([{
+      gameId, league: "college-football",
+      title: "#8 BYU Cougars vs. #1 Georgia Bulldogs",
+      username: "eddie", neutral: true, postedAt: Date.now(),
+    }]));
+  }, GAME_ID);
+  const errors = watchConsole(page);
+  await page.goto("/index.html");
+  const banner = page.locator("#recap-return");
+  await expect(banner).toBeVisible();
+  await expect(banner).toContainText("was graded");
+  await expect(banner).toContainText("Georgia Bulldogs");
+  await page.locator("#recap-return-link").click();
+  await expect(page).toHaveURL(/recap=1/);
+  await expect(page.locator("#recap")).toBeVisible();
+  await expect(page.locator("#recap")).toContainText("eddie");
+  expect(errors).toEqual([]);
+});
+
+test("recap return dismiss is permanent for that game", async ({ page }) => {
+  await mockApis(page, { final: true });
+  await page.addInitScript((gameId) => {
+    // Seed only once: addInitScript reruns on reload and must not
+    // resurrect a dismissed banner.
+    if (!localStorage.getItem("betbuddy-my-calls")) {
+      localStorage.setItem("betbuddy-my-calls", JSON.stringify([{
+        gameId, league: "college-football",
+        title: "#8 BYU Cougars vs. #1 Georgia Bulldogs",
+        username: "eddie", neutral: true, postedAt: Date.now(),
+      }]));
+    }
+  }, GAME_ID);
+  await page.goto("/index.html");
+  await expect(page.locator("#recap-return")).toBeVisible();
+  await page.locator("#recap-return-dismiss").click();
+  await expect(page.locator("#recap-return")).toBeHidden();
+  await page.reload();
+  await expect(page.locator("#games .game")).toHaveCount(2);
+  await expect(page.locator("#recap-return")).toBeHidden();
+});
