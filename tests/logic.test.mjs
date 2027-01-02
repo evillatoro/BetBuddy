@@ -84,6 +84,8 @@ test("remix snapshots my scenario, chip restores it",()=>{
     append(...children){this.children.push(...children);}};
   const elements={
     "#predict-market":{value:"-900"},
+    "#predict-market-away":{value:"600"},
+    "#predict-market-draw":{value:""},
     "#predict-remix":remixNote,
     "#my-scenario-chip":{hidden:true,textContent:""},
   };
@@ -117,7 +119,8 @@ test("remix snapshots my scenario, chip restores it",()=>{
   assert.deepEqual(predictFacts,[80,2.5,5,0,0]);
   assert.deepEqual(predictWeights,[1,2,0.5,1,1]);
   assert.deepEqual(api.snapshot,
-    {facts:[115,2.5,0,0,0],weights:[1,3,1,1,1],market:"-900"});
+    {facts:[115,2.5,0,0,0],weights:[1,3,1,1,1],market:"-900",
+     marketAway:"600",marketDraw:""});
   assert.equal(activeTab,"predict");
   assert.equal(chip.hidden,false);
   assert.equal(chip.textContent,"My scenario");
@@ -127,6 +130,7 @@ test("remix snapshots my scenario, chip restores it",()=>{
   assert.equal(remixNote.children[1].textContent,"Gary's");
   // Remixing someone else must not overwrite my snapshot.
   elements["#predict-market"].value="-110";
+  elements["#predict-market-away"].value="-110";
   api.remixScenario({factors:[{fact:0,weight:1}]},"Sally Ann");
   assert.deepEqual(api.snapshot.facts,[115,2.5,0,0,0]);
   assert.deepEqual(api.snapshot.weights,[1,3,1,1,1]);
@@ -137,6 +141,7 @@ test("remix snapshots my scenario, chip restores it",()=>{
   assert.equal(predictWeightSliders[1].value,3);
   assert.equal(predictWeightSliders[1].label.textContent,"3.0×");
   assert.equal(elements["#predict-market"].value,"-900");
+  assert.equal(elements["#predict-market-away"].value,"600");
   assert.equal(api.snapshot,null);
   assert.equal(api.remixUsername,null);
   assert.equal(elements["#predict-remix"].hidden,true);
@@ -299,11 +304,19 @@ test("predictRow builds a slider row without throwing",()=>{
 });
 test("scenarioCard carries the username scenario label",()=>{
   const card=scenarioCard(JSON.stringify({
-    home:73.5,fair:-278,market:86,std:73.5,
+    home:73.5,fair:-278,fairMarket:86.3,std:73.5,
     factors:[{name:"Home advantage",fact:2.5,weight:2}],
   }),"eddie");
   assert.equal(card.children[0].className,"scenario-label");
   assert.equal(card.children[0].textContent,"eddie · scenario");
+  assert.ok(card.children[1].textContent.includes("vs fair market 86.3%"));
+  assert.equal(card.children[1].title,t("noVigTip"));
+  // Pre-no-vig cards stored raw % as `market`; keep the raw label.
+  const old=scenarioCard(JSON.stringify({
+    home:73.5,fair:-278,market:90,std:73.5,factors:[],
+  }),"eddie");
+  assert.ok(old.children[1].textContent.includes("vs market 90%"));
+  assert.ok(!old.children[1].textContent.includes("fair market"));
 });
 
 
@@ -332,6 +345,39 @@ test("odds helpers stay finite on edge input",()=>{
   assert.equal(impliedProb(0),null);
   assert.equal(impliedProb("x"),null);
   assert.equal(impliedProb(-100),0.5);
+});
+const noVigProb=eval(`(()=>{${extract(chat,"impliedProb")}
+  ${extract(chat,"noVigProb")} return noVigProb;})()`);
+test("noVigProb strips the bookmaker cut",()=>{
+  // Georgia -900 (90.0% raw) vs BYU +600 (14.3% raw): 90/104.3.
+  assert.ok(Math.abs(noVigProb(-900,600)-0.863)<0.001);
+  assert.equal(noVigProb(-110,-110),0.5);
+  // Both fair sides add to 100%.
+  assert.ok(Math.abs(noVigProb(-900,600)+noVigProb(600,-900)-1)<1e-9);
+  // Soccer draw joins the total.
+  const threeWay=noVigProb(-110,200,250);
+  assert.ok(Math.abs(threeWay-
+    impliedProb(-110)/(impliedProb(-110)+impliedProb(200)+impliedProb(250)))<1e-9);
+  // No away odds -> raw fallback; no home odds -> null.
+  assert.equal(noVigProb(-900,null),impliedProb(-900));
+  assert.equal(noVigProb(-900,""),impliedProb(-900));
+  assert.equal(noVigProb(null,-110),null);
+  assert.equal(noVigProb(0,-110),null);
+});
+test("fair market label and beginner tooltip EN ES",()=>{
+  assert.equal(t("marketFair",{},"en"),"Market (fair)");
+  assert.equal(t("marketFair",{},"es"),"Mercado (justo)");
+  assert.ok(t("noVigTip",{},"en").includes("vig"));
+  assert.ok(t("noVigTip",{},"es").includes("vig"));
+  assert.equal(t("marketRaw",{pct:"90.0"},"en"),"raw 90.0%");
+  assert.equal(t("recapMarket",{},"en"),"fair market");
+  assert.equal(t("recapMarket",{},"es"),"mercado justo");
+  // Predict markup: away/draw inputs, raw line, dotted tooltip.
+  assert.ok(chatHtml.includes('id="predict-market-away"'));
+  assert.ok(chatHtml.includes('id="predict-market-draw"'));
+  assert.ok(chatHtml.includes('id="predict-mkt-raw"'));
+  assert.ok(chatHtml.includes('data-i18n-title="noVigTip"'));
+  assert.ok(chatHtml.includes(".no-vig-tip"));
 });
 test("scenarioCard tolerates null/malformed payloads",()=>{
   assert.doesNotThrow(()=>scenarioCard("null","eddie"));
