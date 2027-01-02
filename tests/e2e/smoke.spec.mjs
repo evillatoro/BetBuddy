@@ -33,6 +33,12 @@ test("homepage loads games, pins featured first, no console errors", async ({ pa
   await expect(emptyHint).toHaveCSS("color", "rgb(238, 241, 246)");
   await expect(emptyHint).toHaveCSS("font-weight", "700");
   await expect(page.locator("#message")).toContainText("2 games");
+  // Native date picker follows the UI language, not just the page.
+  await expect(page.locator("#date")).toHaveAttribute("lang", "en-US");
+  await page.locator('[data-lang="es"]').click();
+  await expect(page.locator("#date")).toHaveAttribute("lang", "es-ES");
+  await page.locator('[data-lang="en"]').click();
+  await expect(page.locator("#date")).toHaveAttribute("lang", "en-US");
 
   expect(errors).toEqual([]);
 });
