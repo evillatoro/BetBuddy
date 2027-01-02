@@ -130,17 +130,8 @@ export function scenarioCard(json, username, onRemix, teams = {}) {
     td.textContent = t("weightStandardRest");
   }
   card.append(table);
-  if (typeof onRemix === "function") {
-    const remix = document.createElement("button");
-    remix.type = "button";
-    remix.className = "scenario-remix";
-    remix.textContent = t("remixButton");
-    remix.addEventListener("click", (event) => {
-      event?.stopPropagation?.();
-      onRemix(data, username);
-    });
-    card.append(remix);
-  }
+  // No visible Remix button (Eddie, 2027-01-02): tapping the
+  // card remixes; first-visit room onboarding teaches that.
   if (typeof onRemix === "function") {
     card.addEventListener("click", () => onRemix(data, username));
   }

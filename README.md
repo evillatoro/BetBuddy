@@ -10,6 +10,10 @@ call, get graded — plus what the Featured badge means and that
 Buddy posts its call in the featured room before kickoff. The
 how-it-works card shows once per browser (`betbuddy-onboarding-seen`
 in localStorage, or dismiss it with "Got it"); the wordmark stays.
+First visit to a game room shows a one-time onboarding banner
+(`betbuddy-room-onboarding-seen`) explaining Chat / Timeline /
+Predict, tap-a-card-to-remix, and post-your-call-get-graded, in
+EN/ES with a "Got it" dismiss.
 A greyscale footer on the homepage and in game rooms carries the
 tagline, the Socratic learning loop, and "Built by Eddie with Muse"
 in EN/ES.
@@ -459,8 +463,8 @@ beliefs:
   bubble (100% of the chat column, tighter padding on phones, so
   the factor table is not crowded on small screens) with
   plain-word beliefs ("Home advantage matters twice as much to
-  me"), defaults hidden. A visible **Remix this call** button on
-  each card (card click still works) loads their
+  me"), defaults hidden. Tapping a card (no visible Remix
+  button; first-visit room onboarding teaches the tap) loads their
   beliefs into your Predict tab to remix and post your own, with
   their username highlighted amber bold in the remix note; your
   own scenario is snapshotted first, and a purple-outline
@@ -507,7 +511,7 @@ itself translates EN/ES like any other.
   date-bucket merge, admin endpoint, Buddy featured pick /
   window / cap / idempotency / opinion rotation / predict-math
   parity.
-- JS logic tests (`node --test tests/logic.test.mjs`, 56):
+- JS logic tests (`node --test tests/logic.test.mjs`, 58):
   featured scoring, Brier, predictProb facts/weights/weather
   (direct `predict-math.js` import), timeline render/quote/load
   (direct `timeline.js` import, fake DOM/fetch, malformed events,
