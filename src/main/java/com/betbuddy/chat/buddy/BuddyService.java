@@ -12,7 +12,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -84,8 +83,10 @@ public class BuddyService {
                               String roomId, String reason) {
     }
 
-    /** Every 15 min: post for any league whose featured game is due. */
-    @Scheduled(fixedDelay = 15 * 60 * 1000L, initialDelay = 5 * 60 * 1000L)
+    /**
+     * Periodic entry point, triggered by BuddyScheduler (its own
+     * conditional bean so BUDDY_ENABLED=false unschedules it).
+     */
     public void scheduledPost() {
         if (!enabled) {
             return;
