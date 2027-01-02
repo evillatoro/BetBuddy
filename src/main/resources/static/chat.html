@@ -110,7 +110,10 @@
     }
     /* Amber bold makes clear the remix belongs to another user. */
     .remix-username { color: var(--featured); font-weight: 700; }
-    .scenario-card { max-width: 85%; border-radius: 16px 16px 16px 4px;
+    /* Full chat width: at 85% the factor table felt crowded on
+       small phones, so the bubble spans the whole message column. */
+    .scenario-card { width: 100%; max-width: 100%;
+      border-radius: 16px 16px 16px 4px;
       padding: 11px 14px; margin-top: 4px; background: var(--bubble);
       font-size: 16px; line-height: 1.45; }
     .scenario-label { color: var(--yours); font-size: 12px; font-weight: 700;
@@ -205,6 +208,7 @@
       #timeline-list li { padding: 6px 0; }
       #timeline-list .when { flex-basis: 62px; }
       #messages { min-height: 64px; margin-bottom: 8px; padding: 10px 12px; }
+      .scenario-card { padding: 10px 12px; }
     }
     .new-messages-pill { position: absolute; left: 50%; transform: translateX(-50%);
     bottom: 5.5rem; z-index: 5; border: none; border-radius: 999px;
