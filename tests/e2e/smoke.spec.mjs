@@ -41,6 +41,15 @@ test("homepage card opens the game chat with full history", async ({ page }) => 
     .toContainText("eddie");
   await expect(page.locator(".scenario-card .scenario-head"))
     .toContainText("vs fair market 86.3%");
+  // Scenario card spans the full chat column (not the old 85%
+  // bubble): left edge at the panel padding, width = panel inner
+  // width (16px padding each side + 1px borders).
+  const messagesBox = await page.locator("#messages").boundingBox();
+  const cardBox = await page.locator(".scenario-card").boundingBox();
+  expect(Math.abs(cardBox.x - (messagesBox.x + 17)))
+    .toBeLessThanOrEqual(1);
+  expect(Math.abs(cardBox.width - (messagesBox.width - 34)))
+    .toBeLessThanOrEqual(1);
 
   expect(errors).toEqual([]);
 });
@@ -181,6 +190,15 @@ test("small screen scroll hint fades in until panel bottom", async ({ page }) =>
     `&league=college-football`);
   await expect(page.locator("#scoreboard")).toBeVisible();
   await expect(page.locator("#messages .msg")).toHaveCount(HISTORY.length);
+  // On a phone the scenario card takes the full chat width too
+  // (12px panel padding each side + 1px borders), so its factor
+  // table is not crowded into an 85% bubble.
+  const phoneMessages = await page.locator("#messages").boundingBox();
+  const phoneCard = await page.locator(".scenario-card").boundingBox();
+  expect(Math.abs(phoneCard.x - (phoneMessages.x + 13)))
+    .toBeLessThanOrEqual(1);
+  expect(Math.abs(phoneCard.width - (phoneMessages.width - 26)))
+    .toBeLessThanOrEqual(1);
   const hint = page.locator("#scroll-hint");
 
   // Predict overflows a phone screen: fade + chevron sit on the
