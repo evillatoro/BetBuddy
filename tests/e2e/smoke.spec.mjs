@@ -56,9 +56,9 @@ test("homepage card opens the game chat with full history", async ({ page }) => 
   // Scenario bubble keeps its username label (the original crash site).
   await expect(page.locator(".scenario-card .scenario-label"))
     .toContainText("eddie");
-  await expect(page.locator(".scenario-card .scenario-head"))
+  await expect(page.locator(".scenario-card .scenario-meta"))
     .toContainText("86.3%");
-  await expect(page.locator(".scenario-card .scenario-head"))
+  await expect(page.locator(".scenario-card .scenario-meta"))
     .toContainText("13.7%");
   await expect(page.locator(".scenario-card .scenario-score"))
     .toContainText("31");
@@ -128,8 +128,10 @@ test("chat page: scoreboard, timeline, and predict all render", async ({ page })
   await expect(page.locator("#predict-mkt")).toContainText("86.3%");
   await expect(page.locator("#predict-mkt")).toContainText("13.7%");
   await expect(page.locator("#predict-mkt-raw")).toContainText("raw 90.0%");
+  await page.locator(".no-vig-tip summary").first().click();
   await expect(page.locator(".no-vig-tip").first())
-    .toHaveAttribute("title", /vig/);
+    .toContainText(/vig/);
+  await page.locator(".no-vig-tip summary").first().click();
   // Implied score (home-away): spread -14 / total 54 auto-fill and
   // split to market 34-20; your 73.5% vs 86.3% fair pulls the same
   // total closer to 31-23, with the beginner spread/total tooltip.
@@ -141,14 +143,17 @@ test("chat page: scoreboard, timeline, and predict all render", async ({ page })
   await expect(page.locator("#predict-score-line"))
     .toContainText("34"); await expect(page.locator("#predict-score-line"))
     .toContainText("31");
+  await page.locator('#predict-score .no-vig-tip summary').click();
   await expect(page.locator('#predict-score .no-vig-tip'))
-    .toHaveAttribute("title", /Spread = expected winning margin/);
+    .toContainText(/Spread = expected winning margin/);
+  await page.locator('#predict-score .no-vig-tip summary').click();
   await expect(page.locator("#predict-std")).toContainText("%");
   await expect(page.locator("#predict-you")).toContainText("%");
   await expect(page.locator("#predict-odds-source")).toContainText("Elo");
 
   // "Your beliefs, priced" matches "Game timeline" exactly:
   // same size/weight/margins and same offset within its panel.
+  await page.locator("#predict").evaluate((el) => { el.scrollTop = 0; });
   await expect(page.locator("#predict h2")).toHaveText("Your beliefs, priced");
   expect(await headingMetrics("#predict", "#predict h2"))
     .toEqual(timelineHeading);
@@ -286,9 +291,12 @@ test("small screen scroll hint fades in until panel bottom", async ({ page }) =>
     const r = el.getBoundingClientRect();
     const hit = document.elementFromPoint(
       r.x + r.width / 2, r.y + r.height / 2);
-    return hit === el || el.contains(hit);
+    return { ok: hit === el || el.contains(hit),
+      hit: hit ? hit.tagName + "." + hit.className + "#" + hit.id : null,
+      rect: [r.x, r.y, r.width, r.height],
+      viewport: [innerWidth, innerHeight] };
   });
-  expect(hitHint).toBe(true);
+  expect(hitHint.ok, JSON.stringify(hitHint)).toBe(true);
   await hint.click();
   await expect(page.locator("#messages")).toBeVisible();
   await expect(page.locator("#predict")).toBeHidden();

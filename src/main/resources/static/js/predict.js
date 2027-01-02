@@ -30,7 +30,7 @@ export const PREDICT_FACTORS = [
 
 
 export function predictRow(parent, labelKey, value, min, max, step, format, onInput,
-    doc = document, directionFor = null) {
+    doc = document, directionFor = null, ariaPrefixKey = null) {
   if (!parent) return;
   const row = doc.createElement("div");
   row.className = "predict-row";
@@ -47,10 +47,18 @@ export function predictRow(parent, labelKey, value, min, max, step, format, onIn
   const slider = doc.createElement("input");
   slider.type = "range";
   slider.min = min; slider.max = max; slider.step = step; slider.value = value;
+  // Screen readers get the factor name (and fact-vs-weight
+  // context) plus the formatted value, not a bare number.
+  slider.dataset.i18n = labelKey;
+  if (ariaPrefixKey) slider.dataset.ariaPrefix = ariaPrefixKey;
+  slider.setAttribute("aria-label", ariaPrefixKey
+    ? `${t(ariaPrefixKey)}: ${t(labelKey)}` : t(labelKey));
+  slider.setAttribute("aria-valuetext", String(format(value)));
   slider.addEventListener("input", () => {
     const v = parseFloat(slider.value);
     if (!Number.isFinite(v)) return;
     val.textContent = format(v);
+    slider.setAttribute("aria-valuetext", String(format(v)));
     if (directionFor) direction.textContent = directionFor(v);
     onInput(v);
   });
@@ -208,13 +216,15 @@ export function createPredict({
   const predictWeightsEl = doc.querySelector("#predict-weights");
   PREDICT_FACTORS.forEach((f, i) =>
   predictRow(predictFactsEl, f[0], defaultFacts[i], f[3], f[4], f[5], f[6],
-    (v) => { predictFacts[i] = v; updatePredict(); }, doc, directionFor(i)));
+    (v) => { predictFacts[i] = v; updatePredict(); }, doc, directionFor(i),
+    "gameFacts"));
   const predictFactSliders =
     predictFactsEl?.querySelectorAll('input[type="range"]') ?? [];
   PREDICT_FACTORS.forEach((f, i) =>
   predictRow(predictWeightsEl, f[0] + "Short", 1, 0, 3, 0.1,
     (v) => v.toFixed(1) + "×",
-    (v) => { predictWeights[i] = v; updatePredict(); }, doc));
+    (v) => { predictWeights[i] = v; updatePredict(); }, doc, null,
+    "beliefWeights"));
 
   const predictWeightSliders =
     predictWeightsEl?.querySelectorAll('input[type="range"]') ?? [];
@@ -228,7 +238,11 @@ export function createPredict({
         ? defaultFacts[i] : parseFloat(facts?.[i]);
       if (!Number.isNaN(fact)) {
         predictFacts[i] = fact;
-        if (predictFactSliders[i]) predictFactSliders[i].value = fact;
+        if (predictFactSliders[i]) {
+          predictFactSliders[i].value = fact;
+          predictFactSliders[i].setAttribute("aria-valuetext",
+            String(factor[6](fact)));
+        }
         const factVal = predictFactSliders[i]?.closest(".predict-row")?.querySelector("b");
         if (factVal) factVal.textContent = factor[6](fact);
         const dir = predictFactSliders[i]?.closest(".predict-row")
@@ -239,7 +253,11 @@ export function createPredict({
         ? 1 : parseFloat(weights?.[i]);
       if (!Number.isNaN(w)) {
         predictWeights[i] = w;
-        if (predictWeightSliders[i]) predictWeightSliders[i].value = w;
+        if (predictWeightSliders[i]) {
+          predictWeightSliders[i].value = w;
+          predictWeightSliders[i].setAttribute("aria-valuetext",
+            w.toFixed(1) + "×");
+        }
         const weightVal = predictWeightSliders[i]?.closest(".predict-row")?.querySelector("b");
         if (weightVal) weightVal.textContent = w.toFixed(1) + "×";
       }
@@ -250,6 +268,12 @@ export function createPredict({
     doc.querySelectorAll(".predict-row span[data-i18n]").forEach((el) => {
       el.textContent = t(el.dataset.i18n);
     });
+    doc.querySelectorAll('.predict-row input[type="range"][data-i18n]')
+      .forEach((slider) => {
+        slider.setAttribute("aria-label", slider.dataset.ariaPrefix
+          ? `${t(slider.dataset.ariaPrefix)}: ${t(slider.dataset.i18n)}`
+          : t(slider.dataset.i18n));
+      });
     predictFactSliders.forEach((slider, i) => {
       const dir = slider?.closest(".predict-row")
         ?.querySelector(".factor-direction");
@@ -440,7 +464,8 @@ export function createPredict({
     if (multi) multi.textContent = count > 0
       ? t("previewMultiple", { count }) : t("previewMultipleFirst");
     panel.hidden = false;
-    panel.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+    panel.scrollIntoView?.({ block: "nearest" });
+    doc.querySelector("#preview-confirm")?.focus?.();
   }
   doc.querySelector("#predict-post")?.addEventListener("click", showPreview);
   doc.querySelector("#preview-cancel")?.addEventListener("click", hidePreview);

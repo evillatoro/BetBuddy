@@ -42,6 +42,8 @@ test("post scenario, card renders, remix restores beliefs", async ({ page }) => 
   await expect(page.locator("#preview-public")).toContainText("public");
   await expect(page.locator("#preview-multiple")).toContainText("graded separately");
   await page.locator("#preview-confirm").click();
+  await expect(page.locator("#post-preview")).toBeHidden();
+  await expect(page.locator("#status")).toContainText("Connected");
 
   // Posting switches to Chat and the echoed card renders full-width.
   await expect(page.locator("#messages")).toBeVisible();

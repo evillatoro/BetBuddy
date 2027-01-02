@@ -516,7 +516,7 @@ itself translates EN/ES like any other.
   date-bucket merge, admin endpoint, Buddy featured pick /
   window / cap / idempotency / opinion rotation / predict-math
   parity.
-- JS logic tests (`node --test tests/logic.test.mjs`, 58):
+- JS logic tests (`node --test tests/logic.test.mjs`, 59):
   featured scoring, Brier, predictProb facts/weights/weather
   (direct `predict-math.js` import), timeline render/quote/load
   (direct `timeline.js` import, fake DOM/fetch, malformed events,
@@ -539,12 +539,16 @@ itself translates EN/ES like any other.
   badge EN/ES, comment-hint emphasis (purple active / white zero),
   date-picker `lang` following the EN/ES toggle, homepage
   onboarding wordmark/steps/featured note EN/ES and show-once
-  dismiss/seen behavior.
+  dismiss/seen behavior, WCAG 2.2 AA pass (16px body / 14px meta
+  minimum, readable scenario-card headline+meta hierarchy, 44px
+  targets, visible focus, reduced motion, AA footer contrast,
+  slider aria-label/valuetext, keyboard-operable scenario cards
+  and tablist, tap/keyboard help instead of hover-only tooltips).
 - **E2E smoke (Playwright, `tests/e2e/`)**: real Chromium with
   mocked APIs — homepage games + featured pin, card click into
   chat with full history rendering, scenario card spanning the
   full chat width on desktop and phone, timeline, Predict sliders
-  repricing, fair-market 86.3% vs raw 90.0% with vig tooltip,
+  repricing, fair-market 86.3% vs raw 90.0% with tap-open vig help,
   implied score Market 34-20 vs Yours 31-23 (spread/total
   auto-fill, moves when beliefs change) and on the scenario card,
   remix username highlight -> "My scenario" chip

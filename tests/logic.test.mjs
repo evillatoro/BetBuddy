@@ -79,7 +79,7 @@ test("my scenario chip sits inline right of predict heading",()=>{
 test("predict heading shares timeline heading style",()=>{
   assert.ok(chatHtml.includes("#timeline h2, #predict h2 { margin: 0 0 10px; font-size: 16px; }"));
   assert.ok(chatHtml.includes("#timeline, #predict { padding: 10px 12px; margin-bottom: 8px; }"));
-  assert.ok(chatHtml.includes("#timeline h2, #predict h2 { font-size: 15px; margin-bottom: 6px; }"));
+  assert.ok(chatHtml.includes("#timeline h2, #predict h2 { font-size: 16px; margin-bottom: 6px; }"));
 });
 test("remix snapshots my scenario, chip restores it",()=>{
   const predictFacts=[115,2.5,0,0,0];
@@ -340,7 +340,7 @@ const document={
       append(...kids){this.children.push(...kids);},
       prepend(...kids){this.children.unshift(...kids);},
       addEventListener(type,fn){(this.listeners??={})[type]=fn;},
-      setAttribute(){},
+      attrs:{}, setAttribute(k,v){this.attrs[k]=v;}, getAttribute(k){return this.attrs[k];},
       classList:{add(){},remove(){},toggle(){}},
       querySelector(){return null;},
       closest(){return null;},
@@ -370,14 +370,16 @@ test("scenarioCard carries the username scenario label",()=>{
   assert.equal(card.children[0].className,"scenario-label");
   assert.equal(card.children[0].textContent,"eddie · scenario");
   assert.ok(card.children[1].textContent.includes("Home 73.5% · Away 26.5%"));
-  assert.ok(card.children[1].textContent.includes("vs fair market Home 86.3% · Away 13.7%"));
-  assert.equal(card.children[1].title,t("noVigTip"));
+  // Market/standard demoted to the 14px meta line under the headline.
+  assert.equal(card.children[2].className,"scenario-meta");
+  assert.ok(card.children[2].textContent.includes("fair market Home 86.3% · Away 13.7%"));
+  assert.equal(card.children[1].title,undefined);
   // Pre-no-vig cards stored raw % as `market`; keep the raw label.
   const old=scenarioCard(JSON.stringify({
     home:73.5,fair:-278,market:90,std:73.5,factors:[],
   }),"eddie");
-  assert.ok(old.children[1].textContent.includes("vs market Home 90% · Away 10%"));
-  assert.ok(!old.children[1].textContent.includes("fair market"));
+  assert.ok(old.children[2].textContent.includes("market Home 90% · Away 10%"));
+  assert.ok(!old.children[2].textContent.includes("fair market"));
 });
 
 test("parseScenario + card click remixes, defaults hidden, sorted",()=>{
@@ -397,7 +399,7 @@ test("parseScenario + card click remixes, defaults hidden, sorted",()=>{
   assert.deepEqual(remixes,[[payload,"eddie"]]);
   // Table: header, changed beliefs sorted by impact (2x before
   // 0.5x), then the standard-rest row for the hidden 1x default.
-  const rows=card.children[2].children;
+  const rows=card.children[3].children;
   assert.equal(rows.length,4);
   assert.equal(rows[1].children[2].textContent,t("weightTwice"));
   assert.equal(rows[2].children[2].textContent,t("weightHalf"));
@@ -487,7 +489,8 @@ test("fair market label and beginner tooltip EN ES",()=>{
   assert.ok(chatHtml.includes('id="predict-market-away"'));
   assert.ok(chatHtml.includes('id="predict-market-draw"'));
   assert.ok(chatHtml.includes('id="predict-mkt-raw"'));
-  assert.ok(chatHtml.includes('data-i18n-title="noVigTip"'));
+  assert.ok(chatHtml.includes('<details class="no-vig-tip">'));
+  assert.ok(!chatHtml.includes("data-i18n-title"));
   assert.ok(chatHtml.includes(".no-vig-tip"));
 });
 test("scenarioCard tolerates null/malformed payloads",()=>{
@@ -757,7 +760,7 @@ test("scenario card spans full chat width",()=>{
   const phone=chatHtml.slice(phoneStart,
     chatHtml.indexOf(".new-messages-pill",phoneStart));
   assert.ok(phone.includes(
-    ".scenario-card { padding: 10px 12px; }"));
+    ".scenario-card { padding: 14px; }"));
 });
 
 test("implied score splits total by spread, yours moves with belief",()=>{
@@ -803,7 +806,7 @@ test("implied score label, tooltip, inputs, and scenario line EN ES",()=>{
   assert.ok(chatHtml.includes('id="predict-spread"'));
   assert.ok(chatHtml.includes('id="predict-total"'));
   assert.ok(chatHtml.includes('id="predict-score"'));
-  assert.ok(chatHtml.includes('data-i18n-title="impliedScoreTip"'));
+  assert.ok(chatHtml.includes('data-i18n="impliedScoreTip"'));
   assert.ok(predictSrc.includes('fill("#predict-spread", odds.spread)'));
   assert.ok(predictSrc.includes('fill("#predict-total", odds.overUnder)'));
   // Posted card carries the raw-score prediction; old/malformed
@@ -812,9 +815,9 @@ test("implied score label, tooltip, inputs, and scenario line EN ES",()=>{
     home:73.5,fair:-278,fairMarket:86.3,std:73.5,
     yScore:[31,23],mScore:[34,20],factors:[],
   }),"eddie");
-  assert.equal(card.children[2].className,"scenario-score");
-  assert.equal(card.children[2].textContent,"Score Home 31–Away 23 vs market Home 34–Away 20");
-  assert.equal(card.children[2].title,t("impliedScoreTip"));
+  assert.equal(card.children[3].className,"scenario-score");
+  assert.equal(card.children[3].textContent,"Score Home 31–Away 23 vs market Home 34–Away 20");
+  assert.equal(card.children[3].title,undefined);
   const bad=scenarioCard(JSON.stringify({
     home:60,fair:-150,std:55,yScore:["x"],mScore:null,factors:[],
   }),"eddie");
@@ -865,6 +868,8 @@ test("createPredict getState/setState round-trip + summary payload",()=>{
     insertRow(){const r=makeEl("tr");this.append(r);return r;},
     insertCell(){const c=makeEl("td");this.append(c);return c;},
     addEventListener(type,fn){this.listeners[type]=fn;},
+    attrs:{},setAttribute(k,v){this.attrs[k]=v;},
+    getAttribute(k){return this.attrs[k];},
     querySelector(sel){const want=sel.toUpperCase();
       for(const c of this.children){
         if(c.tagName===want) return c;
@@ -1019,7 +1024,7 @@ test("team-labeled percentages both sides, EN/ES",()=>{
     home:42.5,fair:135,fairMarket:37.8,std:45,factors:[]}),"eddie");
   assert.ok(card.children[1].textContent.includes(
     "Wake Forest Demon Deacons 42.5% · Texas Longhorns 57.5%"));
-  assert.ok(card.children[1].textContent.includes(
+  assert.ok(card.children[2].textContent.includes(
     "fair market Wake Forest Demon Deacons 37.8% · Texas Longhorns 62.2%"));
   // Old card without ht/at uses room team names.
   const old=scenarioCard(JSON.stringify({home:42.5,fair:135,std:45,factors:[]}),
@@ -1104,4 +1109,39 @@ test("greyscale footer on homepage and room EN ES",()=>{
   assert.equal(I18N.es.footerCredit,"Creado por Eddie con Muse");
   assert.ok(I18N.en.footerLearn.includes("Socratic-style"));
   assert.ok(I18N.es.footerLearn.includes("socrático"));
+});
+
+test("WCAG 2.2 AA pass: sizes, targets, focus, motion, aria",()=>{
+  for(const html of [chatHtml,indexHtml]){
+    // Nothing under 14px; body 16px.
+    assert.ok(!/font-size:\s*1[123]px/.test(html));
+    assert.ok(html.includes("font-size: 16px; line-height: 1.5"));
+    // 44px targets, visible focus, reduced motion, AA footer credit.
+    assert.ok(html.includes("min-height: 44px"));
+    assert.ok(html.includes(":focus-visible"));
+    assert.ok(html.includes("prefers-reduced-motion: reduce"));
+    assert.ok(!html.includes("#6e7681"));
+  }
+  // Readable scenario hierarchy: 22px headline, 16 body, 14 meta.
+  assert.ok(chatHtml.includes(".scenario-head { font-weight: 800; font-size: 22px;"));
+  assert.ok(chatHtml.includes(".scenario-meta { color: var(--muted); font-size: 14px;"));
+  // Help is tap/keyboard details, never hover title.
+  assert.ok(!chatHtml.includes("<abbr"));
+  // Slider aria: predictRow labels + formatted valuetext.
+  const parent=document.createElement("div");
+  predictRow(parent,"factorCoaching",-2,-3,3,0.5,(v)=>v,()=>{},
+    document,null,"gameFacts");
+  const slider=parent.children[0].children[1];
+  assert.ok(slider.getAttribute("aria-label").includes("Coaching"));
+  assert.equal(slider.getAttribute("aria-valuetext"),"-2");
+  // Scenario card keyboard-operable with visible remix hint.
+  let remixed=0;
+  const card=scenarioCard(JSON.stringify({
+    home:68,fair:-213,fairMarket:62.2,std:52,factors:[],
+  }),"eddie",()=>{remixed++;});
+  assert.equal(card.tabIndex,0);
+  assert.equal(card.getAttribute("role"),"button");
+  assert.ok(card.children.at(-1).textContent.includes("remix"));
+  card.listeners.keydown({key:"Enter",preventDefault(){}});
+  assert.equal(remixed,1);
 });
