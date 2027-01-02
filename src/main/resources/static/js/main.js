@@ -368,6 +368,10 @@ async function loadChatCounts() {
             hint.textContent = count > 0
                 ? t(count === 1 ? "commentCountOne" : "commentCountMany", { count })
                 : t("beFirstToComment");
+            // Purple = activity already in the room; white bold
+            // invitation when empty, so both states draw the eye.
+            hint.classList.toggle("has-comments", count > 0);
+            hint.classList.toggle("no-comments", count === 0);
         }
     } catch { /* hints stay generic */ }
 }
