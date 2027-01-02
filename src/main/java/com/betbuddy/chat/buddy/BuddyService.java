@@ -34,7 +34,8 @@ import java.util.regex.Pattern;
  * room never opens empty and beginners have a call to remix.
  *
  * Personality: standard model + ONE rotating plain-words opinion
- * per game (home / injuries / rest / weather / strength), stated
+ * per game (home / injuries / rest / weather / strength /
+ * coaching), stated
  * humbly in a thesis message. Graded in the postgame recap like
  * everyone, because the scenario is an ordinary chat message
  * under username "Buddy (AI)".
@@ -137,9 +138,9 @@ public class BuddyService {
 
         Opinion opinion = pickOpinion(league, game, now);
         double[] facts = facts(league, game, opinion);
-        double[] weights = {1, 1, 1, 1, 1};
+        double[] weights = {1, 1, 1, 1, 1, 1};
         weights[opinion.factorIndex()] = opinion.weight();
-        double std = BuddyMath.predictProb(facts, new double[]{1, 1, 1, 1, 1});
+        double std = BuddyMath.predictProb(facts, new double[]{1, 1, 1, 1, 1, 1});
         double you = BuddyMath.predictProb(facts, weights);
 
         GameOdds odds = safeOdds(league, game.id());
@@ -280,7 +281,8 @@ public class BuddyService {
     /**
      * One rotating opinion. factOverride is Buddy's stated guess
      * for factors with no auto-fill feed yet (weather/injuries/
-     * rest); the thesis says "I'm guessing" so nobody mistakes it
+     * rest/coaching); the thesis says "I'm guessing" so nobody
+     * mistakes it
      * for data. Home opinions skip neutral sites, strength skips
      * a dead-even Elo edge — the rotation advances instead.
      */
@@ -314,6 +316,12 @@ public class BuddyService {
                             + "today: home advantage matters half as much "
                             + "to me. Remix my scenario if you disagree — "
                             + "I get graded too."),
+            new Opinion("coaching-twice", 5, 2, 1.0,
+                    "Hi, I'm Buddy (AI), still learning. I'm guessing "
+                            + "the home coach is worth 1 extra point, and "
+                            + "coaching matters twice as much to me. Remix "
+                            + "my scenario if you disagree — I get graded "
+                            + "too."),
             new Opinion("strength-half", 0, 0.5, null,
                     "Hi, I'm Buddy (AI), still learning. My one opinion "
                             + "today: team strength matters half as much "
@@ -348,12 +356,13 @@ public class BuddyService {
     }
 
     /** Predict-tab defaults: Elo edge, 2.5 home pts (0 neutral),
-     *  weather/injuries/rest 0 unless Buddy's opinion guesses one. */
+     *  weather/injuries/rest/coaching 0 unless Buddy's opinion
+     *  guesses one. */
     private double[] facts(League league, GameSchedule game, Opinion opinion) {
         double[] facts = {
                 eloEdge(league, game),
                 game.neutralSite() ? 0 : 2.5,
-                0, 0, 0};
+                0, 0, 0, 0};
         if (opinion.factOverride() != null) {
             facts[opinion.factorIndex()] = opinion.factOverride();
         }
@@ -382,7 +391,8 @@ public class BuddyService {
         double[] marketScore = odds == null ? null : BuddyMath.impliedScore(
                 odds.spread(), odds.overUnder());
         String[] names = {"Team strength edge", "Home advantage",
-                "Bad weather severity", "Key injuries", "Rest advantage"};
+                "Bad weather severity", "Key injuries", "Rest advantage",
+                "Coaching edge"};
         StringBuilder json = new StringBuilder("{");
         json.append("\"home\":").append(pct(you));
         json.append(",\"fair\":").append(BuddyMath.americanOddsJson(you));
