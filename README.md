@@ -515,14 +515,14 @@ itself translates EN/ES like any other.
   Predict/chat, hides at the bottom, on Timeline, and on
   desktop; tapping it in Chat scrolls Chat to the bottom and
   stays in Chat), and zero
-  console/page errors. Run `npm install &&
+  console/page errors, scenario round trip (post -> card ->
+  remix restores beliefs, via echoing STOMP stub) and final-score
+  recap Brier grading. Run `npm install &&
   npx playwright install chromium && npm run test:e2e`.
 - CI (`.github/workflows/ci.yml`) runs Java tests (Postgres 16
-  service), `node --check` (add `js/predict-math.js`, `js/timeline.js`, `js/scenario.js`, and `js/predict.js` to its file
-  list — workflow edits are the repo owner's), and the JS logic
-  tests on PRs and
-  `main` pushes; merge only on green. The E2E step's exact YAML is
-  in `tests/e2e/README.md` for the workflow file. Render
+  service), `node --check` on all JS modules, the JS logic tests,
+  and Playwright E2E (since PR #142) on PRs and `main` pushes;
+  merge only on green. Render
   auto-deploys `main`, so branch protection requiring the `test`
   check is the gate. Verify deploys via
   `GET /api/espn-data/version`, then send the live link.
@@ -538,7 +538,9 @@ itself translates EN/ES like any other.
 4. Code + tests together; CI is the test gate (merge only on
    green). Update this README in the same PR when features change.
 5. PR to `main` with `Closes #<issue>`; merge deploys via Render;
-   smoke-test the live site after deploy.
+   smoke-test the live site after deploy. Automated read-only
+  version: `npm run test:live` (`tests/live/`, separate Playwright
+  config, never run in CI; `EXPECT_COMMIT=<sha>` pins the deploy).
 
 ```mermaid
 flowchart TD
