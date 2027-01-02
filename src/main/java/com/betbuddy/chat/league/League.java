@@ -19,6 +19,10 @@ public enum League {
         this.espnLeague = espnLeague;
     }
 
+    public String id() {
+        return id;
+    }
+
     public String path() {
         return "/" + sport + "/" + espnLeague;
     }
