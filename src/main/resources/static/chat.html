@@ -94,6 +94,11 @@
     #predict-score { text-align: center; color: var(--muted); margin: 12px 0 0; font-size: 14px; }
     #predict-score strong { color: var(--text); }
     .scenario-score { color: var(--muted); font-size: 15px; margin-bottom: 6px; }
+    .predict-gloss { color: var(--muted); font-size: 13px; line-height: 1.45; margin: 8px 0; }
+    .predict-gloss p { margin: 4px 0; }
+    .predict-gloss strong { color: var(--text); }
+    #predict-reset { margin: 6px 0 2px; padding: 8px 14px; border-radius: 999px; background: var(--bubble); color: var(--text); border: 1px solid var(--border); font-weight: 600; cursor: pointer; }
+    .scenario-remix { margin-top: 8px; padding: 8px 14px; border-radius: 999px; background: transparent; color: var(--yours); border: 1px solid var(--yours); font-weight: 700; cursor: pointer; }
     #predict-post { width: 100%; padding: 10px; font: inherit; font-weight: 600; border: 1px solid var(--accent); border-radius: 8px; background: var(--accent); color: var(--on-accent); cursor: pointer; }
     /* Predict heading row: heading keeps the shared timeline-heading
        size/position (see #timeline h2, #predict h2 below); the
@@ -327,6 +332,14 @@
     </div>
     <p id="predict-remix" class="empty" hidden></p>
     <p class="empty" data-i18n="predictIntro">Set the game facts, then how much you think each factor matters vs. the market. Entertainment/education only — no betting here.</p>
+    <div class="predict-gloss">
+      <p><strong data-i18n="predictGlossTitle">New here? Plain words</strong></p>
+      <p data-i18n="eloGloss">Elo = team-strength rating. Higher is stronger; +100 Elo is about 64% to win.</p>
+      <p data-i18n="spreadGloss">Spread -3.5 = favored by 3.5 points, so that team must win by 4+ to cover. +3.5 = underdog getting 3.5 points.</p>
+      <p data-i18n="oddsGloss">Odds -185 = favorite, about 65% before the bookmaker's cut. +154 = underdog, about 39%. Minus = favorite, plus = underdog.</p>
+      <p data-i18n="weightsGloss">Weights: 1x = standard importance. 2x = you think this factor matters twice as much. 0x = ignore it.</p>
+    </div>
+    <button id="predict-reset" type="button" data-i18n="resetSliders">Reset sliders</button>
     <h3 data-i18n="gameFacts">Game facts</h3>
     <div id="predict-facts"></div>
     <h3 data-i18n="beliefWeights">Your belief weights (1× = market)</h3>

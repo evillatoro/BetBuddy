@@ -173,6 +173,13 @@ export const I18N = {
     myScenario: "My scenario",
     weightStandardRest: "Everything else: standard",
     predictionPanel: "Prediction panel",
+    predictGlossTitle: "New here? Plain words",
+    eloGloss: "Elo = team-strength rating. Higher is stronger; +100 Elo is about 64% to win.",
+    spreadGloss: "Spread -3.5 = favored by 3.5 points, so that team must win by 4+ to cover. +3.5 = underdog getting 3.5 points.",
+    oddsGloss: "Odds -185 = favorite, about 65% before the bookmaker's cut. +154 = underdog, about 39%. Minus = favorite, plus = underdog.",
+    weightsGloss: "Weights: 1x = standard importance. 2x = you think this factor matters twice as much. 0x = ignore it.",
+    resetSliders: "Reset sliders",
+    remixButton: "Remix this call",
   },
   es: {
     tagline: "Tu Buddy ya hizo su llamada. Supérala.",
@@ -345,6 +352,13 @@ export const I18N = {
     myScenario: "Mi escenario",
     weightStandardRest: "Todo lo demás: estándar",
     predictionPanel: "Panel de predicción",
+    predictGlossTitle: "¿Nuevo aquí? En palabras simples",
+    eloGloss: "Elo = nivel de fuerza del equipo. Más alto es más fuerte; +100 Elo es cerca de 64% de ganar.",
+    spreadGloss: "Hándicap -3.5 = favorito por 3.5 puntos, debe ganar por 4+ para cubrir. +3.5 = no favorito que recibe 3.5 puntos.",
+    oddsGloss: "Cuotas -185 = favorito, cerca de 65% antes de la comisión. +154 = no favorito, cerca de 39%. Menos = favorito, más = no favorito.",
+    weightsGloss: "Pesos: 1x = importancia estándar. 2x = crees que este factor importa el doble. 0x = ignorarlo.",
+    resetSliders: "Restablecer controles",
+    remixButton: "Rehacer esta llamada",
   },
 };
 

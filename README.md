@@ -416,6 +416,11 @@ beliefs:
   57.5%") in Predict, scenario cards, verdict, and recap, and factor
   sliders say which team they help — a bare home % at a neutral site
   made a new user post the opposite belief (2027-01-02 QA).
+- **Beginner glosses** at the top of Predict explain Elo, spread
+  (-3.5 must win by 4+), odds (-185 favorite / +154 underdog), and
+  weights (1x standard, 2x twice as much, 0x ignore) in plain
+  words EN/ES, and **Reset sliders** returns facts/weights to the
+  baseline (Elo strength edge once loaded, other defaults, 1x).
 - **Fair (no-vig) market %**: raw implied %s for both teams add to
   more than 100% (the bookmaker's cut), so the market number is
   home raw ÷ total raw — Georgia -900/+600 shows 86.3% fair with
@@ -444,7 +449,8 @@ beliefs:
   bubble (100% of the chat column, tighter padding on phones, so
   the factor table is not crowded on small screens) with
   plain-word beliefs ("Home advantage matters twice as much to
-  me"), defaults hidden. Clicking someone's scenario loads their
+  me"), defaults hidden. A visible **Remix this call** button on
+  each card (card click still works) loads their
   beliefs into your Predict tab to remix and post your own, with
   their username highlighted amber bold in the remix note; your
   own scenario is snapshotted first, and a purple-outline
@@ -491,7 +497,7 @@ itself translates EN/ES like any other.
   date-bucket merge, admin endpoint, Buddy featured pick /
   window / cap / idempotency / opinion rotation / predict-math
   parity.
-- JS logic tests (`node --test tests/logic.test.mjs`, 53):
+- JS logic tests (`node --test tests/logic.test.mjs`, 55):
   featured scoring, Brier, predictProb facts/weights/weather
   (direct `predict-math.js` import), timeline render/quote/load
   (direct `timeline.js` import, fake DOM/fetch, malformed events,
@@ -512,7 +518,8 @@ itself translates EN/ES like any other.
   scenario line, full-width scenario-card CSS, moved-game
   badge EN/ES, comment-hint emphasis (purple active / white zero),
   date-picker `lang` following the EN/ES toggle, homepage
-  onboarding wordmark/steps/featured note EN/ES.
+  onboarding wordmark/steps/featured note EN/ES, beginner Predict
+  glosses/reset/visible Remix EN/ES, team-labeled percentages.
 - **E2E smoke (Playwright, `tests/e2e/`)**: real Chromium with
   mocked APIs — homepage games + featured pin, card click into
   chat with full history rendering, scenario card spanning the
