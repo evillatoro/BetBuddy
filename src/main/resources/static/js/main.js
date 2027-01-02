@@ -4,7 +4,9 @@
 // "http://localhost:8080" and add @CrossOrigin to the controller.
 import { t, getLang, initI18n, translateStatus } from "./i18n.js";
 import { parseScenario, readMyCalls, dismissRecapReturn,
-  pickRecapReturn, isFinalScore } from "./scenario.js";
+  pickRecapReturn, isFinalScore, gradeMyCalls,
+  trackRecordSummary } from "./scenario.js";
+import { brier } from "./predict-math.js";
 
 const API_BASE = "";
 
@@ -839,13 +841,77 @@ function renderRecapReturn() {
     link.textContent = t("recapReturn", { title: call.title ?? "" });
     section.hidden = false;
 }
+let myCallsCache = [];
+function renderMyCalls() {
+    const body = document.querySelector("#my-calls-body");
+    if (!body) return;
+    body.replaceChildren();
+    const rows = [];
+    for (const call of myCallsCache)
+        for (const sc of call.scenarios ?? []) rows.push({ call, sc });
+    if (rows.length === 0) {
+        const empty = document.createElement("p");
+        empty.textContent = t("myCallsEmpty");
+        body.append(empty);
+    } else {
+        const sum = trackRecordSummary(myCallsCache);
+        const fmt = (v) => v == null ? "—" : v.toFixed(3);
+        for (const [labelKey, group] of [["recapPregame", sum.pregame],
+                ["recapLive", sum.live]]) {
+            if (!group.count) continue;
+            const line = document.createElement("p");
+            line.textContent = t(labelKey) + ": " + t("myCallsSummary", {
+                count: group.count, brier: fmt(group.brier),
+                market: fmt(group.marketBrier) });
+            body.append(line);
+        }
+        if (sum.smallSample) {
+            const note = document.createElement("p");
+            note.textContent = t("myCallsSmallSample");
+            body.append(note);
+        }
+        const list = document.createElement("ul");
+        for (const { call, sc } of rows.slice(0, 20)) {
+            const li = document.createElement("li");
+            const a = document.createElement("a");
+            const params = new URLSearchParams({ gameId: call.gameId,
+                title: call.title ?? "", league: call.league, recap: "1" });
+            if (call.neutral) params.set("neutral", "1");
+            a.href = `chat.html?${params}`;
+            const date = new Date(sc.postedAt ?? call.postedAt)
+                .toLocaleDateString();
+            const phase = t(sc.phase === "live" ? "liveCall" : "pregameCall");
+            const away = Math.round((100 - sc.home) * 10) / 10;
+            let detail = t("myCallsPending");
+            if (call.result) {
+                detail = t("myCallsResult", {
+                    homeTeam: sc.ht || call.result.homeTeam,
+                    awayTeam: sc.at || call.result.awayTeam,
+                    homeScore: call.result.homeScore,
+                    awayScore: call.result.awayScore,
+                    brier: fmt(brier(sc.home, call.result.outcome)),
+                    market: fmt(brier(sc.fairMarket, call.result.outcome)) });
+            }
+            a.textContent = `${call.title} · ${date} · ${phase} · `
+                + `${sc.ht} ${sc.home}% · ${sc.at} ${away}% · ${detail}`;
+            li.append(a); list.append(li);
+        }
+        body.append(list);
+    }
+    const scope = document.createElement("p");
+    scope.textContent = t("myCallsDeviceOnly");
+    body.append(scope);
+}
 async function loadRecapReturn() {
     let storage = null;
     try { storage = localStorage; } catch { return; }
-    const calls = readMyCalls(storage).filter((c) => !c.dismissed);
-    if (calls.length === 0) return;
+    const allCalls = readMyCalls(storage);
+    myCallsCache = allCalls;
+    renderMyCalls();
+    const calls = allCalls.filter((c) => !c.dismissed);
+    if (allCalls.length === 0) return;
     const scores = {};
-    await Promise.all(calls.slice(0, 10).map(async (call) => {
+    await Promise.all(allCalls.slice(0, 20).map(async (call) => {
         try {
             const response = await fetch(
                 `/api/espn-data/games/${encodeURIComponent(call.gameId)}`
@@ -872,6 +938,8 @@ async function loadRecapReturn() {
             if (mine) gradeable.push(call);
         } catch { /* skip: cannot verify the grade exists */ }
     }
+    myCallsCache = gradeMyCalls(storage, scores);
+    renderMyCalls();
     recapReturnScores = scores;
     recapReturnGradeable = gradeable;
     recapReturnPick = pickRecapReturn(gradeable, scores);
@@ -899,6 +967,7 @@ loadRecapReturn();
 initI18n(() => {
     applyLeagueUi();
     renderRecapReturn();
+    renderMyCalls();
     if (gamesLoaded) renderGames();
     else if (lastMessage) showMessage(lastMessage.text, lastMessage.isError, lastMessage.retry);
 });

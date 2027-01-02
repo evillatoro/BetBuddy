@@ -1,5 +1,5 @@
 import { t, translateFactorName } from "./i18n.js";
-import { formatScore } from "./predict-math.js";
+import { formatScore, brier } from "./predict-math.js";
 
 // Scenario cards: a posted prediction rendered as a full-width
 // embedded text-message bubble in chat. Data in, card out.
@@ -162,7 +162,7 @@ export function scenarioCard(json, username, onRemix, teams = {}, doc = document
 // final, the homepage banner brings the fan back to the graded
 // recap instead of letting the payoff moment be forgotten.
 export const MY_CALLS_KEY = "betbuddy-my-calls";
-const MY_CALLS_CAP = 20;
+const MY_CALLS_CAP = 100;
 
 export function readMyCalls(storage) {
   try {
@@ -183,12 +183,28 @@ export function recordMyCall(storage, call) {
   const calls = readMyCalls(storage);
   const existing = calls.find((c) => String(c.gameId) === String(call.gameId)
     && c.league === call.league);
+  const scenarios = Array.isArray(existing?.scenarios)
+    ? [...existing.scenarios] : [];
+  if (call.scenario && Number.isFinite(Number(call.scenario.home))) {
+    scenarios.push({
+      postedAt: Number(call.postedAt) || Date.now(),
+      phase: call.scenario.phase === "live" ? "live" : "pre",
+      home: Number(call.scenario.home),
+      fairMarket: Number.isFinite(Number(call.scenario.fairMarket))
+        ? Number(call.scenario.fairMarket)
+        : Number.isFinite(Number(call.scenario.market))
+          ? Number(call.scenario.market) : null,
+      ht: call.scenario.ht ?? "", at: call.scenario.at ?? "",
+    });
+  }
   const entry = {
     gameId: String(call.gameId), league: call.league,
     title: call.title ?? existing?.title ?? "",
     username: call.username ?? existing?.username ?? "",
     neutral: Boolean(call.neutral ?? existing?.neutral),
     postedAt: Number(call.postedAt) || Date.now(),
+    scenarios,
+    result: existing?.result ?? null,
     // Dismissal is permanent for the game, even if recorded again.
     dismissed: Boolean(existing?.dismissed),
   };
@@ -222,4 +238,52 @@ export function pickRecapReturn(calls, scoresByKey) {
       && isFinalScore(scoresByKey?.[`${c.league}:${c.gameId}`]))
     .sort((a, b) => (b.postedAt ?? 0) - (a.postedAt ?? 0));
   return candidates[0] ?? null;
+}
+
+// --- My calls track record ---------------------------------------
+// Storage decision (issue #175): no accounts yet, so the durable
+// record lives on this device in localStorage, extending the
+// recap-return store with the full scenario payload at post time
+// and the final result once graded. It never reconstructs history
+// from the last-50/72h chat window, and the UI labels the scope
+// honestly: this device only, no cross-device sync. Server-side
+// records wait for accounts (a username alone can be spoofed).
+export function gradeMyCalls(storage, scoresByKey) {
+  const calls = readMyCalls(storage);
+  for (const call of calls) {
+    const score = scoresByKey?.[`${call.league}:${call.gameId}`];
+    if (!isFinalScore(score)) continue;
+    const home = Number(score.homeScore), away = Number(score.awayScore);
+    if (!Number.isFinite(home) || !Number.isFinite(away)) continue;
+    call.result = { homeScore: home, awayScore: away,
+      homeTeam: score.homeTeam ?? "", awayTeam: score.awayTeam ?? "",
+      outcome: home > away ? 1 : home < away ? 0 : 0.5 };
+  }
+  writeMyCalls(storage, calls);
+  return calls;
+}
+
+export function trackRecordSummary(calls) {
+  const blank = () => ({ count: 0, brier: null, marketBrier: null });
+  const groups = { pregame: blank(), live: blank() };
+  const sums = { pregame: [0,0,0], live: [0,0,0] };
+  for (const call of calls ?? []) {
+    if (!call?.result) continue;
+    for (const sc of call.scenarios ?? []) {
+      const key = sc.phase === "live" ? "live" : "pregame";
+      const b = brier(sc.home, call.result.outcome);
+      if (b == null) continue;
+      sums[key][0] += b; sums[key][2] += 1;
+      const mb = brier(sc.fairMarket, call.result.outcome);
+      if (mb != null) sums[key][1] += mb;
+    }
+  }
+  let graded = 0;
+  for (const key of ["pregame","live"]) {
+    const [b, mb, n] = sums[key];
+    groups[key] = { count: n, brier: n ? b/n : null,
+      marketBrier: n ? mb/n : null };
+    graded += n;
+  }
+  return { graded, ...groups, smallSample: graded < 20 };
 }
