@@ -10,6 +10,9 @@ call, get graded — plus what the Featured badge means and that
 Buddy posts its call in the featured room before kickoff. The
 how-it-works card shows once per browser (`betbuddy-onboarding-seen`
 in localStorage, or dismiss it with "Got it"); the wordmark stays.
+A greyscale footer on the homepage and in game rooms carries the
+tagline, the Socratic learning loop, and "Built by Eddie with Muse"
+in EN/ES.
 
 Spring Boot app (Java 17) covering college football, NFL, and
 La Liga: schedules, live scores, per-game chatrooms, a Predict tab,
@@ -504,7 +507,7 @@ itself translates EN/ES like any other.
   date-bucket merge, admin endpoint, Buddy featured pick /
   window / cap / idempotency / opinion rotation / predict-math
   parity.
-- JS logic tests (`node --test tests/logic.test.mjs`, 55):
+- JS logic tests (`node --test tests/logic.test.mjs`, 56):
   featured scoring, Brier, predictProb facts/weights/weather
   (direct `predict-math.js` import), timeline render/quote/load
   (direct `timeline.js` import, fake DOM/fetch, malformed events,

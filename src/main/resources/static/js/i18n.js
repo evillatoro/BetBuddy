@@ -4,6 +4,8 @@
 export const I18N = {
   en: {
     tagline: "Your Buddy's got a call. Beat it.",
+    footerLearn: "Learn Socratic-style: predict, get graded, improve.",
+    footerCredit: "Built by Eddie with Muse",
     language: "Language",
     league: "League",
     date: "Date",
@@ -187,6 +189,8 @@ export const I18N = {
   },
   es: {
     tagline: "Tu Buddy ya hizo su llamada. Supérala.",
+    footerLearn: "Aprende al estilo socrático: predice, recibe tu nota, mejora.",
+    footerCredit: "Creado por Eddie con Muse",
     language: "Idioma",
     league: "Liga",
     date: "Fecha",

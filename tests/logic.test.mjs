@@ -1060,3 +1060,15 @@ test("homepage onboarding explains BetBuddy EN/ES",()=>{
   assert.ok(mainSrc.includes("section.hidden = false"));
   assert.ok(mainSrc.includes("section.hidden = true"));
 });
+test("greyscale footer on homepage and room EN ES",()=>{
+  for(const html of [indexHtml,chatHtml]){
+    assert.ok(html.includes('class="site-footer"'));
+    assert.ok(html.includes('data-i18n="footerLearn"'));
+    assert.ok(html.includes('data-i18n="footerCredit"'));
+    assert.ok(html.includes("Built by Eddie with Muse"));
+  }
+  assert.equal(I18N.en.footerCredit,"Built by Eddie with Muse");
+  assert.equal(I18N.es.footerCredit,"Creado por Eddie con Muse");
+  assert.ok(I18N.en.footerLearn.includes("Socratic-style"));
+  assert.ok(I18N.es.footerLearn.includes("socrático"));
+});
