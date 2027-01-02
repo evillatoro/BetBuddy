@@ -85,7 +85,7 @@ public class BuddyService {
     }
 
     /** Every 15 min: post for any league whose featured game is due. */
-    @Scheduled(fixedDelay = 15 * 60 * 1000L, initialDelay = 60 * 1000L)
+    @Scheduled(fixedDelay = 15 * 60 * 1000L, initialDelay = 5 * 60 * 1000L)
     public void scheduledPost() {
         if (!enabled) {
             return;

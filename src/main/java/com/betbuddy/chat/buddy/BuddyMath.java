@@ -6,7 +6,7 @@ package com.betbuddy.chat.buddy;
  * Coefficients must stay in sync with predictProb there:
  * elo = edge*w0 + homePts*25*w1 - injuries*18*w3 + rest*6*w4,
  * p = 1 / (1 + 10^(-elo/400)), weather pulls p toward 50%.
- * Parity is pinned by BuddyMathTest against values computed
+ * Parity is pinned by BuddyServiceTest against values computed
  * from the JS formulas.
  */
 public final class BuddyMath {
