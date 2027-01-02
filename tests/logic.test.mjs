@@ -3,6 +3,7 @@ import { I18N, t, translateStatus, translateEventText } from "../src/main/resour
 const main=fs.readFileSync("src/main/resources/static/js/main.js","utf8");
 const chat=fs.readFileSync("src/main/resources/static/js/chat.js","utf8");
 const chatHtml=fs.readFileSync("src/main/resources/static/chat.html","utf8");
+const indexHtml=fs.readFileSync("src/main/resources/static/index.html","utf8");
 function extract(src,name){const i=src.indexOf(`function ${name}`);let d=0,j=src.indexOf("{",i);for(let k=j;k<src.length;k++){if(src[k]==="{")d++;if(src[k]==="}"&&--d===0)return src.slice(i,k+1);}throw new Error(name);}
 let chatCounts={}; const leagueSelect={value:"college-football"};
 const gamePhase=g=>g.phase;
@@ -679,4 +680,20 @@ test("implied score label, tooltip, inputs, and scenario line EN ES",()=>{
     home:60,fair:-150,std:55,yScore:["x"],mScore:null,factors:[],
   }),"eddie");
   assert.ok(!bad.children.some((c)=>c.className==="scenario-score"));
+});
+
+test("comment hint emphasis: purple active, white zero",()=>{
+  // Both states bold so the room draws the eye on the card.
+  assert.ok(indexHtml.includes(".chat-hint { font-weight: 700; }"));
+  // Active room: purple (activity/yours). Empty room: white bold
+  // invitation — purple stays reserved for activity.
+  assert.ok(indexHtml.includes(
+    ".chat-hint.has-comments { color: var(--yours); }"));
+  assert.ok(indexHtml.includes(
+    ".chat-hint.no-comments { color: var(--text); }"));
+  // Count loading assigns exactly one of the two states.
+  assert.ok(main.includes(
+    'hint.classList.toggle("has-comments", count > 0)'));
+  assert.ok(main.includes(
+    'hint.classList.toggle("no-comments", count === 0)'));
 });
