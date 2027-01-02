@@ -2,7 +2,7 @@ import { t, getLang, initI18n, translateStatus } from "./i18n.js";
 import { brier } from "./predict-math.js";
 import { createPredict } from "./predict.js";
 import { createTimeline } from "./timeline.js";
-import { SCENARIO_PREFIX, parseScenario, scenarioCard }
+import { SCENARIO_PREFIX, parseScenario, scenarioCard, recordMyCall }
   from "./scenario.js";
 
 // The game id in the URL is the chatroom key: ?gameId=401628334&title=...
@@ -36,6 +36,7 @@ let stompClient = null;
 const seenMessageIds = new Set();
 const postedScenarios = [];
 let finalScore = null;
+let recapLanded = false;
 let lastScore = null;
 let connectionState = "connecting";
 let remixUsername = null;
@@ -275,6 +276,15 @@ const predict = createPredict({
         text: summary,
       }),
     }); } catch { return; }
+    // Remember this game on the device so the homepage can bring
+    // the fan back to the graded recap once it is final.
+    try {
+      recordMyCall(localStorage, {
+        gameId, league, title: title ?? "",
+        username: usernameInput?.value.trim() || t("guest"),
+        neutral: params.get("neutral") === "1",
+      });
+    } catch { /* private mode */ }
     showTab("chat");
   },
 });
@@ -495,6 +505,7 @@ function renderRecap() {
   const panel = document.createElement("div");
   panel.id = "recap";
   panel.className = "recap";
+  panel.tabIndex = -1;
   const title = document.createElement("strong");
   title.textContent = t("recapTitle");
   panel.append(title);
@@ -527,6 +538,12 @@ function renderRecap() {
     }
   }
   messagesEl.prepend(panel);
+  if (params.get("recap") === "1" && !recapLanded) {
+    recapLanded = true;
+    showTab("chat");
+    panel.scrollIntoView?.();
+    panel.focus?.({ preventScroll: true });
+  }
 }
 
 function renderMessage(message) {

@@ -488,6 +488,13 @@ beliefs:
   alongside fair market/standard with Brier score (lower is better,
   0 perfect, 0.25 coin flip), with beginner-friendly tooltips.
 - Predict hides once a game is final (postponed games stay open).
+- **Recap return**: posting a scenario records the game on this
+  device (no accounts yet). When it goes final, the homepage shows
+  one banner — most recent first — naming the matchup and linking
+  straight to the graded recap; dismissing hides it for that game
+  permanently on the device. The banner only shows when the room
+  history still contains your scenario, so it never promises a
+  grade it cannot show. EN/ES, WCAG AA targets/focus.
 
 Team strength is **computed Elo** (`GET /api/espn-data/elo?...`):
 margin-weighted (log-capped), per-league K (college 35, NFL/La Liga
@@ -526,7 +533,7 @@ Live lock: at kickoff pregame calls lock; new Predict posts are labeled Live cal
   date-bucket merge, admin endpoint, Buddy featured pick /
   window / cap / idempotency / opinion rotation / predict-math
   parity.
-- JS logic tests (`node --test tests/logic.test.mjs`, 62):
+- JS logic tests (`node --test tests/logic.test.mjs`, 63):
   featured scoring, Brier, predictProb facts/weights/weather
   (direct `predict-math.js` import), timeline render/quote/load
   (direct `timeline.js` import, fake DOM/fetch, malformed events,
