@@ -7,7 +7,9 @@ in the app. Live: https://betbuddy-knkw.onrender.com/
 The homepage keeps the BetBuddy wordmark after the splash and
 explains the loop for new users in EN/ES: pick a game, make your
 call, get graded — plus what the Featured badge means and that
-Buddy posts its call in the featured room before kickoff.
+Buddy posts its call in the featured room before kickoff. The
+how-it-works card shows once per browser (`betbuddy-onboarding-seen`
+in localStorage, or dismiss it with "Got it"); the wordmark stays.
 
 Spring Boot app (Java 17) covering college football, NFL, and
 La Liga: schedules, live scores, per-game chatrooms, a Predict tab,
@@ -518,8 +520,9 @@ itself translates EN/ES like any other.
   scenario line, full-width scenario-card CSS, moved-game
   badge EN/ES, comment-hint emphasis (purple active / white zero),
   date-picker `lang` following the EN/ES toggle, homepage
-  onboarding wordmark/steps/featured note EN/ES, beginner Predict
-  glosses/reset/visible Remix EN/ES, team-labeled percentages.
+  onboarding wordmark/steps/featured note EN/ES and show-once
+  dismiss/seen behavior, beginner Predict glosses/reset/visible
+  Remix EN/ES, team-labeled percentages.
 - **E2E smoke (Playwright, `tests/e2e/`)**: real Chromium with
   mocked APIs — homepage games + featured pin, card click into
   chat with full history rendering, scenario card spanning the

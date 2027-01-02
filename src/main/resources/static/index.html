@@ -121,8 +121,11 @@
     text-transform: capitalize; }
   .wordmark { font-size: 15px; font-weight: 800; letter-spacing: 0.04em;
     text-transform: uppercase; color: var(--yours); margin: 0 0 2px; }
-  .how-it-works { background: var(--card); border: 1px solid var(--border);
-    border-radius: 12px; padding: 14px 16px; margin: 4px 0 18px; }
+  .how-it-works { position: relative; background: var(--card);
+    border: 1px solid var(--border); border-radius: 12px;
+    padding: 14px 16px; margin: 4px 0 18px; }
+  .how-dismiss { float: right; margin: 0 0 8px 12px; padding: 6px 12px;
+    font-size: 14px; }
   .how-it-works p { margin: 0 0 10px; color: var(--text); }
   .how-steps { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0;
     padding-left: 20px; color: var(--muted); }
@@ -147,7 +150,8 @@
         </div>
     </div>
 
-    <section class="how-it-works" data-i18n-aria="howItWorksLabel" aria-label="How BetBuddy works">
+    <section id="how-it-works" class="how-it-works" data-i18n-aria="howItWorksLabel" aria-label="How BetBuddy works" hidden>
+        <button type="button" id="how-dismiss" class="how-dismiss" data-i18n="gotIt">Got it</button>
         <p data-i18n="howItWorksIntro">Learn to predict games with friends — no betting, just your call against the market and your Buddy.</p>
         <ol class="how-steps">
             <li><strong data-i18n="howStepPick">Pick a game</strong></li>

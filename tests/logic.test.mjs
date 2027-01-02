@@ -1012,6 +1012,18 @@ test("homepage onboarding explains BetBuddy EN/ES",()=>{
   assert.equal(I18N.en.howStepCall,"Make your call");
   assert.equal(I18N.en.howStepGraded,"Get graded");
   assert.ok(I18N.en.featuredNote.includes("Buddy posts its call"));
+  // Shows once: starts hidden (no flash for returning users), main.js
+  // reveals + marks seen on first visit, dismiss hides it, wordmark stays.
+  assert.ok(indexHtml.includes('id="how-it-works"'));
+  assert.ok(/id="how-it-works"[^>]*hidden/.test(indexHtml));
+  assert.ok(indexHtml.includes('id="how-dismiss"'));
+  assert.ok(indexHtml.includes('data-i18n="gotIt"'));
+  assert.equal(I18N.en.gotIt,"Got it");
+  assert.equal(I18N.es.gotIt,"Entendido");
+  const mainSrc=main;
+  assert.ok(mainSrc.includes('"betbuddy-onboarding-seen"'));
+  assert.ok(mainSrc.includes("section.hidden = false"));
+  assert.ok(mainSrc.includes("section.hidden = true"));
 });
 test("beginner Predict glosses, reset, visible Remix EN/ES",()=>{
   for(const key of ["predictGlossTitle","eloGloss","spreadGloss","oddsGloss","weightsGloss","resetSliders","remixButton"]){
