@@ -70,7 +70,7 @@ export const HISTORY = [
       JSON.stringify({
         home: 73.5,
         fair: -278,
-        market: 90,
+        fairMarket: 86.3, // no-vig % for -900/+600
         std: 73.5,
         factors: [
           { name: "Team strength edge", fact: 115, weight: 1 },
@@ -154,7 +154,7 @@ export async function mockApis(page) {
     if (pathname.endsWith("/timeline")) return json(route, TIMELINE);
     if (pathname.endsWith("/odds")) {
       return json(route, {
-        homeMoneyline: -900, provider: "ESPN BET",
+        homeMoneyline: -900, awayMoneyline: 600, provider: "ESPN BET",
         details: "UGA -13.5", overUnder: 54.5,
       });
     }
