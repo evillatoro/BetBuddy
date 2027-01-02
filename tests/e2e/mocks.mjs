@@ -117,15 +117,22 @@ const json = (route, body) =>
 // and publishes. Live-message delivery is out of scope for smoke.
 const STOMP_STUB = `
 export class Client {
-  constructor(opts) { this.opts = opts; this.connected = false; }
+  constructor(opts) { this.opts = opts; this.connected = false; this.subs = {}; this.seq = 1000; }
   activate() { this.connected = true; this.opts.onConnect?.({}); }
   deactivate() { this.connected = false; }
-  subscribe() { return { unsubscribe() {} }; }
-  publish() {}
+  subscribe(dest, cb) { this.subs[dest] = cb; return { unsubscribe() {} }; }
+  publish({ destination, body }) {
+    // Echo like the server broadcast: /app/games/{room}/chat -> /topic/games/{room}
+    const room = destination.split("/")[3];
+    const cb = this.subs["/topic/games/" + room];
+    if (!cb) return;
+    const msg = JSON.parse(body);
+    cb({ body: JSON.stringify({ id: ++this.seq, sentAt: new Date().toISOString(), ...msg }) });
+  }
 }
 `;
 
-export async function mockApis(page) {
+export async function mockApis(page, { final = false } = {}) {
   // Pin English so assertions don't depend on the runner's locale.
   await page.addInitScript(() => {
     try {
@@ -152,7 +159,11 @@ export async function mockApis(page) {
       return json(route, { [GAME_ID]: HISTORY.length, "401874001": 0 });
     }
     if (pathname.endsWith("/chat/history")) return json(route, HISTORY);
-    if (pathname.endsWith("/score")) return json(route, SCORE);
+    if (pathname.endsWith("/score")) {
+      return json(route, final
+        ? { ...SCORE, homeScore: "31", awayScore: "23", status: "Final", state: "post", completed: true }
+        : SCORE);
+    }
     if (pathname.endsWith("/timeline")) return json(route, TIMELINE);
     if (pathname.endsWith("/odds")) {
       return json(route, {
