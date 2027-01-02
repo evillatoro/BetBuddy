@@ -80,6 +80,20 @@ class BuddyServiceTest {
         assertThat(BuddyMath.predictProb(
                 new double[]{-40, 2.5, 0, 1, 1}, new double[]{1, 1, 1, 0.5, 2}))
                 .isCloseTo(0.5366316975147021, within(1e-12));
+        // Coaching edge parity: +1 pt = +20 Elo, -2 pts at 2x.
+        assertThat(BuddyMath.predictProb(
+                new double[]{0, 0, 0, 0, 0, 1},
+                new double[]{1, 1, 1, 1, 1, 1}))
+                .isCloseTo(0.5287505638922686, within(1e-12));
+        assertThat(BuddyMath.predictProb(
+                new double[]{0, 0, 0, 0, 0, -2},
+                new double[]{1, 1, 1, 1, 1, 2}))
+                .isCloseTo(0.3868631798468569, within(1e-12));
+        // Old 5-factor arrays still work (coaching = 0).
+        assertThat(BuddyMath.predictProb(
+                new double[]{115, 2.5, 0, 0, 0},
+                new double[]{1, 1, 1, 1, 1}))
+                .isCloseTo(0.7353176461161302, within(1e-12));
         assertThat(BuddyMath.noVigProb(-900, 600, null))
                 .isCloseTo(0.863013698630137, within(1e-12));
         assertThat(BuddyMath.noVigProb(142, -170, null))
@@ -204,8 +218,8 @@ class BuddyServiceTest {
     @Test
     void scenarioJsonParsesLikePredictPayload() {
         String json = BuddyService.scenarioJson(
-                new double[]{115, 0, 2, 0, 0},
-                new double[]{1, 1, 2, 1, 1},
+                new double[]{115, 0, 2, 0, 0, -1.5},
+                new double[]{1, 1, 2, 1, 1, 2},
                 0.71, 0.735, 0.396,
                 new GameOdds("401", "DK", "AWAY -3", 3.0, 54.0,
                         142, -170, null));
@@ -217,6 +231,8 @@ class BuddyServiceTest {
         assertThat(json).contains("\"std\":73.5");
         assertThat(json).contains(
                 "{\"name\":\"Bad weather severity\",\"fact\":\"2/10\",\"weight\":2}");
+        assertThat(json).contains(
+                "{\"name\":\"Coaching edge\",\"fact\":\"-1.5\",\"weight\":2}");
         assertThat((BuddyService.SCENARIO_PREFIX + json).length())
                 .isLessThan(500);
     }
