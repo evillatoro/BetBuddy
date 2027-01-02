@@ -700,16 +700,19 @@ test("comment hint emphasis: purple active, white zero",()=>{
 
 test("date picker lang follows EN/ES toggle",()=>{
   const dateInput={lang:"en-US"};
-  globalThis.document={
+  // Keep a local reference: this file already has a top-level fake
+  // `const document`, which shadows the global in assertions below.
+  const fakeDocument={
     documentElement:{lang:"en"},
     querySelectorAll:(sel)=>sel==='input[type="date"]'?[dateInput]:[],
   };
+  globalThis.document=fakeDocument;
   try{
     setLang("es",{save:false});
-    assert.equal(document.documentElement.lang,"es");
+    assert.equal(fakeDocument.documentElement.lang,"es");
     assert.equal(dateInput.lang,"es-ES");
     setLang("en",{save:false});
-    assert.equal(document.documentElement.lang,"en");
+    assert.equal(fakeDocument.documentElement.lang,"en");
     assert.equal(dateInput.lang,"en-US");
   }finally{ delete globalThis.document; }
 });
