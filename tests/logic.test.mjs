@@ -5,7 +5,7 @@ import { predictProb, americanOdds, impliedProb, noVigProb, impliedScore,
   from "../src/main/resources/static/js/predict-math.js";
 import { createTimeline, buildTimelineQuote, EVENT_ICONS }
   from "../src/main/resources/static/js/timeline.js";
-import { SCENARIO_PREFIX, parseScenario, weightPhrase, scenarioCard }
+import { SCENARIO_PREFIX, parseScenario, weightPhrase, scenarioCard, teamPercentages }
   from "../src/main/resources/static/js/scenario.js";
 import { createPredict, predictRow }
   from "../src/main/resources/static/js/predict.js";
@@ -355,13 +355,14 @@ test("scenarioCard carries the username scenario label",()=>{
   }),"eddie");
   assert.equal(card.children[0].className,"scenario-label");
   assert.equal(card.children[0].textContent,"eddie · scenario");
-  assert.ok(card.children[1].textContent.includes("vs fair market 86.3%"));
+  assert.ok(card.children[1].textContent.includes("Home 73.5% · Away 26.5%"));
+  assert.ok(card.children[1].textContent.includes("vs fair market Home 86.3% · Away 13.7%"));
   assert.equal(card.children[1].title,t("noVigTip"));
   // Pre-no-vig cards stored raw % as `market`; keep the raw label.
   const old=scenarioCard(JSON.stringify({
     home:73.5,fair:-278,market:90,std:73.5,factors:[],
   }),"eddie");
-  assert.ok(old.children[1].textContent.includes("vs market 90%"));
+  assert.ok(old.children[1].textContent.includes("vs market Home 90% · Away 10%"));
   assert.ok(!old.children[1].textContent.includes("fair market"));
 });
 
@@ -798,7 +799,7 @@ test("implied score label, tooltip, inputs, and scenario line EN ES",()=>{
     yScore:[31,23],mScore:[34,20],factors:[],
   }),"eddie");
   assert.equal(card.children[2].className,"scenario-score");
-  assert.equal(card.children[2].textContent,"Score 31–23 vs market 34–20");
+  assert.equal(card.children[2].textContent,"Score Home 31–Away 23 vs market Home 34–Away 20");
   assert.equal(card.children[2].title,t("impliedScoreTip"));
   const bad=scenarioCard(JSON.stringify({
     home:60,fair:-150,std:55,yScore:["x"],mScore:null,factors:[],
@@ -904,6 +905,7 @@ test("createPredict getState/setState round-trip + summary payload",()=>{
   assert.equal(payload.fairMarket,86.3);
   assert.deepEqual(payload.mScore,[34,20]);
   assert.ok(Array.isArray(payload.yScore));
+  assert.equal(payload.ht,"Home"); assert.equal(payload.at,"Away");
   assert.equal(payload.factors.length,6);
   assert.equal(payload.factors[1].weight,2);
   assert.deepEqual(payload.factors[5],
@@ -967,4 +969,29 @@ test("failed initial load hides splash and shows retry", async () => {
   assert.equal(I18N.en.retry, "Retry");
   assert.equal(I18N.es.retry, "Reintentar");
   assert.ok(main.includes("setTimeout(hideSplash, 10000)"));
+});
+
+test("team-labeled percentages both sides, EN/ES",()=>{
+  assert.equal(teamPercentages(42.5,"Wake Forest Demon Deacons","Texas Longhorns"),
+    "Wake Forest Demon Deacons 42.5% · Texas Longhorns 57.5%");
+  const card=scenarioCard(JSON.stringify({
+    ht:"Wake Forest Demon Deacons",at:"Texas Longhorns",
+    home:42.5,fair:135,fairMarket:37.8,std:45,factors:[]}),"eddie");
+  assert.ok(card.children[1].textContent.includes(
+    "Wake Forest Demon Deacons 42.5% · Texas Longhorns 57.5%"));
+  assert.ok(card.children[1].textContent.includes(
+    "fair market Wake Forest Demon Deacons 37.8% · Texas Longhorns 62.2%"));
+  // Old card without ht/at uses room team names.
+  const old=scenarioCard(JSON.stringify({home:42.5,fair:135,std:45,factors:[]}),
+    "eddie",null,{homeTeam:"Wake Forest",awayTeam:"Texas"});
+  assert.ok(old.children[1].textContent.includes("Wake Forest 42.5% · Texas 57.5%"));
+  assert.equal(t("verdictUnderpriced",{team:"Wake Forest",points:"4.7"},"en"),
+    "Your worldview says the books underprice Wake Forest by 4.7 points.");
+  assert.ok(t("verdictUnderpriced",{team:"Wake Forest",points:"4.7"},"es")
+    .includes("Wake Forest"));
+  assert.equal(t("helpsTeam",{team:"Texas"},"en"),"helps Texas");
+  assert.equal(t("helpsTeam",{team:"Texas"},"es"),"ayuda a Texas");
+  assert.ok(predictSrc.includes("teamPercentages"));
+  assert.ok(predictSrc.includes('directionFor'));
+  assert.ok(chat.includes("recapCall"));
 });
