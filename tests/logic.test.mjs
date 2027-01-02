@@ -84,6 +84,8 @@ test("remix snapshots my scenario, chip restores it",()=>{
     append(...children){this.children.push(...children);}};
   const elements={
     "#predict-market":{value:"-900"},
+    "#predict-market-away":{value:"600"},
+    "#predict-market-draw":{value:""},
     "#predict-remix":remixNote,
     "#my-scenario-chip":{hidden:true,textContent:""},
   };
@@ -117,7 +119,8 @@ test("remix snapshots my scenario, chip restores it",()=>{
   assert.deepEqual(predictFacts,[80,2.5,5,0,0]);
   assert.deepEqual(predictWeights,[1,2,0.5,1,1]);
   assert.deepEqual(api.snapshot,
-    {facts:[115,2.5,0,0,0],weights:[1,3,1,1,1],market:"-900"});
+    {facts:[115,2.5,0,0,0],weights:[1,3,1,1,1],market:"-900",
+     marketAway:"600",marketDraw:""});
   assert.equal(activeTab,"predict");
   assert.equal(chip.hidden,false);
   assert.equal(chip.textContent,"My scenario");
@@ -127,6 +130,7 @@ test("remix snapshots my scenario, chip restores it",()=>{
   assert.equal(remixNote.children[1].textContent,"Gary's");
   // Remixing someone else must not overwrite my snapshot.
   elements["#predict-market"].value="-110";
+  elements["#predict-market-away"].value="-110";
   api.remixScenario({factors:[{fact:0,weight:1}]},"Sally Ann");
   assert.deepEqual(api.snapshot.facts,[115,2.5,0,0,0]);
   assert.deepEqual(api.snapshot.weights,[1,3,1,1,1]);
@@ -137,6 +141,7 @@ test("remix snapshots my scenario, chip restores it",()=>{
   assert.equal(predictWeightSliders[1].value,3);
   assert.equal(predictWeightSliders[1].label.textContent,"3.0×");
   assert.equal(elements["#predict-market"].value,"-900");
+  assert.equal(elements["#predict-market-away"].value,"600");
   assert.equal(api.snapshot,null);
   assert.equal(api.remixUsername,null);
   assert.equal(elements["#predict-remix"].hidden,true);
@@ -299,11 +304,19 @@ test("predictRow builds a slider row without throwing",()=>{
 });
 test("scenarioCard carries the username scenario label",()=>{
   const card=scenarioCard(JSON.stringify({
-    home:73.5,fair:-278,market:86,std:73.5,
+    home:73.5,fair:-278,fairMarket:86.3,std:73.5,
     factors:[{name:"Home advantage",fact:2.5,weight:2}],
   }),"eddie");
   assert.equal(card.children[0].className,"scenario-label");
   assert.equal(card.children[0].textContent,"eddie · scenario");
+  assert.ok(card.children[1].textContent.includes("vs fair market 86.3%"));
+  assert.equal(card.children[1].title,t("noVigTip"));
+  // Pre-no-vig cards stored raw % as `market`; keep the raw label.
+  const old=scenarioCard(JSON.stringify({
+    home:73.5,fair:-278,market:90,std:73.5,factors:[],
+  }),"eddie");
+  assert.ok(old.children[1].textContent.includes("vs market 90%"));
+  assert.ok(!old.children[1].textContent.includes("fair market"));
 });
 
 
@@ -332,6 +345,39 @@ test("odds helpers stay finite on edge input",()=>{
   assert.equal(impliedProb(0),null);
   assert.equal(impliedProb("x"),null);
   assert.equal(impliedProb(-100),0.5);
+});
+const noVigProb=eval(`(()=>{${extract(chat,"impliedProb")}
+  ${extract(chat,"noVigProb")} return noVigProb;})()`);
+test("noVigProb strips the bookmaker cut",()=>{
+  // Georgia -900 (90.0% raw) vs BYU +600 (14.3% raw): 90/104.3.
+  assert.ok(Math.abs(noVigProb(-900,600)-0.863)<0.001);
+  assert.equal(noVigProb(-110,-110),0.5);
+  // Both fair sides add to 100%.
+  assert.ok(Math.abs(noVigProb(-900,600)+noVigProb(600,-900)-1)<1e-9);
+  // Soccer draw joins the total.
+  const threeWay=noVigProb(-110,200,250);
+  assert.ok(Math.abs(threeWay-
+    impliedProb(-110)/(impliedProb(-110)+impliedProb(200)+impliedProb(250)))<1e-9);
+  // No away odds -> raw fallback; no home odds -> null.
+  assert.equal(noVigProb(-900,null),impliedProb(-900));
+  assert.equal(noVigProb(-900,""),impliedProb(-900));
+  assert.equal(noVigProb(null,-110),null);
+  assert.equal(noVigProb(0,-110),null);
+});
+test("fair market label and beginner tooltip EN ES",()=>{
+  assert.equal(t("marketFair",{},"en"),"Market (fair)");
+  assert.equal(t("marketFair",{},"es"),"Mercado (justo)");
+  assert.ok(t("noVigTip",{},"en").includes("vig"));
+  assert.ok(t("noVigTip",{},"es").includes("vig"));
+  assert.equal(t("marketRaw",{pct:"90.0"},"en"),"raw 90.0%");
+  assert.equal(t("recapMarket",{},"en"),"fair market");
+  assert.equal(t("recapMarket",{},"es"),"mercado justo");
+  // Predict markup: away/draw inputs, raw line, dotted tooltip.
+  assert.ok(chatHtml.includes('id="predict-market-away"'));
+  assert.ok(chatHtml.includes('id="predict-market-draw"'));
+  assert.ok(chatHtml.includes('id="predict-mkt-raw"'));
+  assert.ok(chatHtml.includes('data-i18n-title="noVigTip"'));
+  assert.ok(chatHtml.includes(".no-vig-tip"));
 });
 test("scenarioCard tolerates null/malformed payloads",()=>{
   assert.doesNotThrow(()=>scenarioCard("null","eddie"));
@@ -469,20 +515,25 @@ test("scroll hint shows only while more sits below the panel",()=>{
 });
 test("scroll hint markup/CSS: small screens only, fade + chevron",()=>{
   const hint=chatHtml.match(
-    /<div id="scroll-hint"[\s\S]*?<\/div>/)[0];
-  assert.ok(hint.includes('aria-hidden="true"'));
+    /<button id="scroll-hint"[\s\S]*?<\/button>/)[0];
+  assert.ok(hint.includes('type="button"'));
+  assert.ok(hint.includes('data-i18n-aria="scrollDown"'));
   assert.ok(hint.includes("hidden"));
-  assert.ok(hint.includes('<span class="scroll-chevron"></span>'));
+  assert.ok(hint.includes(
+    '<span class="scroll-chevron" aria-hidden="true"></span>'));
   assert.ok(!/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u.test(hint));
   // Hidden by default; only the <=600px block displays it.
   assert.ok(chatHtml.includes(".scroll-hint { display: none; }"));
   const smallScreen=chatHtml.slice(
     chatHtml.lastIndexOf("@media (max-width: 600px)"));
   assert.ok(smallScreen.includes(".scroll-hint:not([hidden])"));
-  // Bottom fade into the panel colour, never blocks touches.
+  // Bottom fade into the panel colour. It catches taps itself:
+  // pointer-events none let them fall through to a scenario card
+  // under the fade in Chat, jumping to Predict.
   assert.ok(chatHtml.includes(
     "background: linear-gradient(to bottom, transparent, var(--card) 78%);"));
-  assert.ok(chatHtml.includes("pointer-events: none"));
+  assert.ok(chatHtml.includes("pointer-events: auto"));
+  assert.ok(!chatHtml.includes("pointer-events: none"));
   assert.ok(chatHtml.includes("height: 56px"));
   // CSS chevron points down; bounce respects reduced motion.
   assert.ok(chatHtml.includes("transform: rotate(45deg)"));
@@ -490,4 +541,46 @@ test("scroll hint markup/CSS: small screens only, fade + chevron",()=>{
     "@media (prefers-reduced-motion: reduce) {\n    .scroll-chevron { animation: none; }"));
   // main anchors the absolutely-positioned overlay.
   assert.ok(chatHtml.includes("position: relative;"));
+});
+test("scroll hint click scrolls active panel only, never switches tab",()=>{
+  const panel=()=>({hidden:false,scrollHeight:1000,scrollTop:0,
+    clientHeight:400,scrolledTo:null,
+    scrollTo(opts){this.scrolledTo=opts;}});
+  const api=eval(`(()=>{
+    const messagesEl=${JSON.stringify(panel())};
+    const predictEl=${JSON.stringify(panel())};
+    // JSON drops scrollTo; restore it on both fake panels.
+    for (const el of [messagesEl,predictEl]) {
+      el.scrolledTo=null;
+      el.scrollTo=function(opts){this.scrolledTo=opts;};
+    }
+    let activeTab="chat";
+    ${extract(chat,"scrollHintClick")}
+    return{messagesEl,predictEl,scrollHintClick,
+      setTab:(tab)=>{activeTab=tab;},
+      getTab:()=>activeTab};})()`);
+  let prevented=false, stopped=false;
+  const event={preventDefault:()=>{prevented=true;},
+    stopPropagation:()=>{stopped=true;}};
+  // In Chat the tap scrolls chat to its bottom and stays in Chat;
+  // Predict is untouched (regression: fall-through to a scenario
+  // card under the fade used to remix and jump to Predict).
+  api.scrollHintClick(event);
+  assert.equal(prevented,true);
+  assert.equal(stopped,true);
+  assert.deepEqual(api.messagesEl.scrolledTo,
+    {top:1000,behavior:"smooth"});
+  assert.equal(api.predictEl.scrolledTo,null);
+  assert.equal(api.getTab(),"chat");
+  // In Predict it scrolls Predict only.
+  api.setTab("predict");
+  api.scrollHintClick(event);
+  assert.deepEqual(api.predictEl.scrolledTo,
+    {top:1000,behavior:"smooth"});
+  assert.equal(api.getTab(),"predict");
+  // Timeline / hidden panel: no-op.
+  api.setTab("timeline");
+  api.messagesEl.scrolledTo=null;
+  api.scrollHintClick(event);
+  assert.equal(api.messagesEl.scrolledTo,null);
 });
