@@ -20,6 +20,23 @@ test("homepage loads games, pins featured first, no console errors", async ({ pa
   // Featured (live, #8 vs #1) pins above the earlier-listed game.
   await expect(cards.first()).toContainText("Georgia Bulldogs");
   await expect(cards.first().locator(".featured-badge")).toBeVisible();
+  // Live emphasis: filled red LIVE pill with quarter/clock grouped
+  // beside it (not buried in meta), big bold score.
+  const liveRow = cards.first().locator(".live-row");
+  await expect(liveRow).toBeVisible();
+  await expect(liveRow).toContainText("LIVE");
+  await expect(liveRow).toContainText("2nd Quarter");
+  await expect(cards.first().locator(".live-badge"))
+    .toHaveCSS("background-color", "rgb(185, 28, 28)");
+  await expect(cards.first().locator(".live-badge"))
+    .toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(cards.first().locator(".meta").first())
+    .not.toContainText("2nd Quarter");
+  const liveScore = cards.first().locator(".live-score");
+  await expect(liveScore).toContainText("BYU Cougars 0");
+  await expect(liveScore).toContainText("Georgia Bulldogs 14");
+  await expect(liveScore).toHaveCSS("font-weight", "800");
+  await expect(liveScore).toHaveCSS("font-size", "20px");
   await expect(cards.first()).toContainText(`${HISTORY.length} comments`);
   // Comment emphasis: active room is purple bold, the empty room
   // (mock count 0) is a white bold "be first" invitation.
@@ -90,6 +107,12 @@ test("chat page: scoreboard, timeline, and predict all render", async ({ page })
   await expect(page.locator("#home-score")).toHaveText("14");
   await expect(page.locator("#away-score")).toHaveText("0");
   await expect(page.locator("#score-status")).toContainText("LIVE");
+  await expect(page.locator("#score-status")).toContainText("2nd Quarter");
+  await expect(page.locator("#score-status"))
+    .toHaveCSS("background-color", "rgb(185, 28, 28)");
+  await expect(page.locator("#score-status"))
+    .toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(page.locator("#score-status")).toHaveCSS("font-size", "16px");
   await expect(page.locator("#messages .msg")).toHaveCount(HISTORY.length);
   await expect(page.locator("#status")).toContainText("Connected");
 

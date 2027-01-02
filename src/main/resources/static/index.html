@@ -11,7 +11,7 @@
           --muted: #9aa3b2; --border: #303642;
           --accent: #eef1f6; --on-accent: #111318;
           --market: #9aa3b2; --standard: #4ade80; --yours: #c4b5fd;
-          --live: #f87171; --featured: #fbbf24;
+          --live: #f87171; --live-fill: #b91c1c; --featured: #fbbf24;
         }
         * { box-sizing: border-box; }
         [hidden] { display: none !important; }
@@ -93,14 +93,26 @@
         .status { color: var(--accent); font-weight: 600; }
       .team-logos { display: flex; gap: 0.5rem; margin-bottom: 0.35rem; }
   .team-logos img { width: 36px; height: 36px; object-fit: contain; }
-  .game.live { box-shadow: 0 0 0 2px #f8717133; }
+  /* Live games must read at a glance: strong red accent, filled
+     LIVE pill (white on --live-fill is 6.5:1, WCAG AA), quarter/
+     clock grouped with the pill, score big and bold. Pulse is
+     decoration only; reduced-motion rules below turn it off. */
+  .game.live { border-color: var(--live);
+    box-shadow: 0 0 0 2px rgba(248,113,113,.45), 0 2px 14px rgba(185,28,28,.35); }
   .game.final { opacity: 0.75; }
   .postponed-badge { color: var(--featured); border: 1px solid var(--featured);
     font-size: 14px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
     display: inline-flex; align-items: center; align-self: center; line-height: 1; }
-  .live-badge { color: var(--live); font-weight: 700; font-size: 14px;
-    align-self: center; animation: live-pulse 1.6s ease-in-out infinite; }
-  @keyframes live-pulse { 50% { opacity: 0.35; } }
+  .live-row { display: flex; flex-wrap: wrap; align-items: center;
+    gap: 8px; margin-top: 8px; }
+  .live-badge { background: var(--live-fill); color: #fff; font-weight: 800;
+    font-size: 14px; letter-spacing: 0.04em; padding: 4px 12px;
+    border-radius: 999px; display: inline-flex; align-items: center;
+    line-height: 1.2; animation: live-pulse 1.6s ease-in-out infinite; }
+  .live-status { color: var(--live); font-size: 16px; font-weight: 800; }
+  .live-score { margin-top: 6px; color: var(--text);
+    font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  @keyframes live-pulse { 50% { opacity: 0.55; } }
   input, select { font-size: 16px; }
   .page-header { display: flex; align-items: flex-start; justify-content: space-between;
     gap: 12px; flex-wrap: nowrap; }
