@@ -14,7 +14,6 @@ const league = params.get("league") ?? "college-football";
 // across leagues in topics or stored history.
 const roomId = league === "college-football" ? gameId : `${league}-${gameId}`;
 
-const titleEl = document.querySelector("#title");
 const statusEl = document.querySelector("#status");
 const messagesEl = document.querySelector("#messages");
 const form = document.querySelector("#send-form");
@@ -51,8 +50,23 @@ function storageSet(key, value) {
   try { localStorage.setItem(key, value); } catch { /* ignore */ }
 }
 function applyTitle() {
-  if (titleEl) titleEl.textContent = title ?? t("gameChat");
+  // No visible room title: the scoreboard is the heading. The
+  // matchup title still names the browser tab and carries the
+  // rankings the score endpoint does not return.
   document.title = title ? t("gameChatTitle", { title }) : t("gameChat");
+}
+// "#5 Texas Longhorns vs. #4 Wake Forest…" (or "at" / "en casa de")
+// -> ranked scoreboard names. Rank is only applied when the title
+// side actually names this team, so a stale title cannot mislabel.
+function rankedTeamName(side, name) {
+  if (!name || name.startsWith("#")) return name;
+  const parts = (title ?? "").split(/\s+(?:vs\.?|en casa de|at)\s+/);
+  const part = parts[side === "away" ? 0 : 1]?.trim() ?? "";
+  const rank = part.match(/^#(\d+)\s+(.*)$/);
+  if (!rank) return name;
+  const titled = rank[2].trim();
+  return titled === name || titled.includes(name) || name.includes(titled)
+    ? `#${rank[1]} ${name}` : name;
 }
 applyTitle();
 if (usernameInput) usernameInput.value = storageGet("chat-username") ?? "";
@@ -387,8 +401,8 @@ function renderScore(score) {
   lastScore = score;
   if (scoreboardEl) scoreboardEl.hidden = false;
   scoreboardEl?.classList.toggle("live", score.state === "in");
-  setText("#away-name", score.awayTeam ?? t("away"));
-  setText("#home-name", score.homeTeam ?? t("home"));
+  setText("#away-name", rankedTeamName("away", score.awayTeam ?? t("away")));
+  setText("#home-name", rankedTeamName("home", score.homeTeam ?? t("home")));
 
   // Postponed/cancelled is not final: Predict stays open, no recap.
   const isFinal = score.completed && !isPostponedOrCancelled(score.status);
