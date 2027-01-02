@@ -136,7 +136,10 @@ export async function mockApis(page, { final = false } = {}) {
   // Pin English so assertions don't depend on the runner's locale.
   await page.addInitScript(() => {
     try {
-      localStorage.setItem("betbuddy-lang", "en");
+      // Default English per test, but never overwrite a language
+      // the test itself saved (homepage -> room persistence).
+      if (!localStorage.getItem("betbuddy-lang"))
+        localStorage.setItem("betbuddy-lang", "en");
       localStorage.removeItem("betbuddy-prefs");
     } catch { /* storage unavailable */ }
   });

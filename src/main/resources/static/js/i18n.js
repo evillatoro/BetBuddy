@@ -461,7 +461,7 @@ export function setLang(lang, { save = true } = {}) {
   listeners.forEach((fn) => fn(currentLang));
 }
 
-// Wire the EN|ES toggle buttons (present on both pages) and apply
+// Wire the EN|ES toggle buttons (homepage only) and apply
 // the initial language. onChange re-renders dynamic content.
 export function initI18n(onChange) {
   if (onChange) listeners.add(onChange);
