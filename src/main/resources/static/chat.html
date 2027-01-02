@@ -281,6 +281,13 @@
   @media (prefers-reduced-motion: reduce) {
     .scroll-chevron { animation: none; }
   }
+
+  .site-footer { margin: 8px auto 0; padding: 8px 16px 0; flex: none; text-align: center;
+    border-top: 1px solid var(--border); color: var(--muted); }
+  .site-footer .footer-brand { color: var(--text); font-weight: 800; letter-spacing: 0.02em; }
+  .site-footer p { margin: 2px 0 0; font-size: 12px; }
+  .site-footer .footer-tagline { font-style: italic; }
+  .site-footer .footer-credit { color: #6e7681; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; margin-top: 10px; }
 </style>
 </head>
 <body>
@@ -397,6 +404,12 @@
       <button id="send" type="submit" disabled data-i18n="send">Send</button>
     </div>
   </form>
+    <footer class="site-footer">
+        <p class="footer-brand">BetBuddy</p>
+        <p class="footer-tagline" data-i18n="tagline">Your Buddy's got a call. Beat it.</p>
+        <p data-i18n="footerLearn">Learn Socratic-style: predict, get graded, improve.</p>
+        <p class="footer-credit" data-i18n="footerCredit">Built by Eddie with Muse</p>
+    </footer>
 </main>
 <script type="module" src="js/chat.js"></script>
 </body>
