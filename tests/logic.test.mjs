@@ -1099,7 +1099,7 @@ test("homepage onboarding explains BetBuddy EN/ES",()=>{
   assert.ok(mainSrc.includes("section.hidden = false"));
   assert.ok(mainSrc.includes("section.hidden = true"));
 });
-test("room hierarchy compact: no footer, smaller title/scoreboard, AA kept",()=>{
+test("room hierarchy compact: no footer, compact scoreboard, AA kept",()=>{
   assert.ok(indexHtml.includes('class="site-footer"'));
   assert.ok(indexHtml.includes('data-i18n="footerLearn"'));
   assert.ok(indexHtml.includes('data-i18n="footerCredit"'));
@@ -1109,7 +1109,7 @@ test("room hierarchy compact: no footer, smaller title/scoreboard, AA kept",()=>
   assert.ok(!chatHtml.includes("footerCredit"));
   // Compact hierarchy, WCAG AA floor kept: nothing under 14px,
   // LIVE pill stays 16px filled, targets stay 44px.
-  assert.ok(chatHtml.includes("h1 { margin: 4px 0 2px; font-size: 20px; }"));
+  assert.ok(!chatHtml.includes('id="title"')); // scoreboard is the heading
   assert.ok(chatHtml.includes("border-radius: 12px; padding: 10px 12px; margin-bottom: 8px;"));
   assert.ok(chatHtml.includes("font-size: 28px; font-weight: 800;"));
   assert.ok(chatHtml.includes("#score-status.live { background: var(--live-fill); color: #fff;"));
@@ -1292,4 +1292,31 @@ test("recap return: record, most-recent final, dismiss permanent EN/ES",()=>{
     assert.ok(t("recapReturn",{title:"A vs B"},lang).includes("A vs B"));
     assert.ok(t("recapReturnDismiss",{},lang).length>0);
   }
+});
+
+test("compact scoreboard: no room title, rankings in scoreboard, homepage-only lang toggle",()=>{
+  // Redundant room title gone; scoreboard is the heading.
+  assert.ok(!chatHtml.includes('id="title"'));
+  assert.ok(chatHtml.includes('<h1 class="teams"'));
+  // Rankings parsed from the matchup title into scoreboard names.
+  assert.ok(chat.includes("rankedTeamName"));
+  assert.ok(chat.includes('setText("#away-name", rankedTeamName("away"'));
+  assert.ok(chat.includes('setText("#home-name", rankedTeamName("home"'));
+  // Presence/status sits below the scoreboard, small (14px).
+  assert.ok(chatHtml.indexOf('id="scoreboard"') < chatHtml.indexOf('id="status"'));
+  assert.ok(chatHtml.includes("#status { color: var(--muted); margin: 0 0 8px; font-size: 14px; }"));
+  // Language toggle homepage only; setting persists via
+  // localStorage and applies in the room (initI18n), while user
+  // chat messages are never translated.
+  assert.ok(indexHtml.includes('class="lang-toggle"'));
+  assert.ok(!chatHtml.includes("lang-toggle"));
+  assert.ok(!chatHtml.includes("data-lang"));
+  assert.ok(chat.includes("initI18n"));
+  const i18nSrc=fs.readFileSync("src/main/resources/static/js/i18n.js","utf8");
+  assert.ok(i18nSrc.includes('localStorage.getItem("betbuddy-lang")'));
+  assert.ok(i18nSrc.includes('localStorage.setItem("betbuddy-lang"'));
+  assert.ok(i18nSrc.includes("never translated"));
+  // Back link kept; AA floors kept.
+  assert.ok(chatHtml.includes('class="back"'));
+  assert.ok(!/font-size:\s*1[123]px/.test(chatHtml));
 });

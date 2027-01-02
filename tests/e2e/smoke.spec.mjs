@@ -103,7 +103,12 @@ test("chat page: scoreboard, timeline, and predict all render", async ({ page })
 
   // Scoreboard + history.
   await expect(page.locator("#scoreboard")).toBeVisible();
-  await expect(page.locator("#home-name")).toHaveText("Georgia Bulldogs");
+  // No redundant room title; rankings live in the scoreboard.
+  await expect(page.locator("#title")).toHaveCount(0);
+  await expect(page.locator("#away-name")).toHaveText("#8 BYU Cougars");
+  await expect(page.locator("#home-name")).toHaveText("#1 Georgia Bulldogs");
+  // Language toggle is homepage-only.
+  await expect(page.locator("[data-lang]")).toHaveCount(0);
   await expect(page.locator("#home-score")).toHaveText("14");
   await expect(page.locator("#away-score")).toHaveText("0");
   await expect(page.locator("#score-status")).toContainText("LIVE");
@@ -381,4 +386,19 @@ test("recap return dismiss is permanent for that game", async ({ page }) => {
   await page.reload();
   await expect(page.locator("#games .game")).toHaveCount(2);
   await expect(page.locator("#recap-return")).toBeHidden();
+});
+
+test("homepage language persists into room; user chat untranslated", async ({ page }) => {
+  const errors = watchConsole(page);
+  await page.goto("/index.html");
+  await page.locator('[data-lang="es"]').click();
+  await page.locator("#games .game").first().click();
+  await expect(page).toHaveURL(new RegExp(`chat\\.html\\?gameId=${GAME_ID}`));
+  // No toggle in the room, but the saved Spanish UI applies.
+  await expect(page.locator("[data-lang]")).toHaveCount(0);
+  await expect(page.locator(".back")).toContainText("Todos los partidos");
+  await expect(page.locator("#status")).toContainText("Conectado");
+  // User chat messages stay exactly as written.
+  await expect(page.locator("#messages")).toContainText("go dawgs!");
+  expect(errors).toEqual([]);
 });

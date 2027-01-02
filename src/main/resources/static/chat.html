@@ -38,23 +38,24 @@
     }
     a.back { color: var(--accent); text-decoration: none; font-size: 14px;
       display: inline-flex; align-items: center; min-height: 44px; }
-    h1 { margin: 4px 0 2px; font-size: 20px; }
     #status { color: var(--muted); margin: 0 0 8px; font-size: 14px; }
     #scoreboard {
       background: var(--card); border: 1px solid var(--border);
       border-radius: 12px; padding: 10px 12px; margin-bottom: 8px;
       text-align: center;
     }
+    /* Scoreboard is the room heading: no redundant title above it. */
     #scoreboard .teams {
       display: flex; align-items: center; justify-content: space-between;
-      gap: 12px;
+      gap: 12px; margin: 0; font-size: 16px; font-weight: 400;
     }
     #scoreboard .team { flex: 1; min-width: 0; }
     #scoreboard .team-name {
-      font-weight: 650; font-size: 16px; overflow-wrap: anywhere;
+      display: block; font-weight: 650; font-size: 16px;
+      overflow-wrap: anywhere;
     }
     #scoreboard .team-score {
-      font-size: 28px; font-weight: 800; line-height: 1.1;
+      display: block; font-size: 28px; font-weight: 800; line-height: 1.1;
       font-variant-numeric: tabular-nums;
     }
     #scoreboard .team.winner .team-score { color: var(--accent); }
@@ -246,7 +247,6 @@
       main { padding: 10px 12px 10px; overflow: hidden; }
       /* Panels absorb the squeeze (44px targets + onboarding
          banner) instead of pushing the composer off-screen. */
-      h1 { font-size: 18px; margin: 2px 0; }
       #status { margin: 0 0 8px; font-size: 14px; }
       #scoreboard { padding: 8px 12px; margin-bottom: 8px; }
       #scoreboard .team-name { font-size: 14px; }
@@ -266,7 +266,7 @@
          banner) instead of pushing the composer off-screen.
          Last in the block so it beats the min-heights above. */
       #messages, #predict, #timeline { min-height: 0; }
-      .page-header, #scoreboard, .tabs, .room-onboarding,
+      #scoreboard, .tabs, .room-onboarding,
       form { flex: none; }
     }
     .new-messages-pill { min-height: 44px; position: absolute; left: 50%; transform: translateX(-50%);
@@ -289,16 +289,6 @@
   .prob-fill.market { background: var(--market); }
   .prob-fill.standard { background: var(--standard); }
   .prob-fill.yours { background: var(--yours); }
-  .page-header { display: flex; align-items: flex-start; justify-content: space-between;
-    gap: 12px; flex-wrap: nowrap; }
-  .page-header h1 { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-  .lang-toggle { display: inline-flex; flex: none; border: 1px solid var(--border);
-    border-radius: 999px; overflow: hidden; }
-  .lang-toggle button { background: transparent; border: none; border-radius: 0;
-    color: var(--muted); padding: 6px 12px; min-width: 44px; min-height: 44px; font-weight: 700; cursor: pointer; }
-  .lang-toggle button.active, .lang-toggle button[aria-pressed="true"] {
-    background: var(--accent); color: var(--on-accent); }
-  .page-header { flex: none; }
   /* Scroll hint: on small screens the Predict/chat panels scroll
      internally with no visible scrollbar, so a bottom fade +
      chevron says "more below". chat.js positions it over the
@@ -341,29 +331,22 @@
 <body>
 <main>
   <a class="back" href="index.html" data-i18n="allGames">← All games</a>
-  <div class="page-header">
-    <h1 id="title">Game chat</h1>
-    <div class="lang-toggle" role="group" data-i18n-aria="language" aria-label="Language">
-      <button type="button" data-lang="en" aria-pressed="true" class="active">EN</button>
-      <button type="button" data-lang="es" aria-pressed="false">ES</button>
-    </div>
-  </div>
-  <p id="status" data-i18n="connecting">Connecting…</p>
 
   <section id="scoreboard" aria-live="polite" hidden>
-    <div class="teams">
-      <div class="team" id="away-team">
-        <div class="team-name" id="away-name" data-i18n="away">Away</div>
-        <div class="team-score" id="away-score">–</div>
-      </div>
-      <div class="versus" data-i18n="versus">vs</div>
-      <div class="team" id="home-team">
-        <div class="team-name" id="home-name" data-i18n="home">Home</div>
-        <div class="team-score" id="home-score">–</div>
-      </div>
-    </div>
+    <h1 class="teams">
+      <span class="team" id="away-team">
+        <span class="team-name" id="away-name">Away</span>
+        <span class="team-score" id="away-score">–</span>
+      </span>
+      <span class="versus" data-i18n="versus">vs</span>
+      <span class="team" id="home-team">
+        <span class="team-name" id="home-name">Home</span>
+        <span class="team-score" id="home-score">–</span>
+      </span>
+    </h1>
     <span id="score-status" data-i18n="loadingScore">Loading score…</span>
   </section>
+  <p id="status" data-i18n="connecting">Connecting…</p>
 
   <nav class="tabs" role="tablist" data-i18n-aria="gamePanels" aria-label="Game panels">
     <button id="tab-chat" type="button" role="tab" aria-selected="true"
