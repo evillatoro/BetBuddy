@@ -422,6 +422,8 @@ function gameCard(game) {
     const ranked = (rank, name) => rank ? `#${rank} ${name ?? t("tbd")}` : (name ?? t("tbd"));
     const matchupText = `${ranked(game.awayRank, game.awayTeam)} ${separator} ${ranked(game.homeRank, game.homeTeam)}`;
     const chatParams = new URLSearchParams({ gameId: game.id, title: matchupText, league: leagueSelect.value });
+    // Predict defaults home advantage to 0 at neutral sites.
+    if (game.neutralSite) chatParams.set("neutral", "1");
     card.href = `chat.html?${chatParams}`;
     if (gamePhase(game) === 0) card.classList.add("live");
     if (gamePhase(game) === 2) card.classList.add("final");
