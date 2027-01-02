@@ -1099,13 +1099,21 @@ test("homepage onboarding explains BetBuddy EN/ES",()=>{
   assert.ok(mainSrc.includes("section.hidden = false"));
   assert.ok(mainSrc.includes("section.hidden = true"));
 });
-test("greyscale footer on homepage and room EN ES",()=>{
-  for(const html of [indexHtml,chatHtml]){
-    assert.ok(html.includes('class="site-footer"'));
-    assert.ok(html.includes('data-i18n="footerLearn"'));
-    assert.ok(html.includes('data-i18n="footerCredit"'));
-    assert.ok(html.includes("Built by Eddie with Muse"));
-  }
+test("room hierarchy compact: no footer, smaller title/scoreboard, AA kept",()=>{
+  assert.ok(indexHtml.includes('class="site-footer"'));
+  assert.ok(indexHtml.includes('data-i18n="footerLearn"'));
+  assert.ok(indexHtml.includes('data-i18n="footerCredit"'));
+  assert.ok(indexHtml.includes("Built by Eddie with Muse"));
+  // Room screen is for chat/Predict: no footer markup or CSS.
+  assert.ok(!chatHtml.includes("site-footer"));
+  assert.ok(!chatHtml.includes("footerCredit"));
+  // Compact hierarchy, WCAG AA floor kept: nothing under 14px,
+  // LIVE pill stays 16px filled, targets stay 44px.
+  assert.ok(chatHtml.includes("h1 { margin: 4px 0 2px; font-size: 20px; }"));
+  assert.ok(chatHtml.includes("border-radius: 12px; padding: 10px 12px; margin-bottom: 8px;"));
+  assert.ok(chatHtml.includes("font-size: 28px; font-weight: 800;"));
+  assert.ok(chatHtml.includes("#score-status.live { background: var(--live-fill); color: #fff;"));
+  assert.ok(!/font-size:\s*1[123]px/.test(chatHtml));
   assert.equal(I18N.en.footerCredit,"Built by Eddie with Muse");
   assert.equal(I18N.es.footerCredit,"Creado por Eddie con Muse");
   assert.ok(I18N.en.footerLearn.includes("Socratic-style"));

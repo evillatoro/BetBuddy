@@ -38,11 +38,11 @@
     }
     a.back { color: var(--accent); text-decoration: none; font-size: 14px;
       display: inline-flex; align-items: center; min-height: 44px; }
-    h1 { margin: 8px 0 4px; font-size: 24px; }
-    #status { color: var(--muted); margin: 0 0 16px; font-size: 14px; }
+    h1 { margin: 4px 0 2px; font-size: 20px; }
+    #status { color: var(--muted); margin: 0 0 8px; font-size: 14px; }
     #scoreboard {
       background: var(--card); border: 1px solid var(--border);
-      border-radius: 12px; padding: 16px; margin-bottom: 12px;
+      border-radius: 12px; padding: 10px 12px; margin-bottom: 8px;
       text-align: center;
     }
     #scoreboard .teams {
@@ -54,13 +54,13 @@
       font-weight: 650; font-size: 16px; overflow-wrap: anywhere;
     }
     #scoreboard .team-score {
-      font-size: 40px; font-weight: 800; line-height: 1.1;
+      font-size: 28px; font-weight: 800; line-height: 1.1;
       font-variant-numeric: tabular-nums;
     }
     #scoreboard .team.winner .team-score { color: var(--accent); }
     #scoreboard .versus { color: var(--muted); font-size: 14px; }
     #score-status {
-      display: inline-block; margin-top: 10px; padding: 3px 12px;
+      display: inline-block; margin-top: 6px; padding: 3px 12px;
       border-radius: 999px; border: 1px solid var(--border);
       color: var(--muted); font-size: 14px; font-weight: 600;
     }
@@ -245,12 +245,12 @@
     @media (max-width: 600px) {
       main { padding: 10px 12px 10px; overflow: hidden; }
       /* Panels absorb the squeeze (44px targets + onboarding
-         banner) instead of pushing composer/footer off-screen. */
-      h1 { font-size: 19px; margin: 4px 0 2px; }
+         banner) instead of pushing the composer off-screen. */
+      h1 { font-size: 18px; margin: 2px 0; }
       #status { margin: 0 0 8px; font-size: 14px; }
       #scoreboard { padding: 8px 12px; margin-bottom: 8px; }
       #scoreboard .team-name { font-size: 14px; }
-      #scoreboard .team-score { font-size: 24px; }
+      #scoreboard .team-score { font-size: 22px; }
       #scoreboard .versus { font-size: 14px; }
       #score-status { margin-top: 4px; font-size: 14px; padding: 2px 10px; }
       #score-status.live { font-size: 16px; padding: 6px 16px; }
@@ -262,17 +262,12 @@
       #timeline-list .when { flex-basis: 62px; }
       #messages { min-height: 64px; margin-bottom: 8px; padding: 10px 12px; }
       .scenario-card { padding: 14px; }
-      /* Compact footer on phones: brand + credit only, so the
-         44px targets above never push the panels off-screen. */
-      .site-footer { padding: 4px 8px 0; margin-top: 4px; }
-      .site-footer .footer-tagline, .site-footer .footer-learn { display: none; }
-      .site-footer .footer-credit { margin-top: 2px; }
       /* Panels absorb the squeeze (44px targets + onboarding
-         banner) instead of pushing composer/footer off-screen.
+         banner) instead of pushing the composer off-screen.
          Last in the block so it beats the min-heights above. */
       #messages, #predict, #timeline { min-height: 0; }
       .page-header, #scoreboard, .tabs, .room-onboarding,
-      form, .site-footer { flex: none; }
+      form { flex: none; }
     }
     .new-messages-pill { min-height: 44px; position: absolute; left: 50%; transform: translateX(-50%);
     bottom: 5.5rem; z-index: 5; border: none; border-radius: 999px;
@@ -337,12 +332,6 @@
     .scroll-chevron { animation: none; }
   }
 
-  .site-footer { margin: 8px auto 0; padding: 8px 16px 0; flex: none; text-align: center;
-    border-top: 1px solid var(--border); color: var(--muted); }
-  .site-footer .footer-brand { color: var(--text); font-weight: 800; letter-spacing: 0.02em; }
-  .site-footer p { margin: 2px 0 0; font-size: 14px; }
-  .site-footer .footer-tagline { font-style: italic; }
-  .site-footer .footer-credit { color: var(--muted); font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; margin-top: 10px; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important;
       transition: none !important; scroll-behavior: auto !important; }
@@ -486,12 +475,6 @@
       <button id="send" type="submit" disabled data-i18n="send">Send</button>
     </div>
   </form>
-    <footer class="site-footer">
-        <p class="footer-brand">BetBuddy</p>
-        <p class="footer-tagline" data-i18n="tagline">Your Buddy's got a call. Beat it.</p>
-        <p class="footer-learn" data-i18n="footerLearn">Learn Socratic-style: predict, get graded, improve.</p>
-        <p class="footer-credit" data-i18n="footerCredit">Built by Eddie with Muse</p>
-    </footer>
 </main>
 <script type="module" src="js/chat.js"></script>
 </body>
