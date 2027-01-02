@@ -11,6 +11,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 
 import static org.mockito.Mockito.mock;
@@ -36,7 +37,8 @@ class EspnDataControllerTest {
 
     @Test
     void scheduleDefaultsToCollegeFootball() throws Exception {
-        when(client.getGamesOn(League.COLLEGE_FOOTBALL, LocalDate.of(2027, 1, 1), 90))
+        when(client.getGamesOn(League.COLLEGE_FOOTBALL, LocalDate.of(2027, 1, 1), 90,
+                        ZoneId.of("America/New_York")))
                 .thenReturn(List.of(new GameSchedule("1", "BYU vs UGA", "BYU vs UGA",
                         Instant.parse("2027-01-01T21:00:00Z"), "Scheduled",
                         "Georgia Bulldogs", "BYU Cougars", "0", "0",
@@ -50,7 +52,8 @@ class EspnDataControllerTest {
 
     @Test
     void schedulePassesLeagueThrough() throws Exception {
-        when(client.getGamesOn(League.LA_LIGA, LocalDate.of(2027, 1, 2), 90))
+        when(client.getGamesOn(League.LA_LIGA, LocalDate.of(2027, 1, 2), 90,
+                        ZoneId.of("America/New_York")))
                 .thenReturn(List.of());
 
         mockMvc.perform(get("/api/espn-data/schedule")
@@ -58,7 +61,8 @@ class EspnDataControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isEmpty());
 
-        verify(client).getGamesOn(League.LA_LIGA, LocalDate.of(2027, 1, 2), 90);
+        verify(client).getGamesOn(League.LA_LIGA, LocalDate.of(2027, 1, 2), 90,
+                ZoneId.of("America/New_York"));
     }
 
     @Test
@@ -80,7 +84,8 @@ class EspnDataControllerTest {
         // Regression: server UTC date skipped tonight's games after
         // 7pm ET; the browser now sends its local date.
         when(client.getNextGames(League.COLLEGE_FOOTBALL,
-                LocalDate.of(2026, 12, 31), 90, 30))
+                LocalDate.of(2026, 12, 31), 90, 30,
+                ZoneId.of("America/New_York")))
                 .thenReturn(new NextGames(LocalDate.of(2026, 12, 31), List.of()));
 
         mockMvc.perform(get("/api/espn-data/schedule/next")
@@ -89,7 +94,8 @@ class EspnDataControllerTest {
                 .andExpect(jsonPath("$.date").value("2026-12-31"));
 
         verify(client).getNextGames(League.COLLEGE_FOOTBALL,
-                LocalDate.of(2026, 12, 31), 90, 30);
+                LocalDate.of(2026, 12, 31), 90, 30,
+                ZoneId.of("America/New_York"));
     }
 
     @Test
