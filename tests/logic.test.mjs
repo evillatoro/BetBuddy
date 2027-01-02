@@ -903,3 +903,43 @@ test("createPredict getState/setState round-trip + summary payload",()=>{
   assert.ok(!chat.includes("function loadMarketOdds("));
   assert.ok(!chat.includes("function loadEloBaseline("));
 });
+
+test("failed initial load hides splash and shows retry", async () => {
+  // Drive the real loadNextSchedule with a failing fetch: the
+  // splash must fade (finally) and Retry must appear, instead of
+  // the splash covering the error forever.
+  let splashHidden = false, shown = null, cleared = false;
+  const loadNextSchedule = eval(`(async () => {
+    const API_BASE = "";
+    const leagueSelect = { value: "nfl" };
+    const groupsSelect = { value: "90" };
+    const dateInput = { value: "" };
+    const filterInput = { value: "" };
+    const gamesSection = { replaceChildren() { cleared = true; } };
+    let retryAction = null;
+    const t = (k, v) => k + (v?.status ?? v?.error ?? "");
+    const todayAsInputValue = () => "2027-01-02";
+    const showSkeletons = () => {};
+    const renderGames = () => {};
+    const runSearch = () => {};
+    const hideSplash = () => { splashHidden = true; };
+    const showMessage = (text, isError, retry) => {
+      shown = { text: text(), isError, retry }; };
+    const fetchWithTimeout = async () => ({ ok: false, status: 500 });
+    async ${extract(main, "loadNextSchedule")}
+    await loadNextSchedule();
+    return retryAction;
+  })`);
+  const retryAction = await loadNextSchedule();
+  assert.equal(splashHidden, true);
+  assert.equal(cleared, true);
+  assert.equal(shown.isError, true);
+  assert.equal(shown.retry, true);
+  assert.equal(typeof retryAction, "function");
+  // Markup + strings: Retry button, EN/ES, splash failsafe timer.
+  assert.ok(indexHtml.includes('id="retry"'));
+  assert.ok(indexHtml.includes('data-i18n="retry"'));
+  assert.equal(I18N.en.retry, "Retry");
+  assert.equal(I18N.es.retry, "Reintentar");
+  assert.ok(main.includes("setTimeout(hideSplash, 10000)"));
+});
