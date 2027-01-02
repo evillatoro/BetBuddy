@@ -39,6 +39,8 @@ test("homepage card opens the game chat with full history", async ({ page }) => 
   // Scenario bubble keeps its username label (the original crash site).
   await expect(page.locator(".scenario-card .scenario-label"))
     .toContainText("eddie");
+  await expect(page.locator(".scenario-card .scenario-head"))
+    .toContainText("vs fair market 86.3%");
 
   expect(errors).toEqual([]);
 });
@@ -89,7 +91,12 @@ test("chat page: scoreboard, timeline, and predict all render", async ({ page })
   await expect(page.locator('#predict-facts input[type="range"]')).toHaveCount(5);
   await expect(page.locator('#predict-weights input[type="range"]')).toHaveCount(5);
   await expect(page.locator("#predict-market")).toHaveValue("-900");
-  await expect(page.locator("#predict-mkt")).toContainText("%");
+  await expect(page.locator("#predict-market-away")).toHaveValue("600");
+  // No-vig: -900/+600 is 90.0% raw but 86.3% fair, raw shown small.
+  await expect(page.locator("#predict-mkt")).toHaveText("86.3%");
+  await expect(page.locator("#predict-mkt-raw")).toHaveText("raw 90.0%");
+  await expect(page.locator(".no-vig-tip"))
+    .toHaveAttribute("title", /vig/);
   await expect(page.locator("#predict-std")).toContainText("%");
   await expect(page.locator("#predict-you")).toContainText("%");
   await expect(page.locator("#predict-odds-source")).toContainText("Elo");
@@ -213,9 +220,25 @@ test("small screen scroll hint fades in until panel bottom", async ({ page }) =>
   await expect(page.locator(".new-messages-pill")).toBeHidden();
   await page.locator("#messages").evaluate((el) => { el.scrollTop = 0; });
   await expect(hint).toBeVisible();
-  await page.locator("#messages").evaluate((el) => {
-    el.scrollTop = el.scrollHeight;
+  // The hint itself is the tap target (not whatever sits under
+  // the fade), and tapping it scrolls Chat to the bottom while
+  // staying in Chat -- regression: pointer-events none let the
+  // tap fall through to a scenario card, jumping to Predict.
+  const hitHint = await hint.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(
+      r.x + r.width / 2, r.y + r.height / 2);
+    return hit === el || el.contains(hit);
   });
+  expect(hitHint).toBe(true);
+  await hint.click();
+  await expect(page.locator("#messages")).toBeVisible();
+  await expect(page.locator("#predict")).toBeHidden();
+  await expect(page.locator("#tab-chat"))
+    .toHaveAttribute("aria-selected", "true");
+  await expect.poll(() => page.locator("#messages").evaluate(
+    (el) => el.scrollHeight - el.scrollTop - el.clientHeight))
+    .toBeLessThanOrEqual(24);
   await expect(hint).toBeHidden();
 
   // Desktop widths never show it, even mid-scroll on Predict.
