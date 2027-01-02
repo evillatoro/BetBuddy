@@ -52,8 +52,8 @@ export function teamPercentages(homePct, homeTeam, awayTeam) {
   return `${homeTeam} ${home}% · ${awayTeam} ${away}%`;
 }
 
-export function scenarioCard(json, username, onRemix, teams = {}) {
-  const card = document.createElement("div");
+export function scenarioCard(json, username, onRemix, teams = {}, doc = document) {
+  const card = doc.createElement("div");
   card.className = "scenario-card";
   card.dataset.json = json;
   if (username) card.dataset.username = username;
@@ -66,12 +66,12 @@ export function scenarioCard(json, username, onRemix, teams = {}) {
     return card;
   }
   if (username) {
-    const label = document.createElement("div");
+    const label = doc.createElement("div");
     label.className = "scenario-label";
     label.textContent = t("scenarioLabel", { username });
     card.append(label);
   }
-  const head = document.createElement("div");
+  const head = doc.createElement("div");
   head.className = "scenario-head";
   const homeTeam = data.ht || teams.homeTeam || t("home");
   const awayTeam = data.at || teams.awayTeam || t("away");
@@ -95,7 +95,7 @@ export function scenarioCard(json, username, onRemix, teams = {}) {
   const yourScore = scorePair(data.yScore);
   const marketScore = scorePair(data.mScore);
   if (yourScore && marketScore) {
-    const score = document.createElement("div");
+    const score = doc.createElement("div");
     score.className = "scenario-score";
     score.title = t("impliedScoreTip");
     const named = (s) => `${homeTeam} ${formatScore(s, s.home + s.away).split("–")[0]}`
@@ -105,10 +105,10 @@ export function scenarioCard(json, username, onRemix, teams = {}) {
     });
     card.append(score);
   }
-  const table = document.createElement("table");
+  const table = doc.createElement("table");
   const header = table.insertRow();
   [t("factor"), t("fact"), t("myWeight")].forEach((t) => {
-    const th = document.createElement("th"); th.textContent = t; header.append(th);
+    const th = doc.createElement("th"); th.textContent = t; header.append(th);
   });
   const factors = (Array.isArray(data.factors) ? data.factors : [])
     .filter((f) => f && typeof f === "object")
@@ -131,7 +131,7 @@ export function scenarioCard(json, username, onRemix, teams = {}) {
   }
   card.append(table);
   if (typeof onRemix === "function") {
-    const remix = document.createElement("button");
+    const remix = doc.createElement("button");
     remix.type = "button";
     remix.className = "scenario-remix";
     remix.textContent = t("remixButton");
