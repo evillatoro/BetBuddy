@@ -170,6 +170,15 @@
   .recap-dismiss { flex: none; background: transparent;
     border-color: var(--border); color: var(--muted);
     font-size: 14px; min-height: 44px; }
+  .my-calls { background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px 16px; margin: 4px 0 18px; }
+  .my-calls h2 { margin: 0 0 8px; font-size: 20px; }
+  .my-calls p { margin: 6px 0; color: var(--muted); font-size: 14px; }
+  .my-calls ul { list-style: none; margin: 8px 0 0; padding: 0; }
+  .my-calls li a { display: flex; align-items: center; min-height: 44px;
+    padding: 6px 0; color: var(--text); text-decoration: none;
+    border-top: 1px solid var(--border); }
+  .my-calls li a:hover { text-decoration: underline; }
 
   .site-footer { margin: 40px auto 8px; padding: 20px 16px 8px; text-align: center;
     border-top: 1px solid var(--border); color: var(--muted); }
@@ -225,6 +234,11 @@
         <a id="recap-return-link" href="#"></a>
         <button type="button" id="recap-return-dismiss"
             class="recap-dismiss" data-i18n="recapReturnDismiss">Dismiss</button>
+    </section>
+
+    <section id="my-calls" class="my-calls" aria-labelledby="my-calls-heading">
+        <h2 id="my-calls-heading" data-i18n="myCallsTitle">My calls</h2>
+        <div id="my-calls-body"></div>
     </section>
 
     <div class="controls">
