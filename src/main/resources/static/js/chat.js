@@ -56,6 +56,21 @@ function applyTitle() {
 applyTitle();
 if (usernameInput) usernameInput.value = storageGet("chat-username") ?? "";
 
+// One-time room onboarding: first visit explains the tabs and
+// tap-to-remix (no visible Remix button); Got it / first reveal
+// marks it seen so returning users never see it again.
+const ROOM_ONBOARDING_SEEN_KEY = "betbuddy-room-onboarding-seen";
+const roomOnboardingEl = document.querySelector("#room-onboarding");
+if (roomOnboardingEl && !storageGet(ROOM_ONBOARDING_SEEN_KEY)) {
+  roomOnboardingEl.hidden = false;
+  storageSet(ROOM_ONBOARDING_SEEN_KEY, "1");
+}
+document.querySelector("#room-onboard-dismiss")
+  ?.addEventListener("click", () => {
+    if (roomOnboardingEl) roomOnboardingEl.hidden = true;
+    storageSet(ROOM_ONBOARDING_SEEN_KEY, "1");
+  });
+
 function renderStatus() {
   if (!statusEl) return;
   statusEl.textContent =

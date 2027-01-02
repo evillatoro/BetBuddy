@@ -191,7 +191,11 @@ export const I18N = {
     oddsGloss: "Odds -185 = favorite, about 65% before the bookmaker's cut. +154 = underdog, about 39%. Minus = favorite, plus = underdog.",
     weightsGloss: "Weights: 1x = standard importance. 2x = you think this factor matters twice as much. 0x = ignore it.",
     resetSliders: "Reset sliders",
-    remixButton: "Remix this call",
+    roomOnboardTitle: "Welcome to the room",
+    roomOnboardChat: "Chat: talk with fans about this game.",
+    roomOnboardTimeline: "Timeline: scoring plays, flags, and turnovers as they happen.",
+    roomOnboardPredict: "Predict: set your beliefs, post your call, get graded after the game.",
+    roomOnboardRemix: "Tap any scenario card to remix it into your own call.",
   },
   es: {
     tagline: "Tu Buddy ya hizo su llamada. Supérala.",
@@ -382,7 +386,11 @@ export const I18N = {
     oddsGloss: "Cuotas -185 = favorito, cerca de 65% antes de la comisión. +154 = no favorito, cerca de 39%. Menos = favorito, más = no favorito.",
     weightsGloss: "Pesos: 1x = importancia estándar. 2x = crees que este factor importa el doble. 0x = ignorarlo.",
     resetSliders: "Restablecer controles",
-    remixButton: "Rehacer esta llamada",
+    roomOnboardTitle: "Bienvenido a la sala",
+    roomOnboardChat: "Chat: habla con fans sobre este partido.",
+    roomOnboardTimeline: "Cronología: jugadas de anotación, castigos y pérdidas de balón en vivo.",
+    roomOnboardPredict: "Predecir: ajusta tus creencias, publica tu llamada y recibe tu nota después del partido.",
+    roomOnboardRemix: "Toca cualquier tarjeta de escenario para rehacerla como tu propia llamada.",
   },
 };
 
