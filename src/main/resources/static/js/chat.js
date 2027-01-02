@@ -229,7 +229,7 @@ if (typeof MutationObserver !== "undefined") {
 // the post-to-chat callback. Remix / "My scenario" state stays
 // here and crosses into Predict only through getState/setState.
 const predict = createPredict({
-  gameId, league,
+  gameId, league, neutralSite: params.get("neutral") === "1",
   onPost: (summary) => {
     if (!stompClient?.connected) return;
     try { stompClient.publish({
