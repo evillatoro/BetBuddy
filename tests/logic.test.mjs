@@ -469,20 +469,25 @@ test("scroll hint shows only while more sits below the panel",()=>{
 });
 test("scroll hint markup/CSS: small screens only, fade + chevron",()=>{
   const hint=chatHtml.match(
-    /<div id="scroll-hint"[\s\S]*?<\/div>/)[0];
-  assert.ok(hint.includes('aria-hidden="true"'));
+    /<button id="scroll-hint"[\s\S]*?<\/button>/)[0];
+  assert.ok(hint.includes('type="button"'));
+  assert.ok(hint.includes('data-i18n-aria="scrollDown"'));
   assert.ok(hint.includes("hidden"));
-  assert.ok(hint.includes('<span class="scroll-chevron"></span>'));
+  assert.ok(hint.includes(
+    '<span class="scroll-chevron" aria-hidden="true"></span>'));
   assert.ok(!/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u.test(hint));
   // Hidden by default; only the <=600px block displays it.
   assert.ok(chatHtml.includes(".scroll-hint { display: none; }"));
   const smallScreen=chatHtml.slice(
     chatHtml.lastIndexOf("@media (max-width: 600px)"));
   assert.ok(smallScreen.includes(".scroll-hint:not([hidden])"));
-  // Bottom fade into the panel colour, never blocks touches.
+  // Bottom fade into the panel colour. It catches taps itself:
+  // pointer-events none let them fall through to a scenario card
+  // under the fade in Chat, jumping to Predict.
   assert.ok(chatHtml.includes(
     "background: linear-gradient(to bottom, transparent, var(--card) 78%);"));
-  assert.ok(chatHtml.includes("pointer-events: none"));
+  assert.ok(chatHtml.includes("pointer-events: auto"));
+  assert.ok(!chatHtml.includes("pointer-events: none"));
   assert.ok(chatHtml.includes("height: 56px"));
   // CSS chevron points down; bounce respects reduced motion.
   assert.ok(chatHtml.includes("transform: rotate(45deg)"));
@@ -490,4 +495,46 @@ test("scroll hint markup/CSS: small screens only, fade + chevron",()=>{
     "@media (prefers-reduced-motion: reduce) {\n    .scroll-chevron { animation: none; }"));
   // main anchors the absolutely-positioned overlay.
   assert.ok(chatHtml.includes("position: relative;"));
+});
+test("scroll hint click scrolls active panel only, never switches tab",()=>{
+  const panel=()=>({hidden:false,scrollHeight:1000,scrollTop:0,
+    clientHeight:400,scrolledTo:null,
+    scrollTo(opts){this.scrolledTo=opts;}});
+  const api=eval(`(()=>{
+    const messagesEl=${JSON.stringify(panel())};
+    const predictEl=${JSON.stringify(panel())};
+    // JSON drops scrollTo; restore it on both fake panels.
+    for (const el of [messagesEl,predictEl]) {
+      el.scrolledTo=null;
+      el.scrollTo=function(opts){this.scrolledTo=opts;};
+    }
+    let activeTab="chat";
+    ${extract(chat,"scrollHintClick")}
+    return{messagesEl,predictEl,scrollHintClick,
+      setTab:(tab)=>{activeTab=tab;},
+      getTab:()=>activeTab};})()`);
+  let prevented=false, stopped=false;
+  const event={preventDefault:()=>{prevented=true;},
+    stopPropagation:()=>{stopped=true;}};
+  // In Chat the tap scrolls chat to its bottom and stays in Chat;
+  // Predict is untouched (regression: fall-through to a scenario
+  // card under the fade used to remix and jump to Predict).
+  api.scrollHintClick(event);
+  assert.equal(prevented,true);
+  assert.equal(stopped,true);
+  assert.deepEqual(api.messagesEl.scrolledTo,
+    {top:1000,behavior:"smooth"});
+  assert.equal(api.predictEl.scrolledTo,null);
+  assert.equal(api.getTab(),"chat");
+  // In Predict it scrolls Predict only.
+  api.setTab("predict");
+  api.scrollHintClick(event);
+  assert.deepEqual(api.predictEl.scrolledTo,
+    {top:1000,behavior:"smooth"});
+  assert.equal(api.getTab(),"predict");
+  // Timeline / hidden panel: no-op.
+  api.setTab("timeline");
+  api.messagesEl.scrolledTo=null;
+  api.scrollHintClick(event);
+  assert.equal(api.messagesEl.scrolledTo,null);
 });

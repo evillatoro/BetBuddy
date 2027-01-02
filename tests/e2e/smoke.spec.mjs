@@ -213,9 +213,25 @@ test("small screen scroll hint fades in until panel bottom", async ({ page }) =>
   await expect(page.locator(".new-messages-pill")).toBeHidden();
   await page.locator("#messages").evaluate((el) => { el.scrollTop = 0; });
   await expect(hint).toBeVisible();
-  await page.locator("#messages").evaluate((el) => {
-    el.scrollTop = el.scrollHeight;
+  // The hint itself is the tap target (not whatever sits under
+  // the fade), and tapping it scrolls Chat to the bottom while
+  // staying in Chat -- regression: pointer-events none let the
+  // tap fall through to a scenario card, jumping to Predict.
+  const hitHint = await hint.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(
+      r.x + r.width / 2, r.y + r.height / 2);
+    return hit === el || el.contains(hit);
   });
+  expect(hitHint).toBe(true);
+  await hint.click();
+  await expect(page.locator("#messages")).toBeVisible();
+  await expect(page.locator("#predict")).toBeHidden();
+  await expect(page.locator("#tab-chat"))
+    .toHaveAttribute("aria-selected", "true");
+  await expect.poll(() => page.locator("#messages").evaluate(
+    (el) => el.scrollHeight - el.scrollTop - el.clientHeight))
+    .toBeLessThanOrEqual(24);
   await expect(hint).toBeHidden();
 
   // Desktop widths never show it, even mid-scroll on Predict.
