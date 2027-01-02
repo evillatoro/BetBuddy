@@ -57,6 +57,7 @@
         #search { flex: 1 1 200px; }
         #message { color: var(--muted); margin: 16px 0; }
         #message.error { color: var(--live); }
+        #retry { margin: 0 0 16px; }
         .game, .game:visited {
           display: block;
           background: var(--card);
@@ -155,6 +156,7 @@
     </div>
 
     <p id="message" role="status"></p>
+    <button type="button" id="retry" data-i18n="retry" hidden>Retry</button>
     <section id="games" aria-live="polite"></section>
 </main>
 

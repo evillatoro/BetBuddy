@@ -20,6 +20,7 @@ let leagueTeams = [];
 const filterInput = document.querySelector("#filter");
 const message = document.querySelector("#message");
 const gamesSection = document.querySelector("#games");
+const retryButton = document.querySelector("#retry");
 
 const ALIASES = { uga: "georgia", bama: "alabama", unc: "north carolina",
   barca: "barcelona" };
@@ -61,7 +62,8 @@ async function loadNextSchedule() {
             date: todayAsInputValue(),
             tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
         });
-        const response = await fetch(`${API_BASE}/api/espn-data/schedule/next?${params}`);
+        const response = await fetchWithTimeout(
+            `${API_BASE}/api/espn-data/schedule/next?${params}`);
         if (!response.ok) {
             throw new Error(t("nextGamesFailed", { status: response.status }));
         }
@@ -76,8 +78,27 @@ async function loadNextSchedule() {
             showMessage(() => t("noGames30Days"));
         }
     } catch (error) {
-        showMessage(() => t("couldNotLoadGames", { error: error.message }), true);
+        gamesSection.replaceChildren();
+        retryAction = loadNextSchedule;
+        showMessage(() => t("couldNotLoadGames", { error: error.message }),
+            true, true);
     } finally {
+        // Splash is a loading screen, not an error screen: it
+        // fades on success, error, and timeout alike so the
+        // message, Retry, and controls are reachable.
+        hideSplash();
+    }
+}
+
+// Bounded fetch for the initial load: a hung request must not
+// pin the splash (or the page) forever.
+async function fetchWithTimeout(url, ms = 30000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ms);
+    try {
+        return await fetch(url, { signal: controller.signal });
+    } finally {
+        clearTimeout(timer);
     }
 }
 
@@ -156,9 +177,12 @@ async function loadSchedule(quiet = false) {
         if (!quiet) {
             allGames = [];
             gamesSection.replaceChildren();
-            showMessage(() => t("couldNotLoadGames", { error: error.message }), true);
+            retryAction = () => loadSchedule();
+            showMessage(() => t("couldNotLoadGames",
+                { error: error.message }), true, true);
         }
     } finally {
+        if (!quiet) hideSplash();
     }
 }
 
@@ -513,11 +537,17 @@ function gameCard(game) {
 }
 
 let lastMessage = null;
-function showMessage(text, isError = false) {
-    lastMessage = { text, isError };
+let retryAction = null;
+function showMessage(text, isError = false, retry = false) {
+    lastMessage = { text, isError, retry };
     message.textContent = typeof text === "function" ? text() : text;
     message.classList.toggle("error", isError);
+    if (retryButton) retryButton.hidden = !retry;
 }
+retryButton?.addEventListener("click", () => {
+    if (retryButton) retryButton.hidden = true;
+    (retryAction ?? loadNextSchedule)();
+});
 
 dateInput.value = todayAsInputValue();
 teamInput.addEventListener("change", () => {
@@ -684,10 +714,13 @@ try {
 initI18n(() => {
     applyLeagueUi();
     if (gamesLoaded) renderGames();
-    else if (lastMessage) showMessage(lastMessage.text, lastMessage.isError);
+    else if (lastMessage) showMessage(lastMessage.text, lastMessage.isError, lastMessage.retry);
 });
 applyLeagueUi();
-if (lastMessage) showMessage(lastMessage.text, lastMessage.isError);
+// Failsafe: even if the initial request hangs past its timeout
+// handling, the splash never covers the page indefinitely.
+setTimeout(hideSplash, 10000);
+if (lastMessage) showMessage(lastMessage.text, lastMessage.isError, lastMessage.retry);
 loadNextSchedule();
 
 // Live refresh: every 30 seconds, quietly reload the current view
