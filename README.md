@@ -379,7 +379,9 @@ beliefs:
 - Market odds (home, away, and draw for La Liga) auto-fill from
   ESPN `pickcenter`; manual entry is the fallback.
 - **Post scenario to chat** sends a structured card
-  (`📊SCENARIO|` + JSON) rendered as an embedded message bubble with
+  (`📊SCENARIO|` + JSON) rendered as a full-width embedded message
+  bubble (100% of the chat column, tighter padding on phones, so
+  the factor table is not crowded on small screens) with
   plain-word beliefs ("Home advantage matters twice as much to
   me"), defaults hidden. Clicking someone's scenario loads their
   beliefs into your Predict tab to remix and post your own, with
@@ -403,7 +405,7 @@ replay of final results, incremental refresh persisted in Postgres
 
 - Java tests (`./mvnw test`, 49): ESPN parsing, controllers, chat,
   history, Elo math, TTL cache, postponed status, admin endpoint.
-- JS logic tests (`node --test tests/logic.test.mjs`, 40):
+- JS logic tests (`node --test tests/logic.test.mjs`, 41):
   featured scoring, Brier, i18n dictionary parity, plain-word
   weights, postponed/grouping, chat-init regression, remix
   snapshot/"My scenario" restore, XSS-safe amber-bold remix
@@ -411,10 +413,12 @@ replay of final results, incremental refresh persisted in Postgres
   Predict heading, small-screen scroll-hint show/hide rules,
   fade/chevron CSS and tap isolation (scrolls the active panel
   only, never switches tabs), no-vig fair-market math (two-way, soccer
-  draw, raw fallback) and its EN/ES label/tooltip.
+  draw, raw fallback) and its EN/ES label/tooltip, full-width
+  scenario-card CSS.
 - **E2E smoke (Playwright, `tests/e2e/`)**: real Chromium with
   mocked APIs — homepage games + featured pin, card click into
-  chat with full history rendering, timeline, Predict sliders
+  chat with full history rendering, scenario card spanning the
+  full chat width on desktop and phone, timeline, Predict sliders
   repricing, fair-market 86.3% vs raw 90.0% with vig tooltip,
   remix username highlight -> "My scenario" chip
   restore, small-screen scroll hint (shows mid-scroll on

@@ -584,3 +584,20 @@ test("scroll hint click scrolls active panel only, never switches tab",()=>{
   api.scrollHintClick(event);
   assert.equal(api.messagesEl.scrolledTo,null);
 });
+
+test("scenario card spans full chat width",()=>{
+  // 100% (not the old 85% bubble) so the factor table is not
+  // crowded on small phones; tighter padding there too.
+  const card=chatHtml.match(/\.scenario-card \{[^}]*\}/)[0];
+  assert.ok(card.includes("width: 100%"));
+  assert.ok(card.includes("max-width: 100%"));
+  assert.ok(!chatHtml.includes("max-width: 85%"));
+  // Phone block is the first 600px media query (the later one is
+  // the scroll hint); bound the slice so this can't pass from a
+  // rule elsewhere in the sheet.
+  const phoneStart=chatHtml.indexOf("@media (max-width: 600px)");
+  const phone=chatHtml.slice(phoneStart,
+    chatHtml.indexOf(".new-messages-pill",phoneStart));
+  assert.ok(phone.includes(
+    ".scenario-card { padding: 10px 12px; }"));
+});
