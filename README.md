@@ -521,8 +521,7 @@ itself translates EN/ES like any other.
   badge EN/ES, comment-hint emphasis (purple active / white zero),
   date-picker `lang` following the EN/ES toggle, homepage
   onboarding wordmark/steps/featured note EN/ES and show-once
-  dismiss/seen behavior, beginner Predict glosses/reset/visible
-  Remix EN/ES, team-labeled percentages.
+  dismiss/seen behavior.
 - **E2E smoke (Playwright, `tests/e2e/`)**: real Chromium with
   mocked APIs — homepage games + featured pin, card click into
   chat with full history rendering, scenario card spanning the

@@ -1001,6 +1001,27 @@ test("team-labeled percentages both sides, EN/ES",()=>{
   assert.ok(predictSrc.includes('directionFor'));
   assert.ok(chat.includes("recapCall"));
 });
+test("beginner Predict glosses, reset, visible Remix EN/ES",()=>{
+  for(const key of ["predictGlossTitle","eloGloss","spreadGloss","oddsGloss","weightsGloss","resetSliders","remixButton"]){
+    assert.ok(chatHtml.includes(`data-i18n="${key}"`)||key==="remixButton",key);
+    assert.ok(I18N.en[key]?.length>0,key); assert.ok(I18N.es[key]?.length>0,key);
+  }
+  assert.ok(I18N.en.eloGloss.includes("team-strength"));
+  assert.ok(I18N.en.spreadGloss.includes("win by 4+"));
+  assert.ok(I18N.en.oddsGloss.includes("-185")&&I18N.en.oddsGloss.includes("+154"));
+  assert.ok(chatHtml.includes('id="predict-reset"'));
+  assert.ok(predictSrc.includes("baselineFacts"));
+  assert.ok(predictSrc.includes("resetSliders"));
+  // Visible Remix button on card fires onRemix once.
+  globalThis.document=document;
+  let remixed=null;
+  const card=scenarioCard(JSON.stringify({ht:"Wake",at:"Texas",home:42.5,fair:135,std:45,factors:[]}),
+    "eddie",(data,user)=>{remixed=[data.home,user];});
+  const btn=card.children.find(c=>c.className==="scenario-remix");
+  assert.ok(btn); assert.equal(btn.textContent,"Remix this call");
+  btn.listeners.click({stopPropagation(){}});
+  assert.deepEqual(remixed,[42.5,"eddie"]);
+});
 test("homepage onboarding explains BetBuddy EN/ES",()=>{
   assert.ok(indexHtml.includes('class="wordmark">BetBuddy</p>'));
   for(const key of ["howItWorksLabel","howItWorksIntro","howStepPick","howStepCall","howStepGraded","featuredNote"]){
@@ -1024,25 +1045,4 @@ test("homepage onboarding explains BetBuddy EN/ES",()=>{
   assert.ok(mainSrc.includes('"betbuddy-onboarding-seen"'));
   assert.ok(mainSrc.includes("section.hidden = false"));
   assert.ok(mainSrc.includes("section.hidden = true"));
-});
-test("beginner Predict glosses, reset, visible Remix EN/ES",()=>{
-  for(const key of ["predictGlossTitle","eloGloss","spreadGloss","oddsGloss","weightsGloss","resetSliders","remixButton"]){
-    assert.ok(chatHtml.includes(`data-i18n="${key}"`)||key==="remixButton",key);
-    assert.ok(I18N.en[key]?.length>0,key); assert.ok(I18N.es[key]?.length>0,key);
-  }
-  assert.ok(I18N.en.eloGloss.includes("team-strength"));
-  assert.ok(I18N.en.spreadGloss.includes("win by 4+"));
-  assert.ok(I18N.en.oddsGloss.includes("-185")&&I18N.en.oddsGloss.includes("+154"));
-  assert.ok(chatHtml.includes('id="predict-reset"'));
-  assert.ok(predictSrc.includes("baselineFacts"));
-  assert.ok(predictSrc.includes("resetSliders"));
-  // Visible Remix button on card fires onRemix once.
-  globalThis.document=document;
-  let remixed=null;
-  const card=scenarioCard(JSON.stringify({ht:"Wake",at:"Texas",home:42.5,fair:135,std:45,factors:[]}),
-    "eddie",(data,user)=>{remixed=[data.home,user];});
-  const btn=card.children.find(c=>c.className==="scenario-remix");
-  assert.ok(btn); assert.equal(btn.textContent,"Remix this call");
-  btn.listeners.click({stopPropagation(){}});
-  assert.deepEqual(remixed,[42.5,"eddie"]);
 });
