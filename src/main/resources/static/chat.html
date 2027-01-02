@@ -98,7 +98,13 @@
     .predict-gloss p { margin: 4px 0; }
     .predict-gloss strong { color: var(--text); }
     #predict-reset { margin: 6px 0 2px; padding: 8px 14px; border-radius: 999px; background: var(--bubble); color: var(--text); border: 1px solid var(--border); font-weight: 600; cursor: pointer; }
-    .scenario-remix { margin-top: 8px; padding: 8px 14px; border-radius: 999px; background: transparent; color: var(--yours); border: 1px solid var(--yours); font-weight: 700; cursor: pointer; }
+    .room-onboarding { background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; flex: none; }
+    .room-onboarding h2 { margin: 0 0 6px; font-size: 16px; }
+    .room-onboarding ul { margin: 0 0 10px; padding-left: 18px; color: var(--muted);
+      font-size: 14px; line-height: 1.5; }
+    .room-onboarding strong { color: var(--text); }
+    #room-onboard-dismiss { padding: 8px 14px; border-radius: 999px; font-weight: 700; }
     #predict-post { width: 100%; padding: 10px; font: inherit; font-weight: 600; border: 1px solid var(--accent); border-radius: 8px; background: var(--accent); color: var(--on-accent); cursor: pointer; }
     #post-preview { margin-top: 12px; border: 1px solid var(--yours); border-radius: 12px; padding: 12px; }
     #post-preview h3 { margin: 0 0 8px; color: var(--text); text-transform: none; letter-spacing: 0; font-size: 15px; }
@@ -330,6 +336,17 @@
             aria-controls="timeline"><span data-i18n="timelineTab">Timeline</span><span class="dot"></span></button>
     <button id="tab-predict" type="button" role="tab" aria-selected="false" aria-controls="predict" data-i18n="predictTab">Predict</button>
   </nav>
+
+  <section id="room-onboarding" class="room-onboarding" hidden>
+    <h2 data-i18n="roomOnboardTitle">Welcome to the room</h2>
+    <ul>
+      <li data-i18n="roomOnboardChat">Chat: talk with fans about this game.</li>
+      <li data-i18n="roomOnboardTimeline">Timeline: scoring plays, flags, and turnovers as they happen.</li>
+      <li data-i18n="roomOnboardPredict">Predict: set your beliefs, post your call, get graded after the game.</li>
+      <li data-i18n="roomOnboardRemix">Tap any scenario card to remix it into your own call.</li>
+    </ul>
+    <button id="room-onboard-dismiss" type="button" data-i18n="gotIt">Got it</button>
+  </section>
 
   <section id="timeline" aria-live="polite" hidden>
     <h2 data-i18n="gameTimeline">Game timeline</h2>
