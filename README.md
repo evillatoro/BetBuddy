@@ -449,11 +449,33 @@ margin-weighted (log-capped), per-league K (college 35, NFL/La Liga
 replay of final results, incremental refresh persisted in Postgres
 — it does not recalculate from scratch on every deploy.
 
+## Buddy (AI)
+
+One clearly-labeled AI student, **Buddy (AI)**, posts its own
+scenario in the featured game room ~2h before kickoff so the room
+never opens empty. Personality: standard model + one rotating
+plain-words opinion per game (home advantage / injuries / rest /
+weather / team strength), stated humbly in a thesis message
+("Remix my scenario if you disagree — I get graded too").
+Weather/injuries/rest facts are Buddy's stated guesses until those
+feeds auto-fill. The scenario is an ordinary chat message, so it
+renders, remixes, and is graded in the postgame recap like
+everyone. Snapshot rule: Buddy posts once per game and never
+moves/deletes if the featured game flips; cap 3 posts/day/league.
+Deterministic Java (`buddy/BuddyService`, math mirrored from
+`predict-math.js`), no LLM. Kill switch: `BUDDY_ENABLED=false`.
+Force a post now (skips window/cap, never once-per-game):
+`POST /api/admin/buddy/post?league=college-football` with admin
+Basic auth. Thesis text is stored English in v1; the scenario card
+itself translates EN/ES like any other.
+
 ## Testing
 
-- Java tests (`./mvnw test`, 50): ESPN parsing, controllers, chat,
+- Java tests (`./mvnw test`, 59): ESPN parsing, controllers, chat,
   history, Elo math, TTL cache, postponed status, moved-game
-  date-bucket merge, admin endpoint.
+  date-bucket merge, admin endpoint, Buddy featured pick /
+  window / cap / idempotency / opinion rotation / predict-math
+  parity.
 - JS logic tests (`node --test tests/logic.test.mjs`, 52):
   featured scoring, Brier, predictProb facts/weights/weather
   (direct `predict-math.js` import), timeline render/quote/load
