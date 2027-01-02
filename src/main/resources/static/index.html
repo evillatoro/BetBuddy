@@ -70,6 +70,12 @@
         .game:hover { border-color: var(--accent); }
         .matchup { font-size: 17px; font-weight: 650; }
         .meta { margin-top: 4px; color: var(--muted); font-size: 14px; }
+        /* Comment hint draws the eye to the room: purple bold when
+           fans are already talking, white bold invitation when the
+           room is empty (purple is reserved for activity). */
+        .chat-hint { font-weight: 700; }
+        .chat-hint.has-comments { color: var(--yours); }
+        .chat-hint.no-comments { color: var(--text); }
         .status { color: var(--accent); font-weight: 600; }
       .team-logos { display: flex; gap: 0.5rem; margin-bottom: 0.35rem; }
   .team-logos img { width: 36px; height: 36px; object-fit: contain; }

@@ -21,6 +21,17 @@ test("homepage loads games, pins featured first, no console errors", async ({ pa
   await expect(cards.first()).toContainText("Georgia Bulldogs");
   await expect(cards.first().locator(".featured-badge")).toBeVisible();
   await expect(cards.first()).toContainText(`${HISTORY.length} comments`);
+  // Comment emphasis: active room is purple bold, the empty room
+  // (mock count 0) is a white bold "be first" invitation.
+  const activeHint = cards.first().locator(".chat-hint");
+  await expect(activeHint).toHaveClass(/has-comments/);
+  await expect(activeHint).toHaveCSS("color", "rgb(196, 181, 253)");
+  await expect(activeHint).toHaveCSS("font-weight", "700");
+  const emptyHint = cards.nth(1).locator(".chat-hint");
+  await expect(emptyHint).toContainText("Be the first to comment");
+  await expect(emptyHint).toHaveClass(/no-comments/);
+  await expect(emptyHint).toHaveCSS("color", "rgb(238, 241, 246)");
+  await expect(emptyHint).toHaveCSS("font-weight", "700");
   await expect(page.locator("#message")).toContainText("2 games");
 
   expect(errors).toEqual([]);

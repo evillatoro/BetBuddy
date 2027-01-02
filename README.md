@@ -174,7 +174,11 @@ EN | ES toggle, and **multi-date team search** — type 2+ characters
 accent-insensitive) and it searches the next 30 days in the selected
 league, grouped by date; clearing restores the date browse. The
 featured game (ranked matchup, comment heat, live, soon kickoff) is
-always pinned first, including in search. Kickoff countdown shows
+always pinned first, including in search. Each card's comment hint
+is emphasized so the room draws the eye: **purple bold** ("12
+comments") when fans are already talking, **white bold** ("Be the
+first to comment") when the room is empty — purple is reserved for
+activity. Kickoff countdown shows
 only within 24 hours. Language, league/filter, and username persist
 in `localStorage`; the date deliberately does not.
 
@@ -425,7 +429,7 @@ replay of final results, incremental refresh persisted in Postgres
 - Java tests (`./mvnw test`, 50): ESPN parsing, controllers, chat,
   history, Elo math, TTL cache, postponed status, moved-game
   date-bucket merge, admin endpoint.
-- JS logic tests (`node --test tests/logic.test.mjs`, 44):
+- JS logic tests (`node --test tests/logic.test.mjs`, 45):
   featured scoring, Brier, i18n dictionary parity, plain-word
   weights, postponed/grouping, chat-init regression, remix
   snapshot/"My scenario" restore, XSS-safe amber-bold remix
@@ -437,7 +441,7 @@ replay of final results, incremental refresh persisted in Postgres
   math (spread/total split, belief-scaled margin, soccer
   decimals, missing-line guards) and its EN/ES label/tooltip/
   scenario line, full-width scenario-card CSS, moved-game
-  badge EN/ES.
+  badge EN/ES, comment-hint emphasis (purple active / white zero).
 - **E2E smoke (Playwright, `tests/e2e/`)**: real Chromium with
   mocked APIs — homepage games + featured pin, card click into
   chat with full history rendering, scenario card spanning the
