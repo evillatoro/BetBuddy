@@ -1,4 +1,4 @@
-# BetBuddy — Disagreement, made visible.
+# BetBuddy — Your Buddy's got a call. Beat it.
 
 The tutor fans wish existed: predict with your beliefs, post your
 scenario, discuss in the room, get graded after the game. No betting
