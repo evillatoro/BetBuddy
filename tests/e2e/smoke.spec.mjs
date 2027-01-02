@@ -153,6 +153,7 @@ test("chat page: scoreboard, timeline, and predict all render", async ({ page })
 
   // "Your beliefs, priced" matches "Game timeline" exactly:
   // same size/weight/margins and same offset within its panel.
+  await page.locator("#predict").evaluate((el) => { el.scrollTop = 0; });
   await expect(page.locator("#predict h2")).toHaveText("Your beliefs, priced");
   expect(await headingMetrics("#predict", "#predict h2"))
     .toEqual(timelineHeading);
@@ -290,9 +291,12 @@ test("small screen scroll hint fades in until panel bottom", async ({ page }) =>
     const r = el.getBoundingClientRect();
     const hit = document.elementFromPoint(
       r.x + r.width / 2, r.y + r.height / 2);
-    return hit === el || el.contains(hit);
+    return { ok: hit === el || el.contains(hit),
+      hit: hit ? hit.tagName + "." + hit.className + "#" + hit.id : null,
+      rect: [r.x, r.y, r.width, r.height],
+      viewport: [innerWidth, innerHeight] };
   });
-  expect(hitHint).toBe(true);
+  expect(hitHint.ok, JSON.stringify(hitHint)).toBe(true);
   await hint.click();
   await expect(page.locator("#messages")).toBeVisible();
   await expect(page.locator("#predict")).toBeHidden();
