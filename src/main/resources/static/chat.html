@@ -235,9 +235,6 @@
       main { padding: 10px 12px 10px; overflow: hidden; }
       /* Panels absorb the squeeze (44px targets + onboarding
          banner) instead of pushing composer/footer off-screen. */
-      #messages, #predict, #timeline { min-height: 0; }
-      .page-header, #scoreboard, .tabs, .room-onboarding,
-      form, .site-footer { flex: none; }
       h1 { font-size: 19px; margin: 4px 0 2px; }
       #status { margin: 0 0 8px; font-size: 14px; }
       #scoreboard { padding: 8px 12px; margin-bottom: 8px; }
@@ -258,6 +255,12 @@
       .site-footer { padding: 4px 8px 0; margin-top: 4px; }
       .site-footer .footer-tagline, .site-footer .footer-learn { display: none; }
       .site-footer .footer-credit { margin-top: 2px; }
+      /* Panels absorb the squeeze (44px targets + onboarding
+         banner) instead of pushing composer/footer off-screen.
+         Last in the block so it beats the min-heights above. */
+      #messages, #predict, #timeline { min-height: 0; }
+      .page-header, #scoreboard, .tabs, .room-onboarding,
+      form, .site-footer { flex: none; }
     }
     .new-messages-pill { min-height: 44px; position: absolute; left: 50%; transform: translateX(-50%);
     bottom: 5.5rem; z-index: 5; border: none; border-radius: 999px;
