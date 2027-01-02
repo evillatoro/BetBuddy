@@ -530,7 +530,8 @@ function renderMessage(message) {
   if (text.startsWith(SCENARIO_PREFIX)) {
     body.append(scenarioCard(
       text.slice(SCENARIO_PREFIX.length), message.username, remixScenario,
-      { homeTeam: lastScore?.homeTeam, awayTeam: lastScore?.awayTeam }));
+      { homeTeam: typeof lastScore !== "undefined" ? lastScore?.homeTeam : undefined,
+        awayTeam: typeof lastScore !== "undefined" ? lastScore?.awayTeam : undefined }));
   } else {
     body.textContent = text;
   }

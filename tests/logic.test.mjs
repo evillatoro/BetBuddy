@@ -774,8 +774,8 @@ test("implied score splits total by spread, yours moves with belief",()=>{
   assert.ok(normInv(0.863)>normInv(0.735));
 });
 test("implied score label, tooltip, inputs, and scenario line EN ES",()=>{
-  assert.equal(t("impliedScore",{},"en"),"Implied score (home–away)");
-  assert.equal(t("impliedScore",{},"es"),"Marcador implícito (local–visitante)");
+  assert.equal(t("impliedScore",{},"en"),"Implied score");
+  assert.equal(t("impliedScore",{},"es"),"Marcador implícito");
   assert.equal(t("impliedScoreLine",{market:"34–20",yours:"31–23"},"en"),
     "Market 34–20 · Yours 31–23");
   assert.equal(t("impliedScoreLine",{market:"34–20",yours:"31–23"},"es"),
@@ -972,6 +972,7 @@ test("failed initial load hides splash and shows retry", async () => {
 });
 
 test("team-labeled percentages both sides, EN/ES",()=>{
+  globalThis.document=document;
   assert.equal(teamPercentages(42.5,"Wake Forest Demon Deacons","Texas Longhorns"),
     "Wake Forest Demon Deacons 42.5% · Texas Longhorns 57.5%");
   const card=scenarioCard(JSON.stringify({
