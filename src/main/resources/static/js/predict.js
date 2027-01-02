@@ -464,7 +464,8 @@ export function createPredict({
     if (multi) multi.textContent = count > 0
       ? t("previewMultiple", { count }) : t("previewMultipleFirst");
     panel.hidden = false;
-    panel.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+    panel.scrollIntoView?.({ block: "nearest" });
+    doc.querySelector("#preview-confirm")?.focus?.();
   }
   doc.querySelector("#predict-post")?.addEventListener("click", showPreview);
   doc.querySelector("#preview-cancel")?.addEventListener("click", hidePreview);
