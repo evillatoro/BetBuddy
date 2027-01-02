@@ -72,6 +72,8 @@ export const HISTORY = [
         fair: -278,
         fairMarket: 86.3, // no-vig % for -900/+600
         std: 73.5,
+        yScore: [31, 23], // implied score, market 34-20 below
+        mScore: [34, 20],
         factors: [
           { name: "Team strength edge", fact: 115, weight: 1 },
           { name: "Home advantage", fact: 2.5, weight: 2 },
@@ -155,7 +157,7 @@ export async function mockApis(page) {
     if (pathname.endsWith("/odds")) {
       return json(route, {
         homeMoneyline: -900, awayMoneyline: 600, provider: "ESPN BET",
-        details: "UGA -13.5", overUnder: 54.5,
+        details: "UGA -14", spread: -14, overUnder: 54,
       });
     }
     if (pathname.endsWith("/elo")) {

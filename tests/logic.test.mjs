@@ -86,6 +86,8 @@ test("remix snapshots my scenario, chip restores it",()=>{
     "#predict-market":{value:"-900"},
     "#predict-market-away":{value:"600"},
     "#predict-market-draw":{value:""},
+    "#predict-spread":{value:"-14"},
+    "#predict-total":{value:"54"},
     "#predict-remix":remixNote,
     "#my-scenario-chip":{hidden:true,textContent:""},
   };
@@ -120,7 +122,7 @@ test("remix snapshots my scenario, chip restores it",()=>{
   assert.deepEqual(predictWeights,[1,2,0.5,1,1]);
   assert.deepEqual(api.snapshot,
     {facts:[115,2.5,0,0,0],weights:[1,3,1,1,1],market:"-900",
-     marketAway:"600",marketDraw:""});
+     marketAway:"600",marketDraw:"",spread:"-14",total:"54"});
   assert.equal(activeTab,"predict");
   assert.equal(chip.hidden,false);
   assert.equal(chip.textContent,"My scenario");
@@ -131,6 +133,8 @@ test("remix snapshots my scenario, chip restores it",()=>{
   // Remixing someone else must not overwrite my snapshot.
   elements["#predict-market"].value="-110";
   elements["#predict-market-away"].value="-110";
+  elements["#predict-spread"].value="-3";
+  elements["#predict-total"].value="47";
   api.remixScenario({factors:[{fact:0,weight:1}]},"Sally Ann");
   assert.deepEqual(api.snapshot.facts,[115,2.5,0,0,0]);
   assert.deepEqual(api.snapshot.weights,[1,3,1,1,1]);
@@ -142,6 +146,8 @@ test("remix snapshots my scenario, chip restores it",()=>{
   assert.equal(predictWeightSliders[1].label.textContent,"3.0×");
   assert.equal(elements["#predict-market"].value,"-900");
   assert.equal(elements["#predict-market-away"].value,"600");
+  assert.equal(elements["#predict-spread"].value,"-14");
+  assert.equal(elements["#predict-total"].value,"54");
   assert.equal(api.snapshot,null);
   assert.equal(api.remixUsername,null);
   assert.equal(elements["#predict-remix"].hidden,true);
@@ -600,4 +606,69 @@ test("scenario card spans full chat width",()=>{
     chatHtml.indexOf(".new-messages-pill",phoneStart));
   assert.ok(phone.includes(
     ".scenario-card { padding: 10px 12px; }"));
+});
+
+const impliedScore=eval(`(${extract(chat,"impliedScore")})`);
+const normInv=eval(`(${extract(chat,"normInv")})`);
+const yourImpliedScore=eval(`(${extract(chat,"yourImpliedScore")})`);
+const formatScore=eval(`(${extract(chat,"formatScore")})`);
+test("implied score splits total by spread, yours moves with belief",()=>{
+  // Home favored: spread -14, total 54 -> 34-20 (home-away).
+  assert.deepEqual(impliedScore(-14,54),{home:34,away:20});
+  assert.equal(formatScore(impliedScore(-14,54),54),"34–20");
+  // Away favored: positive home spread flips the score.
+  assert.equal(formatScore(impliedScore(7,47),47),"20–27");
+  // Soccer keeps one decimal so 2.5-1.0 is not rounded away.
+  assert.equal(formatScore(impliedScore(-1.5,3.5),3.5),"2.5–1.0");
+  // Missing/impossible lines hide the score instead of guessing.
+  assert.equal(impliedScore(null,54),null);
+  assert.equal(impliedScore("",54),null);
+  assert.equal(impliedScore(-14,null),null);
+  assert.equal(impliedScore(-60,54),null);
+  assert.equal(impliedScore(-14,0),null);
+  assert.equal(yourImpliedScore(null,null,0.7,0.8),null);
+  // Agreeing with the fair market reproduces its score exactly;
+  // believing less in the home team (73.5% vs 86.3% fair) pulls
+  // the same 54 total closer: 31-23. Coin flip -> even split.
+  assert.equal(formatScore(yourImpliedScore(-14,54,0.863,0.863),54),"34–20");
+  assert.equal(formatScore(yourImpliedScore(-14,54,0.735,0.863),54),"31–23");
+  assert.equal(formatScore(yourImpliedScore(-14,54,0.5,0.863),54),"27–27");
+  // Stronger than market widens it; scores never go negative.
+  const strong=yourImpliedScore(-14,54,0.99,0.863);
+  assert.ok(strong.home>34 && strong.away>=0);
+  assert.ok(Math.abs(normInv(0.5))<1e-9);
+  assert.ok(normInv(0.863)>normInv(0.735));
+});
+test("implied score label, tooltip, inputs, and scenario line EN ES",()=>{
+  assert.equal(t("impliedScore",{},"en"),"Implied score (home–away)");
+  assert.equal(t("impliedScore",{},"es"),"Marcador implícito (local–visitante)");
+  assert.equal(t("impliedScoreLine",{market:"34–20",yours:"31–23"},"en"),
+    "Market 34–20 · Yours 31–23");
+  assert.equal(t("impliedScoreLine",{market:"34–20",yours:"31–23"},"es"),
+    "Mercado 34–20 · Tuyo 31–23");
+  assert.ok(t("impliedScoreTip",{},"en").includes("34–20"));
+  assert.ok(t("impliedScoreTip",{},"es").includes("34–20"));
+  assert.equal(t("spreadHome",{},"en"),"Spread (home)");
+  assert.equal(t("spreadHome",{},"es"),"Hándicap (local)");
+  // Predict markup: spread/total inputs + score line with tooltip,
+  // auto-filled from the odds feed (spread/overUnder).
+  assert.ok(chatHtml.includes('id="predict-spread"'));
+  assert.ok(chatHtml.includes('id="predict-total"'));
+  assert.ok(chatHtml.includes('id="predict-score"'));
+  assert.ok(chatHtml.includes('data-i18n-title="impliedScoreTip"'));
+  assert.ok(chat.includes('fill("#predict-spread", odds.spread)'));
+  assert.ok(chat.includes('fill("#predict-total", odds.overUnder)'));
+  // Posted card carries the raw-score prediction; old/malformed
+  // score fields show no score line and never throw.
+  const card=scenarioCard(JSON.stringify({
+    home:73.5,fair:-278,fairMarket:86.3,std:73.5,
+    yScore:[31,23],mScore:[34,20],factors:[],
+  }),"eddie");
+  assert.equal(card.children[2].className,"scenario-score");
+  assert.equal(card.children[2].textContent,"Score 31–23 vs market 34–20");
+  assert.equal(card.children[2].title,t("impliedScoreTip"));
+  const bad=scenarioCard(JSON.stringify({
+    home:60,fair:-150,std:55,yScore:["x"],mScore:null,factors:[],
+  }),"eddie");
+  assert.ok(!bad.children.some((c)=>c.className==="scenario-score"));
 });

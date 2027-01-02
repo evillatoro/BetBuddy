@@ -90,6 +90,9 @@
     .predict-numbers strong { font-size: 22px; }
     .predict-numbers small { display: block; color: var(--muted); }
     #predict-verdict { text-align: center; font-weight: 600; }
+    #predict-score { text-align: center; color: var(--muted); margin: 12px 0 0; font-size: 14px; }
+    #predict-score strong { color: var(--text); }
+    .scenario-score { color: var(--muted); font-size: 15px; margin-bottom: 6px; }
     #predict-post { width: 100%; padding: 10px; font: inherit; font-weight: 600; border: 1px solid var(--accent); border-radius: 8px; background: var(--accent); color: var(--on-accent); cursor: pointer; }
     /* Predict heading row: heading keeps the shared timeline-heading
        size/position (see #timeline h2, #predict h2 below); the
@@ -334,6 +337,10 @@
         <input id="predict-market-away" type="number" value="-110"></label>
       <label id="predict-market-draw-wrap" hidden><span data-i18n="marketOddsDraw">Market odds (draw)</span>
         <input id="predict-market-draw" type="number"></label>
+      <label><span data-i18n="spreadHome">Spread (home)</span>
+        <input id="predict-spread" type="number" step="0.5" placeholder="-14"></label>
+      <label><span data-i18n="gameTotal">Game total</span>
+        <input id="predict-total" type="number" step="0.5" placeholder="54"></label>
       <span id="predict-odds-source" class="empty"></span>
     </div>
     <div class="predict-numbers">
@@ -344,6 +351,9 @@
       <div><span data-i18n="yourModel">Your model</span><strong id="predict-you">–</strong>
         <small id="predict-you-odds"></small><div class="prob-bar"><div id="bar-you" class="prob-fill yours"></div></div></div>
     </div>
+    <p id="predict-score" hidden><span data-i18n="impliedScore">Implied score (home–away)</span>
+      <abbr class="no-vig-tip" data-i18n-title="impliedScoreTip" title="Spread = expected winning margin (negative = home favored). Total = expected combined points. The market score splits the total by the spread: -14 with a 54 total means 34–20. Yours keeps the same total and moves the margin with your % — a smaller home % means a closer score. Estimate only.">?</abbr>
+      <strong id="predict-score-line"></strong></p>
     <p id="predict-verdict"></p>
     <button id="predict-post" type="button" data-i18n="postScenario">Post my scenario to chat</button>
   </section>

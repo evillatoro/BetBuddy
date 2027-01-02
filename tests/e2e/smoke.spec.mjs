@@ -41,6 +41,8 @@ test("homepage card opens the game chat with full history", async ({ page }) => 
     .toContainText("eddie");
   await expect(page.locator(".scenario-card .scenario-head"))
     .toContainText("vs fair market 86.3%");
+  await expect(page.locator(".scenario-card .scenario-score"))
+    .toHaveText("Score 31–23 vs market 34–20");
   // Scenario card spans the full chat column (not the old 85%
   // bubble): left edge at the panel padding, width = panel inner
   // width (16px padding each side + 1px borders).
@@ -104,8 +106,20 @@ test("chat page: scoreboard, timeline, and predict all render", async ({ page })
   // No-vig: -900/+600 is 90.0% raw but 86.3% fair, raw shown small.
   await expect(page.locator("#predict-mkt")).toHaveText("86.3%");
   await expect(page.locator("#predict-mkt-raw")).toHaveText("raw 90.0%");
-  await expect(page.locator(".no-vig-tip"))
+  await expect(page.locator(".no-vig-tip").first())
     .toHaveAttribute("title", /vig/);
+  // Implied score (home-away): spread -14 / total 54 auto-fill and
+  // split to market 34-20; your 73.5% vs 86.3% fair pulls the same
+  // total closer to 31-23, with the beginner spread/total tooltip.
+  await expect(page.locator("#predict-spread")).toHaveValue("-14");
+  await expect(page.locator("#predict-total")).toHaveValue("54");
+  await expect(page.locator("#predict-score")).toBeVisible();
+  await expect(page.locator("#predict-score"))
+    .toContainText("Implied score (home–away)");
+  await expect(page.locator("#predict-score-line"))
+    .toHaveText("Market 34–20 · Yours 31–23");
+  await expect(page.locator('#predict-score .no-vig-tip'))
+    .toHaveAttribute("title", /Spread = expected winning margin/);
   await expect(page.locator("#predict-std")).toContainText("%");
   await expect(page.locator("#predict-you")).toContainText("%");
   await expect(page.locator("#predict-odds-source")).toContainText("Elo");
@@ -124,6 +138,9 @@ test("chat page: scoreboard, timeline, and predict all render", async ({ page })
     slider.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await expect(page.locator("#predict-you")).not.toHaveText(before ?? "");
+  // ...and your implied score moves with it (no longer 31-23).
+  await expect(page.locator("#predict-score-line"))
+    .not.toHaveText("Market 34–20 · Yours 31–23");
 
   expect(errors).toEqual([]);
 });
