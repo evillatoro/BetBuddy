@@ -58,7 +58,6 @@ export function scenarioCard(json, username, onRemix, teams = {}) {
   card.dataset.json = json;
   if (username) card.dataset.username = username;
   card.style.cursor = "pointer";
-  card.title = t("remixHint");
   let data;
   try { data = JSON.parse(json); } catch { card.textContent = json; return card; }
   if (!data || typeof data !== "object") {
@@ -76,19 +75,23 @@ export function scenarioCard(json, username, onRemix, teams = {}) {
   const homeTeam = data.ht || teams.homeTeam || t("home");
   const awayTeam = data.at || teams.awayTeam || t("away");
   const complement = (v) => Math.round((100 - Number(v)) * 10) / 10;
+  // Headline = the call itself; market/standard demoted to a
+  // 14px meta line so the card reads at a glance.
   head.textContent = t("scenarioHead", { homeTeam, awayTeam,
-      home: data.home, away: complement(data.home), fair: data.fair })
-  + (data.fairMarket != null
+      home: data.home, away: complement(data.home), fair: data.fair });
+  card.append(head);
+  const meta = document.createElement("div");
+  meta.className = "scenario-meta";
+  meta.textContent = ((data.fairMarket != null
       ? t("scenarioVsMarket", { homeTeam, awayTeam,
           market: data.fairMarket, awayMarket: complement(data.fairMarket) })
       : data.market != null
       ? t("scenarioVsMarketRaw", { homeTeam, awayTeam,
           market: data.market, awayMarket: complement(data.market) }) : "")
   + t("scenarioStandard", { homeTeam, awayTeam,
-      std: data.std, awayStd: complement(data.std) });
-  // Hovering the head explains the fair-market % (beginner tooltip).
-  if (data.fairMarket != null) head.title = t("noVigTip");
-  card.append(head);
+      std: data.std, awayStd: complement(data.std) }))
+      .replace(/^\s*(?:·|vs)\s*/, "").trim();
+  if (meta.textContent) card.append(meta);
   const scorePair = (value) => Array.isArray(value) && value.length === 2
     && value.every((n) => Number.isFinite(Number(n)))
     ? { home: Number(value[0]), away: Number(value[1]) } : null;
@@ -97,7 +100,6 @@ export function scenarioCard(json, username, onRemix, teams = {}) {
   if (yourScore && marketScore) {
     const score = document.createElement("div");
     score.className = "scenario-score";
-    score.title = t("impliedScoreTip");
     const named = (s) => `${homeTeam} ${formatScore(s, s.home + s.away).split("–")[0]}`
       + `–${awayTeam} ${formatScore(s, s.home + s.away).split("–")[1]}`;
     score.textContent = t("scenarioScore", {
@@ -132,8 +134,24 @@ export function scenarioCard(json, username, onRemix, teams = {}) {
   card.append(table);
   // No visible Remix button (Eddie, 2027-01-02): tapping the
   // card remixes; first-visit room onboarding teaches that.
+  // The hint is visible text (never hover-only) and the card is
+  // keyboard-operable: focusable, Enter/Space remixes.
   if (typeof onRemix === "function") {
+    const hint = document.createElement("div");
+    hint.className = "scenario-hint";
+    hint.textContent = t("remixHint");
+    card.append(hint);
+    card.tabIndex = 0;
+    card.setAttribute("role", "button");
+    card.setAttribute("aria-label",
+      `${t("remixHint")}: ${head.textContent}`);
     card.addEventListener("click", () => onRemix(data, username));
+    card.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        onRemix(data, username);
+      }
+    });
   }
   return card;
 }

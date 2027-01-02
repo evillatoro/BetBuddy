@@ -136,6 +136,22 @@ predictTabButton?.addEventListener("click", () => {
   showTab("predict");
   predict.start();
 });
+// Tablist keyboard pattern: arrows move + activate, Home/End jump.
+for (const [name, button] of Object.entries(TAB_BUTTONS)) {
+  button?.addEventListener("keydown", (event) => {
+    const names = Object.keys(TAB_BUTTONS);
+    const i = names.indexOf(name);
+    const next = event.key === "ArrowRight" ? names[(i + 1) % names.length]
+      : event.key === "ArrowLeft"
+        ? names[(i - 1 + names.length) % names.length]
+      : event.key === "Home" ? names[0]
+      : event.key === "End" ? names[names.length - 1] : null;
+    if (!next) return;
+    event.preventDefault();
+    TAB_BUTTONS[next]?.focus?.();
+    TAB_BUTTONS[next]?.click?.();
+  });
+}
 
 // Timeline lives in timeline.js; chat only supplies the page
 // deps and the quote-into-composer callback.
@@ -477,22 +493,15 @@ function renderRecap() {
   title.textContent = t("recapTitle");
   panel.append(title);
   const note = document.createElement("div");
-  note.textContent = t("recapNote") + " ";
-  const tip = document.createElement("abbr");
-  tip.textContent = "Brier";
-  tip.title = t("brierTip");
-  tip.style.textDecoration = "underline dotted";
-  tip.style.cursor = "help";
-  note.append(tip);
-  // Market here is graded on its fair (no-vig) %; same dotted
-  // tooltip as Predict explains what "fair" means.
-  const fairTip = document.createElement("abbr");
-  fairTip.textContent = t("recapMarket");
-  fairTip.title = t("noVigTip");
-  fairTip.style.textDecoration = "underline dotted";
-  fairTip.style.cursor = "help";
-  note.append(document.createTextNode(" · "), fairTip);
+  note.textContent = t("recapNote");
   panel.append(note);
+  // Beginner explanations as visible 14px text, never hover-only.
+  for (const key of ["brierTip", "noVigTip"]) {
+    const help = document.createElement("div");
+    help.className = "scenario-meta";
+    help.textContent = t(key);
+    panel.append(help);
+  }
   for (const sc of postedScenarios) {
     const row = document.createElement("div");
     const fmt = (v) => v == null || !Number.isFinite(v) ? "—" : v.toFixed(3);

@@ -417,9 +417,6 @@ export function applyI18n() {
   document.querySelectorAll("[data-i18n-aria]").forEach((el) => {
     el.setAttribute("aria-label", t(el.dataset.i18nAria));
   });
-  document.querySelectorAll("[data-i18n-title]").forEach((el) => {
-    el.title = t(el.dataset.i18nTitle);
-  });
   document.querySelectorAll("[data-lang]").forEach((button) => {
     const active = button.dataset.lang === currentLang;
     button.classList.toggle("active", active);

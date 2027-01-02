@@ -95,7 +95,6 @@ export function createTimeline({
   function eventRow(event) {
     if (!event || typeof event !== "object") event = {};
     const row = document.createElement("li");
-    row.title = t("timelineQuoteHint");
     row.tabIndex = 0;
     row.setAttribute("role", "button");
 
@@ -126,6 +125,8 @@ export function createTimeline({
       scoreAfter.textContent = `${event.awayScore}–${event.homeScore}`;
       row.append(scoreAfter);
     }
+    row.setAttribute("aria-label",
+      `${t("timelineQuoteHint")}: ${when.textContent} ${what.textContent}`.trim());
     row.addEventListener("click", () => quote(event, when.textContent));
     row.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") {
