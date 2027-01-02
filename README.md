@@ -523,12 +523,15 @@ itself translates EN/ES like any other.
   stays in Chat), and zero
   console/page errors, scenario round trip (post -> card ->
   remix restores beliefs, via echoing STOMP stub) and final-score
-  recap Brier grading. Run `npm install &&
-  npx playwright install chromium && npm run test:e2e`.
+  recap Brier grading. Run `npm ci &&
+  npx playwright install chromium && npm run test:e2e`
+  (`package-lock.json` is committed, so installs are reproducible).
 - CI (`.github/workflows/ci.yml`) runs Java tests (Postgres 16
   service), `node --check` on all JS modules, the JS logic tests,
   and Playwright E2E (since PR #142) on PRs and `main` pushes;
-  merge only on green. Render
+  merge only on green. Switching CI itself to `npm ci` +
+  Playwright browser caching is pending a `ci.yml` workflow
+  paste (the Muse GitHub App has no Workflows permission). Render
   auto-deploys `main`, so branch protection requiring the `test`
   check is the gate. Verify deploys via
   `GET /api/espn-data/version`, then send the live link.
