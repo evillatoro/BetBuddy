@@ -252,6 +252,9 @@ async function loadMarketOdds() {
         fill("#predict-market", odds.homeMoneyline),
         fill("#predict-market-away", odds.awayMoneyline),
         fill("#predict-market-draw", odds.drawMoneyline),
+        // Spread (home perspective) + total drive the implied score.
+        fill("#predict-spread", odds.spread),
+        fill("#predict-total", odds.overUnder),
       ].some(Boolean);
       if (odds.drawMoneyline != null) {
         const wrap = document.querySelector("#predict-market-draw-wrap");
@@ -398,6 +401,8 @@ function snapshotScenario() {
     market: document.querySelector("#predict-market")?.value ?? null,
     marketAway: document.querySelector("#predict-market-away")?.value ?? null,
     marketDraw: document.querySelector("#predict-market-draw")?.value ?? null,
+    spread: document.querySelector("#predict-spread")?.value ?? null,
+    total: document.querySelector("#predict-total")?.value ?? null,
   };
 }
 function setPredictValues(facts, weights) {
@@ -431,6 +436,8 @@ function restoreMyScenario() {
   restoreOdds("#predict-market", snapshot.market);
   restoreOdds("#predict-market-away", snapshot.marketAway);
   restoreOdds("#predict-market-draw", snapshot.marketDraw);
+  restoreOdds("#predict-spread", snapshot.spread);
+  restoreOdds("#predict-total", snapshot.total);
   renderRemixNote();
   updatePredict();
   showTab("predict");
@@ -495,6 +502,86 @@ function noVigProb(homeOdds, awayOdds, drawOdds) {
   return home / (home + away + (draw ?? 0));
 }
 
+// Implied (raw) score from spread + total. ESPN's spread is from
+// the home team's perspective: negative = home favored by that
+// margin, total = expected combined points. Splitting the total
+// by the margin gives each team's implied score: spread -14,
+// total 54 -> home (54 + 14) / 2 = 34, away (54 - 14) / 2 = 20.
+// Null when the line is missing or impossible (|spread| > total
+// would give a negative score), so the UI just hides the line.
+function impliedScore(spread, total) {
+  if (spread == null || spread === "" || total == null || total === "") {
+    return null;
+  }
+  const margin = -Number(spread);
+  const combined = Number(total);
+  if (!Number.isFinite(margin) || !Number.isFinite(combined)
+      || combined <= 0 || Math.abs(margin) > combined) return null;
+  return { home: (combined + margin) / 2, away: (combined - margin) / 2 };
+}
+// Inverse normal CDF (Acklam's approximation): win % -> how many
+// standard deviations of margin it implies. 50% -> 0, 86.3% -> ~1.1.
+function normInv(p) {
+  const prob = Math.min(0.99, Math.max(0.01, Number(p) || 0.5));
+  const a = [-3.969683028665376e+01, 2.209460984245205e+02,
+    -2.759285984469534e+02, 1.383577518672690e+02,
+    -3.066479806614716e+01, 2.506628277459239e+00];
+  const b = [-5.447609879822406e+01, 1.615858368580409e+02,
+    -1.556989798598866e+02, 6.680131188771972e+01,
+    -1.328068155288572e+01];
+  const c = [-7.784894002430293e-03, -3.223964580411365e-01,
+    -2.400758277161838e+00, -2.549732539343734e+00,
+    4.374664141464968e+00, 2.938163982698783e+00];
+  const d = [7.784695709041462e-03, 3.224671290700398e-01,
+    2.445134137142996e+00, 3.754408661907416e+00];
+  const plow = 0.02425;
+  let q, r;
+  if (prob < plow) {
+    q = Math.sqrt(-2 * Math.log(prob));
+    return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5])
+      / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
+  }
+  if (prob > 1 - plow) {
+    q = Math.sqrt(-2 * Math.log(1 - prob));
+    return -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5])
+      / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
+  }
+  q = prob - 0.5;
+  r = q * q;
+  return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q
+    / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
+}
+// Your implied score: same total as the market (same scoring
+// environment), margin moved by your belief. Scaling the market
+// margin by normInv(you) / normInv(fair market) means agreeing
+// with the market reproduces its score exactly, and a smaller
+// home % pulls the score closer: you 73.5% vs fair 86.3% on
+// -14 / 54 -> margin ~8 -> 31-23 vs market 34-20. Near a coin
+// flip the ratio is unstable (and the spread is ~0 anyway), so
+// fall back to a typical margin spread: ~13.5 pts football,
+// ~1.35 goals soccer (small totals).
+function yourImpliedScore(spread, total, you, fair) {
+  const market = impliedScore(spread, total);
+  if (!market || !Number.isFinite(Number(you))) return null;
+  const combined = Number(total);
+  const marketMargin = market.home - market.away;
+  const zFair = fair == null ? 0 : normInv(fair);
+  const margin = Math.abs(zFair) >= 0.1
+    ? marketMargin * normInv(you) / zFair
+    : (combined <= 10 ? 1.35 : 13.5) * normInv(you);
+  const clamped = Math.min(combined, Math.max(-combined, margin));
+  return { home: (combined + clamped) / 2, away: (combined - clamped) / 2 };
+}
+// Whole points for football, one decimal for soccer totals where
+// rounding to integers would erase the difference (2.5-1.0).
+function formatScore(score, total) {
+  if (!score || !Number.isFinite(score.home) || !Number.isFinite(score.away)) {
+    return "";
+  }
+  const digits = Number(total) <= 10 ? 1 : 0;
+  return score.home.toFixed(digits) + "–" + score.away.toFixed(digits);
+}
+
 let predictSummary = "";
 function setText(selector, value) {
   const el = document.querySelector(selector);
@@ -535,6 +622,23 @@ function updatePredict() {
     ? t("verdictUnderpriced", { points: edge.toFixed(1) })
     : t("verdictOverpriced", { points: Math.abs(edge).toFixed(1) });
   }
+  // Implied raw score, market vs yours (option B): one clean line
+  // under the three numbers, hidden until a spread + total exist
+  // (auto-filled from ESPN or typed in by hand).
+  const spread = parseFloat(document.querySelector("#predict-spread")?.value);
+  const total = parseFloat(document.querySelector("#predict-total")?.value);
+  const marketScore = impliedScore(spread, total);
+  const yourScore = yourImpliedScore(spread, total, you, market);
+  const scoreEl = document.querySelector("#predict-score");
+  if (scoreEl) {
+    scoreEl.hidden = !(marketScore && yourScore);
+    if (marketScore && yourScore) {
+      setText("#predict-score-line", t("impliedScoreLine", {
+        market: formatScore(marketScore, total),
+        yours: formatScore(yourScore, total),
+      }));
+    }
+  }
   // Structured payload (marker + JSON) so chat renders a neat card
   // instead of a wall of text. Stored as-is in history; old plain
   // messages still render as text. Keep under the 500-char limit.
@@ -545,6 +649,12 @@ function updatePredict() {
     fair: americanOdds(you),
     fairMarket: market == null ? null : +(market * 100).toFixed(1),
     std: +(std * 100).toFixed(1),
+    // Raw-score prediction travels with the card; older cards have
+    // neither field and simply show no score line.
+    yScore: yourScore
+      ? [+yourScore.home.toFixed(1), +yourScore.away.toFixed(1)] : null,
+    mScore: marketScore
+      ? [+marketScore.home.toFixed(1), +marketScore.away.toFixed(1)] : null,
     factors: PREDICT_FACTORS.map((f, i) => ({
       name: f[1],
       fact: f[6](predictFacts[i]),
@@ -553,7 +663,7 @@ function updatePredict() {
   });
 }
 for (const selector of ["#predict-market", "#predict-market-away",
-    "#predict-market-draw"]) {
+    "#predict-market-draw", "#predict-spread", "#predict-total"]) {
   document.querySelector(selector)?.addEventListener("input", updatePredict);
 }
 // Soccer is three-way: show the draw odds input up front (the odds
@@ -1007,6 +1117,21 @@ function scenarioCard(json, username) {
   // Hovering the head explains the fair-market % (beginner tooltip).
   if (data.fairMarket != null) head.title = t("noVigTip");
   card.append(head);
+  const scorePair = (value) => Array.isArray(value) && value.length === 2
+    && value.every((n) => Number.isFinite(Number(n)))
+    ? { home: Number(value[0]), away: Number(value[1]) } : null;
+  const yourScore = scorePair(data.yScore);
+  const marketScore = scorePair(data.mScore);
+  if (yourScore && marketScore) {
+    const score = document.createElement("div");
+    score.className = "scenario-score";
+    score.title = t("impliedScoreTip");
+    score.textContent = t("scenarioScore", {
+      yours: formatScore(yourScore, yourScore.home + yourScore.away),
+      market: formatScore(marketScore, marketScore.home + marketScore.away),
+    });
+    card.append(score);
+  }
   const table = document.createElement("table");
   const header = table.insertRow();
   [t("factor"), t("fact"), t("myWeight")].forEach((t) => {
