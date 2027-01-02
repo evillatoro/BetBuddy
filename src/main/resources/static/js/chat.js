@@ -128,8 +128,10 @@ predictTabButton?.addEventListener("click", () => {
 // a bottom fade + chevron overlays the panel while more content
 // sits below. It hides at the bottom, when everything fits, on
 // the timeline tab, and while the new-messages pill is up (the
-// pill already says "more below"). Decorative: aria-hidden, no
-// text, pointer-events none so it never blocks sliders/messages.
+// pill already says "more below"). It catches taps itself and
+// scrolls only the active panel: pointer-events none let taps
+// fall through to a scenario card under the fade in Chat, whose
+// click remixes and jumps to Predict.
 
 // 24px of slack so "close enough to the bottom" counts as bottom.
 function hasMoreBelow(panel) {
@@ -152,6 +154,23 @@ function updateScrollHint() {
   hint.style.width = `${Math.max(0, panel.offsetWidth - 2)}px`;
   hint.style.top = `${panel.offsetTop + panel.offsetHeight - 57}px`;
 }
+
+// Tap target is the hint itself, never whatever sits under the
+// fade. Scroll the active tab's panel only; never switch tabs.
+function scrollHintClick(event) {
+  event?.preventDefault();
+  event?.stopPropagation();
+  const panel = activeTab === "predict" ? predictEl
+    : activeTab === "chat" ? messagesEl : null;
+  if (!panel || panel.hidden) return;
+  if (typeof panel.scrollTo === "function") {
+    panel.scrollTo({ top: panel.scrollHeight, behavior: "smooth" });
+  } else {
+    panel.scrollTop = panel.scrollHeight;
+  }
+}
+document.querySelector("#scroll-hint")
+  ?.addEventListener("click", scrollHintClick);
 
 let scrollHintQueued = false;
 function scheduleScrollHint() {
