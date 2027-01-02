@@ -3,6 +3,8 @@
 // server (e.g. Vite on http://localhost:5173), change this to
 // "http://localhost:8080" and add @CrossOrigin to the controller.
 import { t, getLang, initI18n, translateStatus } from "./i18n.js";
+import { parseScenario, readMyCalls, dismissRecapReturn,
+  pickRecapReturn, isFinalScore } from "./scenario.js";
 
 const API_BASE = "";
 
@@ -816,8 +818,87 @@ function initOnboarding() {
 }
 initOnboarding();
 
+// Recap return: if a game this device posted a scenario in is
+// final, one banner brings the fan back to the graded recap.
+// The grade must actually be showable: history is last-50, so a
+// scenario that aged out gets no banner promising a grade.
+let recapReturnPick = null;
+let recapReturnScores = {};
+let recapReturnGradeable = [];
+function renderRecapReturn() {
+    const section = document.querySelector("#recap-return");
+    const link = document.querySelector("#recap-return-link");
+    if (!section || !link) return;
+    if (!recapReturnPick) { section.hidden = true; return; }
+    const call = recapReturnPick;
+    const params = new URLSearchParams({
+        gameId: call.gameId, title: call.title ?? "",
+        league: call.league, recap: "1" });
+    if (call.neutral) params.set("neutral", "1");
+    link.href = `chat.html?${params}`;
+    link.textContent = t("recapReturn", { title: call.title ?? "" });
+    section.hidden = false;
+}
+async function loadRecapReturn() {
+    let storage = null;
+    try { storage = localStorage; } catch { return; }
+    const calls = readMyCalls(storage).filter((c) => !c.dismissed);
+    if (calls.length === 0) return;
+    const scores = {};
+    await Promise.all(calls.slice(0, 10).map(async (call) => {
+        try {
+            const response = await fetch(
+                `/api/espn-data/games/${encodeURIComponent(call.gameId)}`
+                + `/score?league=${encodeURIComponent(call.league)}`);
+            if (response.ok) {
+                scores[`${call.league}:${call.gameId}`] =
+                    await response.json();
+            }
+        } catch { /* no banner on a failed check */ }
+    }));
+    // Only promise a grade the room can still show.
+    const gradeable = [];
+    for (const call of calls) {
+        if (!isFinalScore(scores[`${call.league}:${call.gameId}`])) continue;
+        try {
+            const room = call.league === "college-football"
+                ? call.gameId : `${call.league}-${call.gameId}`;
+            const response = await fetch(
+                `/api/espn-data/games/${encodeURIComponent(room)}/chat/history`);
+            if (!response.ok) continue;
+            const history = await response.json();
+            const mine = Array.isArray(history) && history.some((m) =>
+                m?.username === call.username && parseScenario(m?.text));
+            if (mine) gradeable.push(call);
+        } catch { /* skip: cannot verify the grade exists */ }
+    }
+    recapReturnScores = scores;
+    recapReturnGradeable = gradeable;
+    recapReturnPick = pickRecapReturn(gradeable, scores);
+    renderRecapReturn();
+}
+document.querySelector("#recap-return-dismiss")
+    ?.addEventListener("click", () => {
+        if (!recapReturnPick) return;
+        try {
+            dismissRecapReturn(localStorage,
+                recapReturnPick.league, recapReturnPick.gameId);
+            const dismissed = new Set(readMyCalls(localStorage)
+                .filter((c) => c.dismissed)
+                .map((c) => `${c.league}:${c.gameId}`));
+            recapReturnPick = pickRecapReturn(
+                recapReturnGradeable.filter((c) =>
+                    !dismissed.has(`${c.league}:${c.gameId}`)),
+                recapReturnScores);
+        } catch { recapReturnPick = null; }
+        renderRecapReturn();
+    });
+
+loadRecapReturn();
+
 initI18n(() => {
     applyLeagueUi();
+    renderRecapReturn();
     if (gamesLoaded) renderGames();
     else if (lastMessage) showMessage(lastMessage.text, lastMessage.isError, lastMessage.retry);
 });

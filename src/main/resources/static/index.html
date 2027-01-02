@@ -158,6 +158,18 @@
   .featured-note { margin: 10px 0 0 !important; color: var(--muted) !important;
     font-size: 14px; }
   .featured-note strong { color: var(--featured); }
+  /* Recap return: your graded call is waiting. Purple = yours;
+     the words carry the meaning, never color alone. */
+  .recap-return { display: flex; align-items: stretch; gap: 8px;
+    background: var(--card); border: 1px solid var(--yours);
+    border-radius: 12px; padding: 8px; margin: 4px 0 18px; }
+  .recap-return a { flex: 1 1 auto; display: flex; align-items: center;
+    min-height: 44px; padding: 6px 10px; color: var(--text);
+    font-weight: 700; text-decoration: none; }
+  .recap-return a:hover { text-decoration: underline; }
+  .recap-dismiss { flex: none; background: transparent;
+    border-color: var(--border); color: var(--muted);
+    font-size: 14px; min-height: 44px; }
 
   .site-footer { margin: 40px auto 8px; padding: 20px 16px 8px; text-align: center;
     border-top: 1px solid var(--border); color: var(--muted); }
@@ -207,6 +219,12 @@
             <li><strong data-i18n="howStepGraded">Get graded</strong></li>
         </ol>
         <p class="featured-note"><strong data-i18n="featured">Featured</strong> <span data-i18n="featuredNote">is the game to watch — ranked teams, live action, or the room fans are talking in. Buddy posts its call there before kickoff.</span></p>
+    </section>
+
+    <section id="recap-return" class="recap-return" hidden>
+        <a id="recap-return-link" href="#"></a>
+        <button type="button" id="recap-return-dismiss"
+            class="recap-dismiss" data-i18n="recapReturnDismiss">Dismiss</button>
     </section>
 
     <div class="controls">

@@ -155,3 +155,71 @@ export function scenarioCard(json, username, onRemix, teams = {}, doc = document
   }
   return card;
 }
+
+// --- Recap return ---------------------------------------------------
+// Posting a scenario records the game on this device (no accounts
+// yet, so device + username is the identity). When that game goes
+// final, the homepage banner brings the fan back to the graded
+// recap instead of letting the payoff moment be forgotten.
+export const MY_CALLS_KEY = "betbuddy-my-calls";
+const MY_CALLS_CAP = 20;
+
+export function readMyCalls(storage) {
+  try {
+    const parsed = JSON.parse(storage?.getItem(MY_CALLS_KEY) ?? "[]");
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((c) => c && typeof c === "object"
+      && c.gameId != null && c.league);
+  } catch { return []; }
+}
+
+function writeMyCalls(storage, calls) {
+  try { storage?.setItem(MY_CALLS_KEY, JSON.stringify(calls)); }
+  catch { /* private mode: banner just never shows */ }
+}
+
+export function recordMyCall(storage, call) {
+  if (!call?.gameId || !call?.league) return;
+  const calls = readMyCalls(storage);
+  const existing = calls.find((c) => String(c.gameId) === String(call.gameId)
+    && c.league === call.league);
+  const entry = {
+    gameId: String(call.gameId), league: call.league,
+    title: call.title ?? existing?.title ?? "",
+    username: call.username ?? existing?.username ?? "",
+    neutral: Boolean(call.neutral ?? existing?.neutral),
+    postedAt: Number(call.postedAt) || Date.now(),
+    // Dismissal is permanent for the game, even if recorded again.
+    dismissed: Boolean(existing?.dismissed),
+  };
+  const rest = calls.filter((c) => c !== existing);
+  rest.push(entry);
+  rest.sort((a, b) => (b.postedAt ?? 0) - (a.postedAt ?? 0));
+  writeMyCalls(storage, rest.slice(0, MY_CALLS_CAP));
+}
+
+export function dismissRecapReturn(storage, league, gameId) {
+  const calls = readMyCalls(storage);
+  for (const call of calls) {
+    if (call.league === league && String(call.gameId) === String(gameId)) {
+      call.dismissed = true;
+    }
+  }
+  writeMyCalls(storage, calls);
+}
+
+// Postponed/cancelled is not final: no grade exists yet.
+export function isFinalScore(score) {
+  return Boolean(score?.completed)
+    && !/postpon|cancel/i.test(score?.status ?? "");
+}
+
+// One banner at a time: the most recently posted final game that
+// was not dismissed. scoresByKey maps "league:gameId" -> score.
+export function pickRecapReturn(calls, scoresByKey) {
+  const candidates = (calls ?? [])
+    .filter((c) => !c.dismissed
+      && isFinalScore(scoresByKey?.[`${c.league}:${c.gameId}`]))
+    .sort((a, b) => (b.postedAt ?? 0) - (a.postedAt ?? 0));
+  return candidates[0] ?? null;
+}
