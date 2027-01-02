@@ -1,7 +1,6 @@
 import { t, getLang, initI18n, translateStatus } from "./i18n.js";
-import { predictProb, americanOdds, impliedProb, noVigProb,
-  impliedScore, yourImpliedScore, formatScore, brier }
-  from "./predict-math.js";
+import { brier } from "./predict-math.js";
+import { createPredict } from "./predict.js";
 import { createTimeline } from "./timeline.js";
 import { SCENARIO_PREFIX, parseScenario, scenarioCard }
   from "./scenario.js";
@@ -120,8 +119,7 @@ chatTabButton?.addEventListener("click", () => showTab("chat"));
 timelineTabButton?.addEventListener("click", () => showTab("timeline"));
 predictTabButton?.addEventListener("click", () => {
   showTab("predict");
-  loadMarketOdds().catch(() => {});
-  loadEloBaseline().catch(() => {});
+  predict.start();
 });
 
 // Timeline lives in timeline.js; chat only supplies the page
@@ -227,172 +225,24 @@ if (typeof MutationObserver !== "undefined") {
 }
 
 // --- Predict tab ---------------------------------------------------
-// Tab panel: facts x belief weights -> win probability, shown
-// three ways (fair/no-vig market, standard model, your model).
-// Market odds (home, away, and draw for soccer) auto-fill from
-// ESPN pickcenter via the odds endpoint.
-
-let oddsLoaded = false;
-let oddsSourceParts = null; // {provider, details, overUnder} once loaded
-let eloState = null; // "calculating" | "unavailable" | {away,home,...}
-function renderOddsSource() {
-  const el = document.querySelector("#predict-odds-source");
-  const parts = [];
-  if (oddsSourceParts) {
-    parts.push(...[oddsSourceParts.provider, oddsSourceParts.details,
-      oddsSourceParts.overUnder != null
-        ? t("overUnder", { value: oddsSourceParts.overUnder }) : null]
-      .filter(Boolean));
-  } else if (oddsLoaded) {
-    parts.push(t("loadingMarketOdds"));
-  }
-  if (eloState === "calculating") parts.push(t("eloCalculating"));
-  else if (eloState === "unavailable") parts.push(t("eloUnavailable"));
-  else if (eloState) {
-    parts.push(`Elo ${eloState.away} ${eloState.awayRating} (${t("eloGames", { count: eloState.awayGames })})`
-      + ` @ ${eloState.home} ${eloState.homeRating} (${t("eloGames", { count: eloState.homeGames })})`);
-  }
-  if (el) el.textContent = parts.join(" · ");
-}
-async function loadMarketOdds() {
-  if (oddsLoaded) return;
-  oddsLoaded = true;
-  try {
-    renderOddsSource();
-    const response = await fetch(
-      `/api/espn-data/games/${encodeURIComponent(gameId)}/odds?league=${encodeURIComponent(league)}`);
-    if (!response.ok) {
-      oddsLoaded = false; // allow retry on next Predict visit
-      return;
-    }
-    const odds = await response.json();
-    if (odds && typeof odds === "object") {
-      // Both sides are needed to strip the vig; draw too for soccer.
-      const fill = (selector, value) => {
-        if (value == null || !Number.isFinite(Number(value))) return false;
-        const el = document.querySelector(selector);
-        if (el) el.value = value;
-        return true;
-      };
-      const filled = [
-        fill("#predict-market", odds.homeMoneyline),
-        fill("#predict-market-away", odds.awayMoneyline),
-        fill("#predict-market-draw", odds.drawMoneyline),
-        // Spread (home perspective) + total drive the implied score.
-        fill("#predict-spread", odds.spread),
-        fill("#predict-total", odds.overUnder),
-      ].some(Boolean);
-      if (odds.drawMoneyline != null) {
-        const wrap = document.querySelector("#predict-market-draw-wrap");
-        if (wrap) wrap.hidden = false;
-      }
-      if (filled) {
-        oddsSourceParts = odds;
-        renderOddsSource();
-        updatePredict();
-      }
-    }
-  } catch {
-    oddsLoaded = false;
-    // Manual odds entry still works without the feed.
-  }
-}
-
-let eloLoaded = false;
-async function loadEloBaseline() {
-  if (eloLoaded) return;
-  eloLoaded = true;
-  const home = document.querySelector("#home-name")?.textContent;
-  const away = document.querySelector("#away-name")?.textContent;
-  if (!home || !away || home === t("home") || away === t("away")) {
-    eloLoaded = false;
-    setTimeout(loadEloBaseline, 2000); // scoreboard not ready yet
-    return;
-  }
-  eloState = "calculating";
-  try {
-    renderOddsSource();
-    const params = new URLSearchParams({ league, home, away });
-    const response = await fetch(`/api/espn-data/elo?${params}`);
-    if (!response.ok) {
-      eloLoaded = false;
-      setTimeout(loadEloBaseline, 5000);
-      return;
-    }
-    const elo = await response.json();
-    if (!elo || !Number.isFinite(Number(elo.edge))) {
-      eloState = "unavailable";
-      renderOddsSource();
-      return;
-    }
-    const edge = Math.max(-200, Math.min(200, Math.round(elo.edge)));
-    predictFacts[0] = edge;
-    const slider = predictFactSliders[0];
-    if (slider) {
-      slider.value = edge;
-      slider.dispatchEvent(new Event("input"));
-    }
-    eloState = (!elo.homeGames && !elo.awayGames)
-      ? "unavailable"
-      : { away, home, awayRating: Math.round(elo.awayRating),
-          homeRating: Math.round(elo.homeRating),
-          awayGames: elo.awayGames, homeGames: elo.homeGames };
-    renderOddsSource();
-    updatePredict();
-  } catch {
-    eloLoaded = false;
-    eloState = "unavailable";
-    renderOddsSource();
-  }
-}
-const PREDICT_FACTORS = [
-  ["factorStrength", "Team strength edge", 0, -200, 200, 5, (v) => v],
-  ["factorHomeAdvantage", "Home advantage", 2.5, 0, 6, 0.5, (v) => v],
-  ["factorWeather", "Bad weather severity", 0, 0, 10, 1, (v) => v + "/10"],
-  ["factorInjuries", "Key injuries", 0, 0, 5, 1, (v) => v],
-  ["factorRest", "Rest advantage", 0, -7, 7, 1, (v) => v],
-];
-const predictFacts = PREDICT_FACTORS.map((f) => f[2]);
-const predictWeights = PREDICT_FACTORS.map(() => 1);
-
-function predictRow(parent, labelKey, value, min, max, step, format, onInput) {
-  if (!parent) return;
-  const row = document.createElement("div");
-  row.className = "predict-row";
-  const head = document.createElement("div");
-  const name = document.createElement("span");
-  name.dataset.i18n = labelKey;
-  name.textContent = t(labelKey);
-  const val = document.createElement("b");
-  val.textContent = format(value);
-  head.append(name, val);
-  const slider = document.createElement("input");
-  slider.type = "range";
-  slider.min = min; slider.max = max; slider.step = step; slider.value = value;
-  slider.addEventListener("input", () => {
-    const v = parseFloat(slider.value);
-    if (!Number.isFinite(v)) return;
-    val.textContent = format(v);
-    onInput(v);
-  });
-  row.append(head, slider);
-  parent.append(row);
-}
-
-const predictFactsEl = document.querySelector("#predict-facts");
-const predictWeightsEl = document.querySelector("#predict-weights");
-PREDICT_FACTORS.forEach((f, i) =>
-predictRow(predictFactsEl, f[0], f[2], f[3], f[4], f[5], f[6],
-  (v) => { predictFacts[i] = v; updatePredict(); }));
-const predictFactSliders =
-  predictFactsEl?.querySelectorAll('input[type="range"]') ?? [];
-PREDICT_FACTORS.forEach((f, i) =>
-predictRow(predictWeightsEl, f[0] + "Short", 1, 0, 3, 0.1,
-  (v) => v.toFixed(1) + "×",
-  (v) => { predictWeights[i] = v; updatePredict(); }));
-
-const predictWeightSliders =
-  predictWeightsEl?.querySelectorAll('input[type="range"]') ?? [];
+// Predict lives in predict.js; chat supplies the page deps and
+// the post-to-chat callback. Remix / "My scenario" state stays
+// here and crosses into Predict only through getState/setState.
+const predict = createPredict({
+  gameId, league,
+  onPost: (summary) => {
+    if (!stompClient?.connected) return;
+    try { stompClient.publish({
+      destination: `/app/games/${roomId}/chat`,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        username: usernameInput?.value.trim() || t("guest"),
+        text: summary,
+      }),
+    }); } catch { return; }
+    showTab("chat");
+  },
+});
 function renderRemixNote() {
   const el = document.querySelector("#predict-remix");
   if (!el) return;
@@ -420,52 +270,13 @@ function renderMyScenarioChip() {
   chip.hidden = !myScenarioSnapshot || activeTab !== "predict";
   chip.textContent = t("myScenario");
 }
-function snapshotScenario() {
-  return {
-    facts: [...predictFacts],
-    weights: [...predictWeights],
-    market: document.querySelector("#predict-market")?.value ?? null,
-    marketAway: document.querySelector("#predict-market-away")?.value ?? null,
-    marketDraw: document.querySelector("#predict-market-draw")?.value ?? null,
-    spread: document.querySelector("#predict-spread")?.value ?? null,
-    total: document.querySelector("#predict-total")?.value ?? null,
-  };
-}
-function setPredictValues(facts, weights) {
-  PREDICT_FACTORS.forEach((factor, i) => {
-    const fact = parseFloat(facts?.[i]);
-    if (!Number.isNaN(fact)) {
-      predictFacts[i] = fact;
-      if (predictFactSliders[i]) predictFactSliders[i].value = fact;
-      const factVal = predictFactSliders[i]?.closest(".predict-row")?.querySelector("b");
-      if (factVal) factVal.textContent = factor[6](fact);
-    }
-    const w = parseFloat(weights?.[i]);
-    if (!Number.isNaN(w)) {
-      predictWeights[i] = w;
-      if (predictWeightSliders[i]) predictWeightSliders[i].value = w;
-      const weightVal = predictWeightSliders[i]?.closest(".predict-row")?.querySelector("b");
-      if (weightVal) weightVal.textContent = w.toFixed(1) + "×";
-    }
-  });
-}
 function restoreMyScenario() {
   if (!myScenarioSnapshot) return;
   const snapshot = myScenarioSnapshot;
   myScenarioSnapshot = null;
   remixUsername = null;
-  setPredictValues(snapshot.facts, snapshot.weights);
-  const restoreOdds = (selector, value) => {
-    const el = document.querySelector(selector);
-    if (el && value != null) el.value = value;
-  };
-  restoreOdds("#predict-market", snapshot.market);
-  restoreOdds("#predict-market-away", snapshot.marketAway);
-  restoreOdds("#predict-market-draw", snapshot.marketDraw);
-  restoreOdds("#predict-spread", snapshot.spread);
-  restoreOdds("#predict-total", snapshot.total);
+  predict.setState(snapshot);
   renderRemixNote();
-  updatePredict();
   showTab("predict");
   renderMyScenarioChip();
 }
@@ -476,126 +287,23 @@ function remixScenario(data, username) {
   // Snapshot my scenario before the first remix overwrites it.
   // Remixing a second scenario keeps the original snapshot, so
   // "My scenario" always returns to where I started.
-  if (!myScenarioSnapshot) myScenarioSnapshot = snapshotScenario();
+  if (!myScenarioSnapshot) myScenarioSnapshot = predict.getState();
   const factors = Array.isArray(data.factors) ? data.factors : [];
-  setPredictValues(
-    factors.map((f) => (f && typeof f === "object" ? f.fact : null)),
-    factors.map((f) => (f && typeof f === "object" ? f.weight : null)));
+  predict.setState({
+    facts: factors.map((f) => (f && typeof f === "object" ? f.fact : null)),
+    weights: factors.map((f) => (f && typeof f === "object" ? f.weight : null)),
+  });
   remixUsername = username || t("guest");
   renderRemixNote();
-  updatePredict();
   showTab("predict");
   renderMyScenarioChip();
 }
-function relabelPredictRows() {
-  document.querySelectorAll(".predict-row span[data-i18n]").forEach((el) => {
-    el.textContent = t(el.dataset.i18n);
-  });
-}
-let predictSummary = "";
+// Scoreboard/recap still write through these two helpers.
 function setText(selector, value) {
   const el = document.querySelector(selector);
   if (el) el.textContent = value;
 }
-function setWidth(selector, value) {
-  const el = document.querySelector(selector);
-  if (el) el.style.width = value;
-}
-function updatePredict() {
-  const marketOdds = parseFloat(document.querySelector("#predict-market")?.value);
-  const awayOdds = parseFloat(document.querySelector("#predict-market-away")?.value);
-  const drawOdds = parseFloat(document.querySelector("#predict-market-draw")?.value);
-  const rawMarket = impliedProb(marketOdds);
-  const market = noVigProb(marketOdds, awayOdds, drawOdds);
-  const std = predictProb(predictFacts, [1, 1, 1, 1, 1]);
-  const you = predictProb(predictFacts, predictWeights);
-  setText("#predict-mkt", market == null ? "–" : (market * 100).toFixed(1) + "%");
-  // Teach the gap: fair % up top, raw % small underneath.
-  setText("#predict-mkt-raw", market == null ? ""
-    : impliedProb(awayOdds) == null ? t("marketRawOnly")
-    : t("marketRaw", { pct: (rawMarket * 100).toFixed(1) }));
-  setText("#predict-std", (std * 100).toFixed(1) + "%");
-  setText("#predict-std-odds", t("fair", { odds: americanOdds(std) }));
-  setText("#predict-you", (you * 100).toFixed(1) + "%");
-  setText("#predict-you-odds", t("fair", { odds: americanOdds(you) }));
-  setWidth("#bar-mkt", market == null ? "0%" : (market * 100) + "%");
-  setWidth("#bar-std", (std * 100) + "%");
-  setWidth("#bar-you", (you * 100) + "%");
-  const verdict = document.querySelector("#predict-verdict");
-  if (market == null) {
-    if (verdict) verdict.textContent = t("verdictEnterOdds");
-  } else {
-    const edge = (you - market) * 100;
-    if (verdict) verdict.textContent = Math.abs(edge) < 0.5
-    ? t("verdictAgree")
-    : edge > 0
-    ? t("verdictUnderpriced", { points: edge.toFixed(1) })
-    : t("verdictOverpriced", { points: Math.abs(edge).toFixed(1) });
-  }
-  // Implied raw score, market vs yours (option B): one clean line
-  // under the three numbers, hidden until a spread + total exist
-  // (auto-filled from ESPN or typed in by hand).
-  const spread = parseFloat(document.querySelector("#predict-spread")?.value);
-  const total = parseFloat(document.querySelector("#predict-total")?.value);
-  const marketScore = impliedScore(spread, total);
-  const yourScore = yourImpliedScore(spread, total, you, market);
-  const scoreEl = document.querySelector("#predict-score");
-  if (scoreEl) {
-    scoreEl.hidden = !(marketScore && yourScore);
-    if (marketScore && yourScore) {
-      setText("#predict-score-line", t("impliedScoreLine", {
-        market: formatScore(marketScore, total),
-        yours: formatScore(yourScore, total),
-      }));
-    }
-  }
-  // Structured payload (marker + JSON) so chat renders a neat card
-  // instead of a wall of text. Stored as-is in history; old plain
-  // messages still render as text. Keep under the 500-char limit.
-  // `fairMarket` is the no-vig %; cards posted before no-vig
-  // shipped hold the raw % under `market` and keep that label.
-  predictSummary = SCENARIO_PREFIX + JSON.stringify({
-    home: +(you * 100).toFixed(1),
-    fair: americanOdds(you),
-    fairMarket: market == null ? null : +(market * 100).toFixed(1),
-    std: +(std * 100).toFixed(1),
-    // Raw-score prediction travels with the card; older cards have
-    // neither field and simply show no score line.
-    yScore: yourScore
-      ? [+yourScore.home.toFixed(1), +yourScore.away.toFixed(1)] : null,
-    mScore: marketScore
-      ? [+marketScore.home.toFixed(1), +marketScore.away.toFixed(1)] : null,
-    factors: PREDICT_FACTORS.map((f, i) => ({
-      name: f[1],
-      fact: f[6](predictFacts[i]),
-      weight: predictWeights[i],
-    })),
-  });
-}
-for (const selector of ["#predict-market", "#predict-market-away",
-    "#predict-market-draw", "#predict-spread", "#predict-total"]) {
-  document.querySelector(selector)?.addEventListener("input", updatePredict);
-}
-// Soccer is three-way: show the draw odds input up front (the odds
-// feed also unhides it if draw odds arrive for any league).
-if (league === "la-liga") {
-  const wrap = document.querySelector("#predict-market-draw-wrap");
-  if (wrap) wrap.hidden = false;
-}
-try { updatePredict(); } catch { /* predict must not block startup */ }
 
-document.querySelector("#predict-post")?.addEventListener("click", () => {
-  if (!stompClient?.connected) return;
-  try { stompClient.publish({
-    destination: `/app/games/${roomId}/chat`,
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      username: usernameInput?.value.trim() || t("guest"),
-      text: predictSummary,
-    }),
-  }); } catch { return; }
-  showTab("chat");
-});
 
 
 // --- Scoreboard -----------------------------------------------------
@@ -870,9 +578,9 @@ messagesEl?.addEventListener("scroll", () => {
 // one failure cannot take down the others.
 try { initI18n(() => {
   const rerenders = [
-    applyTitle, renderStatus, relabelPredictRows, renderRemixNote,
+    applyTitle, renderStatus, renderRemixNote,
     renderMyScenarioChip,
-    renderOddsSource, updatePredict, renderRecap,
+    () => predict.rerender(), renderRecap,
     () => { if (lastScore) renderScore(lastScore); },
     () => timeline.rerender(),
     () => document.querySelectorAll(".scenario-card[data-json]")

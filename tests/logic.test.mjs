@@ -7,8 +7,11 @@ import { createTimeline, buildTimelineQuote, EVENT_ICONS }
   from "../src/main/resources/static/js/timeline.js";
 import { SCENARIO_PREFIX, parseScenario, weightPhrase, scenarioCard }
   from "../src/main/resources/static/js/scenario.js";
+import { createPredict, predictRow }
+  from "../src/main/resources/static/js/predict.js";
 const main=fs.readFileSync("src/main/resources/static/js/main.js","utf8");
 const chat=fs.readFileSync("src/main/resources/static/js/chat.js","utf8");
+const predictSrc=fs.readFileSync("src/main/resources/static/js/predict.js","utf8");
 const chatHtml=fs.readFileSync("src/main/resources/static/chat.html","utf8");
 const indexHtml=fs.readFileSync("src/main/resources/static/index.html","utf8");
 function extract(src,name){const i=src.indexOf(`function ${name}`);let d=0,j=src.indexOf("{",i);for(let k=j;k<src.length;k++){if(src[k]==="{")d++;if(src[k]==="}"&&--d===0)return src.slice(i,k+1);}throw new Error(name);}
@@ -107,13 +110,34 @@ test("remix snapshots my scenario, chip restores it",()=>{
   let activeTab="chat";
   let api;
   const showTab=(tab)=>{activeTab=tab;api?.renderMyScenarioChip();};
+  // Fake predict.js boundary: same getState/setState contract.
   let updates=0;
-  const updatePredict=()=>{updates++;};
+  const predict={
+    getState:()=>({facts:[...predictFacts],weights:[...predictWeights],
+      market:elements["#predict-market"].value,
+      marketAway:elements["#predict-market-away"].value,
+      marketDraw:elements["#predict-market-draw"].value,
+      spread:elements["#predict-spread"].value,
+      total:elements["#predict-total"].value}),
+    setState:(state)=>{updates++;
+      PREDICT_FACTORS.forEach((factor,i)=>{
+        const fact=parseFloat(state.facts?.[i]);
+        if(!Number.isNaN(fact)){predictFacts[i]=fact;
+          predictFactSliders[i].value=fact;}
+        const w=parseFloat(state.weights?.[i]);
+        if(!Number.isNaN(w)){predictWeights[i]=w;
+          predictWeightSliders[i].value=w;
+          predictWeightSliders[i].label.textContent=w.toFixed(1)+"×";}
+      });
+      for(const [key,sel] of [["market","#predict-market"],
+          ["marketAway","#predict-market-away"],
+          ["marketDraw","#predict-market-draw"],
+          ["spread","#predict-spread"],["total","#predict-total"]])
+        if(state[key]!=null) elements[sel].value=state[key];
+    }};
   api=eval(`(()=>{let remixUsername=null;let myScenarioSnapshot=null;
     ${extract(chat,"renderRemixNote")}
     ${extract(chat,"renderMyScenarioChip")}
-    ${extract(chat,"snapshotScenario")}
-    ${extract(chat,"setPredictValues")}
     ${extract(chat,"restoreMyScenario")}
     ${extract(chat,"remixScenario")}
     return{remixScenario,restoreMyScenario,renderMyScenarioChip,
@@ -160,7 +184,7 @@ test("remix snapshots my scenario, chip restores it",()=>{
   assert.equal(elements["#predict-remix"].hidden,true);
   assert.deepEqual(remixNote.children,[]);
   assert.equal(chip.hidden,true);
-  assert.ok(updates>=3);
+  assert.ok(updates>=3); // setState per remix/restore
   // Restoring with no snapshot is a no-op.
   assert.doesNotThrow(()=>api.restoreMyScenario());
 });
@@ -316,12 +340,13 @@ const document={
 // scenario.js reads the global document at call time; the fake
 // const document above only shadows it inside this module.
 globalThis.document=document;
-const predictRow=eval(`(${extract(chat,"predictRow")})`);
 test("predictRow builds a slider row without throwing",()=>{
   const parent=document.createElement("div");
   predictRow(parent,"factorHomeAdvantage",2.5,0,6,0.5,(v)=>v,()=>{});
   assert.equal(parent.children.length,1);
   assert.equal(parent.children[0].className,"predict-row");
+  // Moved to predict.js; chat.js no longer defines it inline.
+  assert.ok(!chat.includes("function predictRow("));
 });
 test("scenarioCard carries the username scenario label",()=>{
   const card=scenarioCard(JSON.stringify({
@@ -375,7 +400,7 @@ test("chat startup is after pill/icons/predict init, no static STOMP import",()=
   const startup=chat.lastIndexOf("loadHistory, connect, startScoreboard, timeline.start");
   assert.ok(startup>chat.indexOf("const newPill"));
   assert.ok(startup>chat.indexOf("const timeline = createTimeline"));
-  assert.ok(startup>chat.indexOf("const predictWeightSliders"));
+  assert.ok(startup>chat.indexOf("const predict = createPredict"));
   assert.ok(!chat.includes('import { Client }'));
   assert.ok(chat.includes('await import('));
 });
@@ -755,8 +780,8 @@ test("implied score label, tooltip, inputs, and scenario line EN ES",()=>{
   assert.ok(chatHtml.includes('id="predict-total"'));
   assert.ok(chatHtml.includes('id="predict-score"'));
   assert.ok(chatHtml.includes('data-i18n-title="impliedScoreTip"'));
-  assert.ok(chat.includes('fill("#predict-spread", odds.spread)'));
-  assert.ok(chat.includes('fill("#predict-total", odds.overUnder)'));
+  assert.ok(predictSrc.includes('fill("#predict-spread", odds.spread)'));
+  assert.ok(predictSrc.includes('fill("#predict-total", odds.overUnder)'));
   // Posted card carries the raw-score prediction; old/malformed
   // score fields show no score line and never throw.
   const card=scenarioCard(JSON.stringify({
@@ -805,4 +830,76 @@ test("date picker lang follows EN/ES toggle",()=>{
     assert.equal(fakeDocument.documentElement.lang,"en");
     assert.equal(dateInput.lang,"en-US");
   }finally{ delete globalThis.document; }
+});
+
+test("createPredict getState/setState round-trip + summary payload",()=>{
+  // Minimal fake DOM: elements by selector, slider rows built for real.
+  const makeEl=(tag)=>({tagName:tag.toUpperCase(),children:[],dataset:{},
+    style:{},className:"",textContent:"",value:"",hidden:false,listeners:{},
+    append(...kids){for(const k of kids){k.parent=this;this.children.push(k);}},
+    addEventListener(type,fn){this.listeners[type]=fn;},
+    querySelector(sel){const want=sel.toUpperCase();
+      for(const c of this.children){
+        if(c.tagName===want) return c;
+        const hit=c.querySelector?.(sel); if(hit) return hit;}
+      return null;},
+    querySelectorAll(sel){const out=[];
+      const walk=(el)=>{for(const c of el.children){
+        if(sel.includes("range")&&c.tagName==="INPUT"&&c.type==="range")
+          out.push(c);
+        walk(c);}};
+      walk(this); return out;},
+    closest(){return this.parent?.parent??null;}});
+  const elements={};
+  for(const sel of ["#predict-facts","#predict-weights","#predict-market",
+      "#predict-market-away","#predict-market-draw","#predict-spread",
+      "#predict-total","#predict-market-draw-wrap","#predict-odds-source",
+      "#predict-mkt","#predict-mkt-raw","#predict-std","#predict-std-odds",
+      "#predict-you","#predict-you-odds","#bar-mkt","#bar-std","#bar-you",
+      "#predict-verdict","#predict-score","#predict-score-line",
+      "#predict-post","#home-name","#away-name"])
+    elements[sel]=makeEl("div");
+  elements["#predict-market"].value="-110";
+  elements["#predict-market-away"].value="-110";
+  const doc={querySelector:(s)=>elements[s]??null,
+    querySelectorAll:()=>[],createElement:makeEl};
+  const posted=[];
+  const predict=createPredict({gameId:"1",league:"college-football",doc,
+    onPost:(summary)=>posted.push(summary),
+    fetchFn:async()=>({ok:false})});
+  // Sliders built: 5 facts + 5 weights.
+  assert.equal(elements["#predict-facts"].querySelectorAll(
+    'input[type="range"]').length,5);
+  assert.equal(elements["#predict-weights"].querySelectorAll(
+    'input[type="range"]').length,5);
+  // Full snapshot in, identical state back out.
+  const state={facts:[115,2.5,0,0,0],weights:[1,2,0.5,1,1],
+    market:"-900",marketAway:"600",marketDraw:"",spread:"-14",total:"54"};
+  predict.setState(state);
+  assert.deepEqual(predict.getState(),state);
+  // Partial setState (remix) leaves market inputs untouched.
+  predict.setState({facts:[80,2.5,5,0,0],weights:[1,1,1,1,1]});
+  assert.equal(predict.getState().market,"-900");
+  assert.deepEqual(predict.getState().facts,[80,2.5,5,0,0]);
+  // Malformed state is a no-op, never a throw.
+  assert.doesNotThrow(()=>predict.setState(null));
+  assert.doesNotThrow(()=>predict.setState({facts:"x",weights:[NaN]}));
+  // Summary: scenario payload under 500 chars, fair market + scores.
+  predict.setState(state);
+  const summary=predict.summary();
+  assert.ok(summary.length<500);
+  const payload=parseScenario(summary);
+  assert.equal(payload.fairMarket,86.3);
+  assert.deepEqual(payload.mScore,[34,20]);
+  assert.ok(Array.isArray(payload.yScore));
+  assert.equal(payload.factors.length,5);
+  assert.equal(payload.factors[1].weight,2);
+  // Post button fires onPost with the current summary.
+  elements["#predict-post"].listeners.click();
+  assert.deepEqual(posted,[summary]);
+  // chat.js wires the module; no inline Predict logic remains.
+  assert.ok(chat.includes('from "./predict.js"'));
+  assert.ok(!chat.includes("function updatePredict("));
+  assert.ok(!chat.includes("function loadMarketOdds("));
+  assert.ok(!chat.includes("function loadEloBaseline("));
 });

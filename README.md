@@ -175,8 +175,15 @@ imports and logic tests drive it with a fake DOM/fetch.
 `js/scenario.js` is the scenario card (plain-word belief
 weights, fair-market/implied-score lines, malformed-payload
 guards), also extracted from `chat.js`: data in, card out, with
-one `onRemix` callback back into chat; remix state, the
-"My scenario" snapshot, and Predict wiring stay in `chat.js`.
+one `onRemix` callback back into chat. `js/predict.js` is the
+Predict tab (fact/belief sliders, odds + Elo auto-fill,
+fair/standard/your bars, implied score, post payload), also
+extracted from `chat.js`: `chat.js` passes page deps plus one
+`onPost` callback into `createPredict(...)`, and remix /
+"My scenario" state stays in `chat.js`, crossing into Predict
+only through `getState()`/`setState()` — the seam future
+Predict features (new factors, saved weights, live win
+probability) plug into.
 `chat.js` keeps the remaining UI/state. Plain script references (no `?v=`
 cache-busters; `spring.web.resources.cache.cachecontrol.no-cache=true`).
 
@@ -444,12 +451,14 @@ replay of final results, incremental refresh persisted in Postgres
 - Java tests (`./mvnw test`, 50): ESPN parsing, controllers, chat,
   history, Elo math, TTL cache, postponed status, moved-game
   date-bucket merge, admin endpoint.
-- JS logic tests (`node --test tests/logic.test.mjs`, 50):
+- JS logic tests (`node --test tests/logic.test.mjs`, 51):
   featured scoring, Brier, predictProb facts/weights/weather
   (direct `predict-math.js` import), timeline render/quote/load
   (direct `timeline.js` import, fake DOM/fetch, malformed events,
   has-new tab dot), scenario parse/card/remix-click, defaults
   hidden and sorted by impact (direct `scenario.js` import),
+  Predict getState/setState round-trip + summary payload
+  (direct `predict.js` import, fake DOM),
   i18n dictionary parity, plain-word
   weights, postponed/grouping, chat-init regression, remix
   snapshot/"My scenario" restore, XSS-safe amber-bold remix
@@ -478,7 +487,7 @@ replay of final results, incremental refresh persisted in Postgres
   console/page errors. Run `npm install &&
   npx playwright install chromium && npm run test:e2e`.
 - CI (`.github/workflows/ci.yml`) runs Java tests (Postgres 16
-  service), `node --check` (add `js/predict-math.js`, `js/timeline.js`, and `js/scenario.js` to its file
+  service), `node --check` (add `js/predict-math.js`, `js/timeline.js`, `js/scenario.js`, and `js/predict.js` to its file
   list — workflow edits are the repo owner's), and the JS logic
   tests on PRs and
   `main` pushes; merge only on green. The E2E step's exact YAML is
