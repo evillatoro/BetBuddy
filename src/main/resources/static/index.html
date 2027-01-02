@@ -20,7 +20,13 @@
           font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
           background: var(--bg);
           color: var(--text);
+          font-size: 16px; line-height: 1.5;
         }
+        a:focus-visible, button:focus-visible, input:focus-visible,
+        select:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
+          outline: 3px solid var(--yours); outline-offset: 2px;
+        }
+        button, input, select { min-height: 44px; }
         main { max-width: 860px; margin: 0 auto; padding: 24px 16px 48px; }
         h1 { margin: 0 0 4px; font-size: 28px; }
         .subtitle { margin: 0 0 20px; color: var(--muted); }
@@ -37,7 +43,7 @@
           box-sizing: border-box; padding: 0 12px; line-height: 44px;
         }
         .controls input[type="date"] { -webkit-appearance: none; appearance: none; }
-        label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+        label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--muted); }
         input, select, button {
           font: inherit;
           padding: 9px 12px;
@@ -58,7 +64,7 @@
         #message { color: var(--muted); margin: 16px 0; }
         #message.error { color: var(--live); }
         #retry { margin: 0 0 16px; }
-        .search-hint { font-size: 12px; color: var(--muted); }
+        .search-hint { font-size: 14px; color: var(--muted); }
         /* While a search is in flight the old list is stale: dim it
            and block clicks so intermediate results never look final. */
         #games.searching { opacity: 0.45; pointer-events: none; }
@@ -90,9 +96,9 @@
   .game.live { box-shadow: 0 0 0 2px #f8717133; }
   .game.final { opacity: 0.75; }
   .postponed-badge { color: var(--featured); border: 1px solid var(--featured);
-    font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+    font-size: 14px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
     display: inline-flex; align-items: center; align-self: center; line-height: 1; }
-  .live-badge { color: var(--live); font-weight: 700; font-size: 0.8rem;
+  .live-badge { color: var(--live); font-weight: 700; font-size: 14px;
     align-self: center; animation: live-pulse 1.6s ease-in-out infinite; }
   @keyframes live-pulse { 50% { opacity: 0.35; } }
   input, select { font-size: 16px; }
@@ -102,7 +108,7 @@
   .lang-toggle { display: inline-flex; flex: none; border: 1px solid var(--border);
     border-radius: 999px; overflow: hidden; }
   .lang-toggle button { background: transparent; border: none; border-radius: 0;
-    color: var(--muted); padding: 6px 12px; font-weight: 700; cursor: pointer; }
+    color: var(--muted); padding: 6px 12px; min-width: 44px; min-height: 44px; font-weight: 700; cursor: pointer; }
   .lang-toggle button.active, .lang-toggle button[aria-pressed="true"] {
     background: var(--accent); color: var(--on-accent); }
   .skeleton { border-radius: 12px; padding: 1rem; margin-bottom: 0.8rem;
@@ -119,20 +125,20 @@
   #splash.done { opacity: 0; pointer-events: none; }
   .splash-name { font-size: 2.4rem; font-weight: 800; letter-spacing: -0.5px; }
   .splash-tagline { color: var(--muted); font-style: italic; margin-top: 0.3rem; }
-  .featured-badge { background: var(--featured); color: #111318; font-size: 11px;
+  .featured-badge { background: var(--featured); color: #111318; font-size: 14px;
     font-weight: 700; padding: 4px 10px; border-radius: 999px;
     display: inline-flex; align-items: center; justify-content: center;
     align-self: center; text-align: center; line-height: 1; }
   .game.featured { box-shadow: 0 2px 14px rgba(180,83,9,.35); }
-  .date-heading { font-size: 15px; color: var(--muted); margin: 18px 0 8px;
+  .date-heading { font-size: 16px; color: var(--muted); margin: 18px 0 8px;
     text-transform: capitalize; }
-  .wordmark { font-size: 15px; font-weight: 800; letter-spacing: 0.04em;
+  .wordmark { font-size: 16px; font-weight: 800; letter-spacing: 0.04em;
     text-transform: uppercase; color: var(--yours); margin: 0 0 2px; }
   .how-it-works { position: relative; background: var(--card);
     border: 1px solid var(--border); border-radius: 12px;
     padding: 14px 16px; margin: 4px 0 18px; }
   .how-dismiss { float: right; margin: 0 0 8px 12px; padding: 6px 12px;
-    font-size: 14px; }
+    font-size: 14px; min-height: 44px; }
   .how-it-works p { margin: 0 0 10px; color: var(--text); }
   .how-steps { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0;
     padding-left: 20px; color: var(--muted); }
@@ -146,7 +152,11 @@
   .site-footer .footer-brand { color: var(--text); font-weight: 800; letter-spacing: 0.02em; }
   .site-footer p { margin: 6px 0 0; font-size: 14px; }
   .site-footer .footer-tagline { font-style: italic; }
-  .site-footer .footer-credit { color: #6e7681; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; margin-top: 10px; }
+  .site-footer .footer-credit { color: var(--muted); font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; margin-top: 10px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important;
+      transition: none !important; scroll-behavior: auto !important; }
+  }
 </style>
 </head>
 <body>
