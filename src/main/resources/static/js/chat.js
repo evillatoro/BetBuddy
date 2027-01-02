@@ -262,6 +262,7 @@ if (typeof MutationObserver !== "undefined") {
 const predict = createPredict({
   gameId, league, neutralSite: params.get("neutral") === "1",
   getUsername: () => usernameInput?.value.trim() || t("guest"),
+  getPhase: () => lastScore?.state === "in" ? "live" : "pre",
   getPostedCount: (username) => postedScenarios
     .filter((sc) => sc.username === username).length,
   onPost: (summary) => {
@@ -400,6 +401,7 @@ function renderScore(score) {
     score.state === "in" ? "live" : isFinal ? "final" : "";
   }
 
+  try { predict.update(); } catch {}
   if (isFinal) {
     finalScore = score;
     renderRecap();
@@ -505,7 +507,10 @@ function renderRecap() {
     help.textContent = t(key);
     panel.append(help);
   }
-  for (const sc of postedScenarios) {
+  for (const [phaseKey, group] of [["recapPregame", postedScenarios.filter(sc=>sc.phase!=="live")],["recapLive", postedScenarios.filter(sc=>sc.phase==="live")]]) {
+    if (!group.length) continue;
+    const heading=document.createElement("div"); heading.className="scenario-meta"; heading.textContent=t(phaseKey); panel.append(heading);
+    for (const sc of group) {
     const row = document.createElement("div");
     const fmt = (v) => v == null || !Number.isFinite(v) ? "—" : v.toFixed(3);
     row.textContent =
@@ -518,6 +523,7 @@ function renderRecap() {
       ` · ${t("recapStandard")} ${fmt(brier(sc.std, outcome))}` +
       ` · ${t("recapMarket")} ${fmt(brier(sc.fairMarket ?? sc.market, outcome))}`;
     panel.append(row);
+    }
   }
   messagesEl.prepend(panel);
 }

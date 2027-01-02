@@ -67,7 +67,7 @@ export function scenarioCard(json, username, onRemix, teams = {}, doc = document
   if (username) {
     const label = doc.createElement("div");
     label.className = "scenario-label";
-    label.textContent = t("scenarioLabel", { username });
+    label.textContent = t("scenarioLabel", { username }) + (data.phase === "live" ? " · " + t("liveCall") : data.phase === "pre" ? " · " + t("pregameCall") : "");
     card.append(label);
   }
   const head = doc.createElement("div");

@@ -400,6 +400,7 @@ public class BuddyService {
         // both sides, never a bare home % (new-user QA 2027-01-02).
         json.append("\"ht\":\"").append(jsonEscape(homeTeam)).append("\"");
         json.append(",\"at\":\"").append(jsonEscape(awayTeam)).append("\"");
+        json.append(",\"phase\":\"pre\"");
         json.append(",\"home\":").append(pct(you));
         json.append(",\"fair\":").append(BuddyMath.americanOddsJson(you));
         json.append(",\"fairMarket\":")
