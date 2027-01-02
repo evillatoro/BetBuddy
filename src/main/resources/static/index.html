@@ -164,6 +164,18 @@
     <div class="splash-name">BetBuddy</div>
     <p class="splash-tagline" data-i18n="tagline">Your Buddy's got a call. Beat it.</p>
 </div>
+<script>
+  // Splash shows once per tab session: returning home from a room
+  // must not replay the brand toll gate. Inline, before first
+  // paint of the rest of the page, so there is no flash either.
+  try {
+    if (sessionStorage.getItem("betbuddy-splash-seen") === "1") {
+      document.getElementById("splash")?.remove();
+    } else {
+      sessionStorage.setItem("betbuddy-splash-seen", "1");
+    }
+  } catch { /* private mode: splash behaves as before */ }
+</script>
 <main>
     <p class="wordmark">BetBuddy</p>
     <div class="page-header">
