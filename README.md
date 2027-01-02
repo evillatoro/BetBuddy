@@ -4,6 +4,11 @@ The tutor fans wish existed: predict with your beliefs, post your
 scenario, discuss in the room, get graded after the game. No betting
 in the app. Live: https://betbuddy-knkw.onrender.com/
 
+The homepage keeps the BetBuddy wordmark after the splash and
+explains the loop for new users in EN/ES: pick a game, make your
+call, get graded — plus what the Featured badge means and that
+Buddy posts its call in the featured room before kickoff.
+
 Spring Boot app (Java 17) covering college football, NFL, and
 La Liga: schedules, live scores, per-game chatrooms, a Predict tab,
 full English/Spanish UI, dark mode for everyone.
@@ -482,7 +487,7 @@ itself translates EN/ES like any other.
   date-bucket merge, admin endpoint, Buddy featured pick /
   window / cap / idempotency / opinion rotation / predict-math
   parity.
-- JS logic tests (`node --test tests/logic.test.mjs`, 52):
+- JS logic tests (`node --test tests/logic.test.mjs`, 53):
   featured scoring, Brier, predictProb facts/weights/weather
   (direct `predict-math.js` import), timeline render/quote/load
   (direct `timeline.js` import, fake DOM/fetch, malformed events,
@@ -502,7 +507,8 @@ itself translates EN/ES like any other.
   decimals, missing-line guards) and its EN/ES label/tooltip/
   scenario line, full-width scenario-card CSS, moved-game
   badge EN/ES, comment-hint emphasis (purple active / white zero),
-  date-picker `lang` following the EN/ES toggle.
+  date-picker `lang` following the EN/ES toggle, homepage
+  onboarding wordmark/steps/featured note EN/ES.
 - **E2E smoke (Playwright, `tests/e2e/`)**: real Chromium with
   mocked APIs — homepage games + featured pin, card click into
   chat with full history rendering, scenario card spanning the
