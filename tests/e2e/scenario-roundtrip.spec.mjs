@@ -71,7 +71,9 @@ test("final score grades posted scenarios in recap (Brier)", async ({ page }) =>
   const recap = page.locator("#recap");
   await expect(recap).toBeVisible();
   await expect(recap).toContainText("Postgame recap");
-  await expect(recap).toContainText("eddie: you 0.070");
+  await expect(recap).toContainText("call");
+  await expect(recap).toContainText("73.5%");
+  await expect(recap).toContainText("you 0.070");
   await expect(recap).toContainText("standard 0.070");
   await expect(recap).toContainText("0.019");
   // No predicting a finished game.

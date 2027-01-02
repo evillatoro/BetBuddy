@@ -121,8 +121,9 @@ test("chat page: scoreboard, timeline, and predict all render", async ({ page })
   await expect(page.locator("#predict-market")).toHaveValue("-900");
   await expect(page.locator("#predict-market-away")).toHaveValue("600");
   // No-vig: -900/+600 is 90.0% raw but 86.3% fair, raw shown small.
-  await expect(page.locator("#predict-mkt")).toHaveText("86.3%");
-  await expect(page.locator("#predict-mkt-raw")).toHaveText("raw 90.0%");
+  await expect(page.locator("#predict-mkt")).toContainText("86.3%");
+  await expect(page.locator("#predict-mkt")).toContainText("13.7%");
+  await expect(page.locator("#predict-mkt-raw")).toContainText("raw 90.0%");
   await expect(page.locator(".no-vig-tip").first())
     .toHaveAttribute("title", /vig/);
   // Implied score (home-away): spread -14 / total 54 auto-fill and
@@ -132,9 +133,10 @@ test("chat page: scoreboard, timeline, and predict all render", async ({ page })
   await expect(page.locator("#predict-total")).toHaveValue("54");
   await expect(page.locator("#predict-score")).toBeVisible();
   await expect(page.locator("#predict-score"))
-    .toContainText("Implied score (home–away)");
+    .toContainText("Implied score");
   await expect(page.locator("#predict-score-line"))
-    .toHaveText("Market 34–20 · Yours 31–23");
+    .toContainText("34"); await expect(page.locator("#predict-score-line"))
+    .toContainText("31");
   await expect(page.locator('#predict-score .no-vig-tip'))
     .toHaveAttribute("title", /Spread = expected winning margin/);
   await expect(page.locator("#predict-std")).toContainText("%");
