@@ -39,6 +39,8 @@ test("homepage card opens the game chat with full history", async ({ page }) => 
   // Scenario bubble keeps its username label (the original crash site).
   await expect(page.locator(".scenario-card .scenario-label"))
     .toContainText("eddie");
+  await expect(page.locator(".scenario-card .scenario-head"))
+    .toContainText("vs fair market 86.3%");
 
   expect(errors).toEqual([]);
 });
@@ -89,7 +91,12 @@ test("chat page: scoreboard, timeline, and predict all render", async ({ page })
   await expect(page.locator('#predict-facts input[type="range"]')).toHaveCount(5);
   await expect(page.locator('#predict-weights input[type="range"]')).toHaveCount(5);
   await expect(page.locator("#predict-market")).toHaveValue("-900");
-  await expect(page.locator("#predict-mkt")).toContainText("%");
+  await expect(page.locator("#predict-market-away")).toHaveValue("600");
+  // No-vig: -900/+600 is 90.0% raw but 86.3% fair, raw shown small.
+  await expect(page.locator("#predict-mkt")).toHaveText("86.3%");
+  await expect(page.locator("#predict-mkt-raw")).toHaveText("raw 90.0%");
+  await expect(page.locator(".no-vig-tip"))
+    .toHaveAttribute("title", /vig/);
   await expect(page.locator("#predict-std")).toContainText("%");
   await expect(page.locator("#predict-you")).toContainText("%");
   await expect(page.locator("#predict-odds-source")).toContainText("Elo");
