@@ -69,7 +69,7 @@ export function predictRow(parent, labelKey, value, min, max, step, format, onIn
 
 export function createPredict({
   gameId, league, apiBase = "/api/espn-data", neutralSite = false,
-  doc = document, onPost, getUsername, getPostedCount,
+  doc = document, onPost, getUsername, getPostedCount, getPhase,
   fetchFn = (...args) => fetch(...args),
 }) {
   // Neutral site (bowls/playoffs): nobody is hosting, so home
@@ -311,6 +311,7 @@ export function createPredict({
     setWidth("#bar-mkt", market == null ? "0%" : (market * 100) + "%");
     setWidth("#bar-std", (std * 100) + "%");
     setWidth("#bar-you", (you * 100) + "%");
+    const banner = doc.querySelector("#predict-live-banner"); if (banner) { banner.hidden = getPhase?.() !== "live"; banner.textContent = t("liveLockBanner"); }
     const verdict = doc.querySelector("#predict-verdict");
     if (market == null) {
       if (verdict) verdict.textContent = t("verdictEnterOdds");
@@ -348,7 +349,7 @@ export function createPredict({
     // `fairMarket` is the no-vig %; cards posted before no-vig
     // shipped hold the raw % under `market` and keep that label.
     predictSummary = SCENARIO_PREFIX + JSON.stringify({
-      ht: homeTeam, at: awayTeam,
+      ht: homeTeam, at: awayTeam, phase: getPhase?.() === "live" ? "live" : "pre",
       home: +(you * 100).toFixed(1),
       fair: americanOdds(you),
       fairMarket: market == null ? null : +(market * 100).toFixed(1),

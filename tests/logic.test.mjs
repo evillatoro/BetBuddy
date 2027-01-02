@@ -1145,3 +1145,19 @@ test("WCAG 2.2 AA pass: sizes, targets, focus, motion, aria",()=>{
   card.listeners.keydown({key:"Enter",preventDefault(){}});
   assert.equal(remixed,1);
 });
+test("live lock: phase label, banner, separate recap grading EN/ES",()=>{
+  for(const key of ["pregameCall","liveCall","liveLockBanner","recapPregame","recapLive"]){
+    assert.ok(I18N.en[key]?.length>0,key); assert.ok(I18N.es[key]?.length>0,key);
+  }
+  globalThis.document=document;
+  const live=scenarioCard(JSON.stringify({ht:"Wake",at:"Texas",home:40,fair:150,std:45,phase:"live",factors:[]}),"eddie",null);
+  assert.ok(live.children[0].textContent.includes(I18N.en.liveCall));
+  const pre=scenarioCard(JSON.stringify({ht:"Wake",at:"Texas",home:40,fair:150,std:45,phase:"pre",factors:[]}),"eddie",null);
+  assert.ok(pre.children[0].textContent.includes(I18N.en.pregameCall));
+  assert.ok(predictSrc.includes("getPhase"));
+  assert.ok(predictSrc.includes("phase:"));
+  assert.ok(chat.includes("getPhase:"));
+  assert.ok(chat.includes('lastScore?.state === "in"'));
+  assert.ok(chat.includes("recapPregame")&&chat.includes("recapLive"));
+  assert.ok(chatHtml.includes('id="predict-live-banner"'));
+});

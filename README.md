@@ -509,6 +509,8 @@ Force a post now (skips window/cap, never once-per-game):
 Basic auth. Thesis text is stored English in v1; the scenario card
 itself translates EN/ES like any other.
 
+Live lock: at kickoff pregame calls lock; new Predict posts are labeled Live call and graded in a separate recap group (Buddy posts phase pre). EN/ES.
+
 ## Testing
 
 - Java tests (`./mvnw test`, 59): ESPN parsing, controllers, chat,
@@ -516,7 +518,7 @@ itself translates EN/ES like any other.
   date-bucket merge, admin endpoint, Buddy featured pick /
   window / cap / idempotency / opinion rotation / predict-math
   parity.
-- JS logic tests (`node --test tests/logic.test.mjs`, 59):
+- JS logic tests (`node --test tests/logic.test.mjs`, 60):
   featured scoring, Brier, predictProb facts/weights/weather
   (direct `predict-math.js` import), timeline render/quote/load
   (direct `timeline.js` import, fake DOM/fetch, malformed events,
