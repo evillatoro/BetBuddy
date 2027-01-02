@@ -200,7 +200,10 @@ comments") when fans are already talking, **white bold** ("Be the
 first to comment") when the room is empty — purple is reserved for
 activity. Kickoff countdown shows
 only within 24 hours. Language, league/filter, and username persist
-in `localStorage`; the date deliberately does not.
+in `localStorage`; the date deliberately does not. The loading
+splash fades once the initial load settles — success, error, or
+timeout — and a failed load shows the error with a Retry button
+(EN/ES) instead of leaving the splash covering the page.
 
 **Postponed/cancelled games** (`STATUS_POSTPONED`/`STATUS_CANCELED`)
 show an amber Postponed/Aplazado badge with the new kickoff (or
@@ -451,7 +454,7 @@ replay of final results, incremental refresh persisted in Postgres
 - Java tests (`./mvnw test`, 50): ESPN parsing, controllers, chat,
   history, Elo math, TTL cache, postponed status, moved-game
   date-bucket merge, admin endpoint.
-- JS logic tests (`node --test tests/logic.test.mjs`, 51):
+- JS logic tests (`node --test tests/logic.test.mjs`, 52):
   featured scoring, Brier, predictProb facts/weights/weather
   (direct `predict-math.js` import), timeline render/quote/load
   (direct `timeline.js` import, fake DOM/fetch, malformed events,
