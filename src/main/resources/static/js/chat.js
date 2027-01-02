@@ -297,6 +297,7 @@ const predict = createPredict({
         gameId, league, title: title ?? "",
         username: usernameInput?.value.trim() || t("guest"),
         neutral: params.get("neutral") === "1",
+        scenario: parseScenario(summary),
       });
     } catch { /* private mode */ }
     showTab("chat");

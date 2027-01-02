@@ -6,7 +6,8 @@ import { predictProb, americanOdds, impliedProb, noVigProb, impliedScore,
 import { createTimeline, buildTimelineQuote, EVENT_ICONS }
   from "../src/main/resources/static/js/timeline.js";
 import { SCENARIO_PREFIX, parseScenario, weightPhrase, scenarioCard, teamPercentages,
-  MY_CALLS_KEY, recordMyCall, readMyCalls, dismissRecapReturn, pickRecapReturn, isFinalScore }
+  MY_CALLS_KEY, recordMyCall, readMyCalls, dismissRecapReturn, pickRecapReturn, isFinalScore,
+  gradeMyCalls, trackRecordSummary }
   from "../src/main/resources/static/js/scenario.js";
 import { createPredict, predictRow }
   from "../src/main/resources/static/js/predict.js";
@@ -1292,6 +1293,29 @@ test("recap return: record, most-recent final, dismiss permanent EN/ES",()=>{
     assert.ok(t("recapReturn",{title:"A vs B"},lang).includes("A vs B"));
     assert.ok(t("recapReturnDismiss",{},lang).length>0);
   }
+});
+
+test("track record: durable device calls, phase-separated Brier vs market, small sample",()=>{
+  const store=new Map(); const storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v))};
+  recordMyCall(storage,{gameId:"1",league:"college-football",title:"A vs B",username:"eddie",postedAt:100,scenario:{home:80,fairMarket:60,phase:"pre",ht:"A",at:"B"}});
+  recordMyCall(storage,{gameId:"1",league:"college-football",title:"A vs B",username:"eddie",postedAt:200,scenario:{home:60,fairMarket:60,phase:"live",ht:"A",at:"B"}});
+  recordMyCall(storage,{gameId:"2",league:"nfl",title:"C at D",username:"eddie",postedAt:300,scenario:{home:50,fairMarket:50,phase:"pre",ht:"C",at:"D"}});
+  let calls=readMyCalls(storage);
+  assert.equal(calls.find(c=>c.gameId==="1").scenarios.length,2);
+  const scores={"college-football:1":{completed:true,status:"Final",homeScore:"31",awayScore:"20",homeTeam:"A",awayTeam:"B"}};
+  calls=gradeMyCalls(storage,scores);
+  const sum=trackRecordSummary(calls);
+  assert.equal(sum.graded,2); assert.equal(sum.pregame.count,1); assert.equal(sum.live.count,1);
+  assert.ok(Math.abs(sum.pregame.brier-0.04)<1e-9);
+  assert.ok(Math.abs(sum.pregame.marketBrier-0.16)<1e-9);
+  assert.ok(Math.abs(sum.live.brier-0.16)<1e-9);
+  assert.equal(sum.smallSample,true);
+  // Grade persists on device even if score later unavailable.
+  assert.equal(trackRecordSummary(readMyCalls(storage)).graded,2);
+  assert.equal(trackRecordSummary([]).graded,0);
+  assert.ok(indexHtml.includes('id="my-calls"'));
+  assert.ok(main.includes("trackRecordSummary"));
+  for(const lang of ["en","es"]) for(const k of ["myCallsTitle","myCallsEmpty","myCallsSmallSample","myCallsDeviceOnly"]) assert.ok(t(k,{},lang).length>0,k+lang);
 });
 
 test("compact scoreboard: no room title, rankings in scoreboard, homepage-only lang toggle",()=>{

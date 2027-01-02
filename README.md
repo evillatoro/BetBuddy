@@ -14,6 +14,12 @@ First visit to a game room shows a one-time onboarding banner
 (`betbuddy-room-onboarding-seen`) explaining Chat / Timeline /
 Predict, tap-a-card-to-remix, and post-your-call-get-graded, in
 EN/ES with a "Got it" dismiss.
+My calls on the homepage is the track record: every posted
+scenario is stored on this device only (no accounts yet, so no
+cross-device sync and no history reconstructed from the chat
+window), graded with Brier against fair market once final, with
+Pregame and Live averages kept separate and a small-sample warning
+under 20 graded calls, in EN/ES.
 Game rooms keep a compact hierarchy within WCAG AA floors: no
 redundant room title or footer — the scoreboard is the heading,
 team names carry their rankings, and presence sits small below
@@ -539,7 +545,7 @@ Live lock: at kickoff pregame calls lock; new Predict posts are labeled Live cal
   date-bucket merge, admin endpoint, Buddy featured pick /
   window / cap / idempotency / opinion rotation / predict-math
   parity.
-- JS logic tests (`node --test tests/logic.test.mjs`, 64):
+- JS logic tests (`node --test tests/logic.test.mjs`, 65):
   featured scoring, Brier, predictProb facts/weights/weather
   (direct `predict-math.js` import), timeline render/quote/load
   (direct `timeline.js` import, fake DOM/fetch, malformed events,

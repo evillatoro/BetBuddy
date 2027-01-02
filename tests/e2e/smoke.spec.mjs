@@ -388,6 +388,27 @@ test("recap return dismiss is permanent for that game", async ({ page }) => {
   await expect(page.locator("#recap-return")).toBeHidden();
 });
 
+test("my calls track record lists graded call with Brier", async ({ page }) => {
+  await mockApis(page, { final: true });
+  await page.addInitScript((gameId) => {
+    localStorage.setItem("betbuddy-my-calls", JSON.stringify([{
+      gameId, league: "college-football",
+      title: "#8 BYU Cougars vs. #1 Georgia Bulldogs",
+      username: "eddie", neutral: true, postedAt: Date.now(),
+      scenarios: [{ postedAt: Date.now(), phase: "pre", home: 80,
+        fairMarket: 60, ht: "Georgia Bulldogs", at: "BYU Cougars" }],
+    }]));
+  }, GAME_ID);
+  await page.goto("/index.html");
+  const mine = page.locator("#my-calls");
+  await expect(mine).toBeVisible();
+  await expect(mine).toContainText("My calls");
+  await expect(mine).toContainText("1 graded");
+  await expect(mine).toContainText("Georgia Bulldogs 80%");
+  await expect(mine).toContainText("under 20 graded calls");
+  await expect(mine).toContainText("this device only");
+});
+
 test("homepage language persists into room; user chat untranslated", async ({ page }) => {
   const errors = watchConsole(page);
   await page.goto("/index.html");
