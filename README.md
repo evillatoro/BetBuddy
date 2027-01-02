@@ -22,6 +22,34 @@ teams 60s, summary (score/timeline/odds) 15s, and stale data is
 served when ESPN fails or 403s after a successful fetch. The cache
 is per-instance and cold-starts empty on deploy, then refills.
 
+## User journey
+
+```mermaid
+flowchart LR
+    A["Pick a game<br/>featured, date, or team search"] --> B["Open the game room"]
+    B --> C["Predict: set facts<br/>and belief weights"]
+    C --> D["Compare three numbers<br/>fair market, standard, yours"]
+    D --> E["Post your scenario<br/>to chat"]
+    E --> F["Chat with friends<br/>remix their scenarios"]
+    F --> G["Follow live<br/>score and timeline"]
+    G --> H["Postgame recap<br/>Brier score grading"]
+    H -->|"learn and improve"| C
+```
+
+How to read it: a fan finds a game (the featured game is pinned
+first, or they search by team across the next 30 days), opens its
+room, and prices their beliefs in the Predict tab. The three
+numbers — fair (no-vig) market, the standard model, and their own
+model — make disagreement visible before they commit to a scenario
+card in chat. Friends can click a card to remix those beliefs into
+their own Predict tab (their own scenario is snapshotted and
+restorable via the "My scenario" chip), quote timeline plays into
+chat while the game is live, and after the final whistle the recap
+grades every posted scenario with a Brier score. That grade is the
+teaching moment: it feeds back into the next prediction, which is
+the loop the whole app is built around — predict, discuss, get
+graded, improve. No betting happens at any step.
+
 ## Dependency
 
 Spring Boot 3.2+ (for `RestClient`), with the web starter, which also
@@ -336,11 +364,20 @@ beliefs:
 
 - **Game facts** (team strength/Elo edge, home advantage, weather,
   injuries, rest) × **your belief weights** (1x = market-standard).
-- Three numbers: market, standard model (all weights 1x, kept
+- Three numbers: fair market, standard model (all weights 1x, kept
   independent of the market so grading isn't circular), and your
   model — each with fair American odds and a plain-English verdict.
-- Market odds auto-fill from ESPN `pickcenter`; manual entry is the
-  fallback.
+- **Fair (no-vig) market %**: raw implied %s for both teams add to
+  more than 100% (the bookmaker's cut), so the market number is
+  home raw ÷ total raw — Georgia -900/+600 shows 86.3% fair with
+  "raw 90.0%" small underneath, plus a beginner tooltip (EN/ES)
+  on the dotted "?" explaining the vig. The verdict edge, scenario
+  cards ("vs fair market"), and recap grading all use the fair %.
+  Without away odds it falls back to raw and says so. New scenario
+  payloads store it as `fairMarket`; older cards keep their raw
+  `market` label.
+- Market odds (home, away, and draw for La Liga) auto-fill from
+  ESPN `pickcenter`; manual entry is the fallback.
 - **Post scenario to chat** sends a structured card
   (`📊SCENARIO|` + JSON) rendered as an embedded message bubble with
   plain-word beliefs ("Home advantage matters twice as much to
@@ -352,8 +389,8 @@ beliefs:
   "Your beliefs, priced" heading, restores it. Remixing a second
   scenario keeps the original snapshot.
 - **Postgame recap** grades posted scenarios against the winner
-  alongside market/standard with Brier score (lower is better,
-  0 perfect, 0.25 coin flip), with a beginner-friendly tooltip.
+  alongside fair market/standard with Brier score (lower is better,
+  0 perfect, 0.25 coin flip), with beginner-friendly tooltips.
 - Predict hides once a game is final (postponed games stay open).
 
 Team strength is **computed Elo** (`GET /api/espn-data/elo?...`):
@@ -366,18 +403,20 @@ replay of final results, incremental refresh persisted in Postgres
 
 - Java tests (`./mvnw test`, 49): ESPN parsing, controllers, chat,
   history, Elo math, TTL cache, postponed status, admin endpoint.
-- JS logic tests (`node --test tests/logic.test.mjs`, 38):
+- JS logic tests (`node --test tests/logic.test.mjs`, 40):
   featured scoring, Brier, i18n dictionary parity, plain-word
   weights, postponed/grouping, chat-init regression, remix
   snapshot/"My scenario" restore, XSS-safe amber-bold remix
   username, shared panel-heading style, chip inline beside the
   Predict heading, small-screen scroll-hint show/hide rules,
   fade/chevron CSS and tap isolation (scrolls the active panel
-  only, never switches tabs).
+  only, never switches tabs), no-vig fair-market math (two-way, soccer
+  draw, raw fallback) and its EN/ES label/tooltip.
 - **E2E smoke (Playwright, `tests/e2e/`)**: real Chromium with
   mocked APIs — homepage games + featured pin, card click into
   chat with full history rendering, timeline, Predict sliders
-  repricing, remix username highlight -> "My scenario" chip
+  repricing, fair-market 86.3% vs raw 90.0% with vig tooltip,
+  remix username highlight -> "My scenario" chip
   restore, small-screen scroll hint (shows mid-scroll on
   Predict/chat, hides at the bottom, on Timeline, and on
   desktop; tapping it in Chat scrolls Chat to the bottom and
@@ -404,6 +443,35 @@ replay of final results, incremental refresh persisted in Postgres
    green). Update this README in the same PR when features change.
 5. PR to `main` with `Closes #<issue>`; merge deploys via Render;
    smoke-test the live site after deploy.
+
+```mermaid
+flowchart TD
+    A["Idea or bug"] --> B["GitHub issue<br/>user story, acceptance criteria"]
+    B --> C{"UI change?"}
+    C -->|"yes"| D["Preview first<br/>get the look approved"]
+    C -->|"no"| E["Branch off main"]
+    D --> E
+    E --> F["Code + tests + README<br/>in the same branch"]
+    F --> G["Pull request"]
+    G --> H{"CI green?<br/>Java, JS logic, node --check"}
+    H -->|"no"| F
+    H -->|"yes"| I["Merge to main"]
+    I --> J["Render auto-deploys"]
+    J --> K["Poll /api/espn-data/version<br/>until the merged commit is live"]
+    K --> L["Production smoke test<br/>then send the live link"]
+```
+
+How to read it: every change starts as an issue so the "why" and
+the acceptance criteria exist before code does. Visual changes get
+a preview before building, because taste calls are cheap to change
+in a mockup and expensive after a deploy. Code, its tests, and the
+README update travel together in one branch and one PR — a feature
+isn't done until it's tested and documented. CI is the gate: red
+means loop back and fix, never merge (branch protection requiring
+the `test` check enforces this, since Render deploys `main`
+regardless of CI). After merge, the deploy isn't trusted until the
+version endpoint reports the merged commit and a quick production
+smoke test passes; only then is the live link sent.
 
 Useful endpoints beyond the schedule:
 
