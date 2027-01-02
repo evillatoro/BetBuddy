@@ -106,6 +106,12 @@
     .room-onboarding strong { color: var(--text); }
     #room-onboard-dismiss { padding: 8px 14px; border-radius: 999px; font-weight: 700; }
     #predict-post { width: 100%; padding: 10px; font: inherit; font-weight: 600; border: 1px solid var(--accent); border-radius: 8px; background: var(--accent); color: var(--on-accent); cursor: pointer; }
+    #post-preview { margin-top: 12px; border: 1px solid var(--yours); border-radius: 12px; padding: 12px; }
+    #post-preview h3 { margin: 0 0 8px; color: var(--text); text-transform: none; letter-spacing: 0; font-size: 15px; }
+    .preview-warning { color: var(--muted); font-size: 14px; line-height: 1.45; }
+    .preview-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    #preview-confirm { flex: 1; padding: 10px; font: inherit; font-weight: 700; border: 1px solid var(--accent); border-radius: 8px; background: var(--accent); color: var(--on-accent); cursor: pointer; }
+    #preview-cancel { padding: 10px 14px; font: inherit; font-weight: 600; border-radius: 8px; background: var(--bubble); color: var(--text); border: 1px solid var(--border); cursor: pointer; }
     /* Predict heading row: heading keeps the shared timeline-heading
        size/position (see #timeline h2, #predict h2 below); the
        return-to-mine chip sits inline at its right. Purple = yours.
@@ -393,7 +399,17 @@
       <abbr class="no-vig-tip" data-i18n-title="impliedScoreTip" title="Spread = expected winning margin (negative = home favored). Total = expected combined points. The market score splits the total by the spread: -14 with a 54 total means 34–20. Yours keeps the same total and moves the margin with your % — a smaller home % means a closer score. Estimate only.">?</abbr>
       <strong id="predict-score-line"></strong></p>
     <p id="predict-verdict"></p>
-    <button id="predict-post" type="button" data-i18n="postScenario">Post my scenario to chat</button>
+    <button id="predict-post" type="button" data-i18n="postScenario">Preview my scenario</button>
+    <div id="post-preview" hidden>
+      <h3 data-i18n="previewTitle">Preview — this is exactly how your card will look</h3>
+      <div id="preview-card"></div>
+      <p class="preview-warning" id="preview-public"></p>
+      <p class="preview-warning" id="preview-multiple"></p>
+      <div class="preview-actions">
+        <button id="preview-confirm" type="button" data-i18n="confirmPost">Post it publicly</button>
+        <button id="preview-cancel" type="button" data-i18n="cancelPost">Keep editing</button>
+      </div>
+    </div>
   </section>
 
   <section id="messages" aria-live="polite">

@@ -458,7 +458,12 @@ beliefs:
   keep one decimal (2.5-1.0). The posted scenario card carries
   it too ("Score 31-23 vs market 34-20", payload `yScore`/
   `mScore`; older cards show no score line).
-- **Post scenario to chat** sends a structured card
+- **Preview then post**: Preview shows the exact scenario card
+  (same renderer as chat), warns posting is public under your
+  name and cannot be edited/deleted, and warns every posted
+  scenario is graded separately (a new post never replaces an
+  earlier one; count shown if you already posted). Only
+  **Post it publicly** sends the structured card
   (`📊SCENARIO|` + JSON) rendered as a full-width embedded message
   bubble (100% of the chat column, tighter padding on phones, so
   the factor table is not crowded on small screens) with
@@ -517,7 +522,8 @@ itself translates EN/ES like any other.
   (direct `timeline.js` import, fake DOM/fetch, malformed events,
   has-new tab dot), scenario parse/card/remix-click, defaults
   hidden and sorted by impact (direct `scenario.js` import),
-  Predict getState/setState round-trip + summary payload
+  Predict getState/setState round-trip, preview/confirm/cancel
+  + summary payload
   (direct `predict.js` import, fake DOM),
   i18n dictionary parity, plain-word
   weights, postponed/grouping, chat-init regression, remix

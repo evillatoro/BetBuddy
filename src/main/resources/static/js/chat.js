@@ -245,6 +245,9 @@ if (typeof MutationObserver !== "undefined") {
 // here and crosses into Predict only through getState/setState.
 const predict = createPredict({
   gameId, league, neutralSite: params.get("neutral") === "1",
+  getUsername: () => usernameInput?.value.trim() || t("guest"),
+  getPostedCount: (username) => postedScenarios
+    .filter((sc) => sc.username === username).length,
   onPost: (summary) => {
     if (!stompClient?.connected) return;
     try { stompClient.publish({
