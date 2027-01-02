@@ -713,6 +713,25 @@ try {
     if (prefs.mode) modeSelect.dispatchEvent(new Event("change"));
 } catch { /* ignore corrupt prefs */ }
 
+// Onboarding shows once: first visit reveals it and marks it seen,
+// so later visits skip straight to the schedule. The wordmark above
+// stays either way. "Got it" dismisses it right away.
+const ONBOARDING_SEEN_KEY = "betbuddy-onboarding-seen";
+function initOnboarding() {
+    const section = document.getElementById("how-it-works");
+    if (!section) return;
+    let seen = false;
+    try { seen = localStorage.getItem(ONBOARDING_SEEN_KEY) === "1"; }
+    catch { /* private mode: show it, dismiss still works */ }
+    if (seen) return;
+    section.hidden = false;
+    try { localStorage.setItem(ONBOARDING_SEEN_KEY, "1"); }
+    catch { /* private mode */ }
+    document.getElementById("how-dismiss")
+        ?.addEventListener("click", () => { section.hidden = true; });
+}
+initOnboarding();
+
 initI18n(() => {
     applyLeagueUi();
     if (gamesLoaded) renderGames();
