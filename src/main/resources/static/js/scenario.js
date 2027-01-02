@@ -43,7 +43,16 @@ export function weightPhrase(w) {
   return w > 1 ? t("weightMore", { n }) : t("weightLess", { n });
 }
 
-export function scenarioCard(json, username, onRemix) {
+// Both sides, named: "Wake Forest 42.5% · Texas 57.5%". A lone
+// home % at a neutral site made users post the opposite belief.
+export function teamPercentages(homePct, homeTeam, awayTeam) {
+  const home = Number(homePct);
+  if (!Number.isFinite(home)) return "";
+  const away = Math.round((100 - home) * 10) / 10;
+  return `${homeTeam} ${home}% · ${awayTeam} ${away}%`;
+}
+
+export function scenarioCard(json, username, onRemix, teams = {}) {
   const card = document.createElement("div");
   card.className = "scenario-card";
   card.dataset.json = json;
@@ -64,12 +73,19 @@ export function scenarioCard(json, username, onRemix) {
   }
   const head = document.createElement("div");
   head.className = "scenario-head";
-  head.textContent = t("scenarioHead", { home: data.home, fair: data.fair })
+  const homeTeam = data.ht || teams.homeTeam || t("home");
+  const awayTeam = data.at || teams.awayTeam || t("away");
+  const complement = (v) => Math.round((100 - Number(v)) * 10) / 10;
+  head.textContent = t("scenarioHead", { homeTeam, awayTeam,
+      home: data.home, away: complement(data.home), fair: data.fair })
   + (data.fairMarket != null
-      ? t("scenarioVsMarket", { market: data.fairMarket })
+      ? t("scenarioVsMarket", { homeTeam, awayTeam,
+          market: data.fairMarket, awayMarket: complement(data.fairMarket) })
       : data.market != null
-      ? t("scenarioVsMarketRaw", { market: data.market }) : "")
-  + t("scenarioStandard", { std: data.std });
+      ? t("scenarioVsMarketRaw", { homeTeam, awayTeam,
+          market: data.market, awayMarket: complement(data.market) }) : "")
+  + t("scenarioStandard", { homeTeam, awayTeam,
+      std: data.std, awayStd: complement(data.std) });
   // Hovering the head explains the fair-market % (beginner tooltip).
   if (data.fairMarket != null) head.title = t("noVigTip");
   card.append(head);
@@ -82,9 +98,10 @@ export function scenarioCard(json, username, onRemix) {
     const score = document.createElement("div");
     score.className = "scenario-score";
     score.title = t("impliedScoreTip");
+    const named = (s) => `${homeTeam} ${formatScore(s, s.home + s.away).split("–")[0]}`
+      + `–${awayTeam} ${formatScore(s, s.home + s.away).split("–")[1]}`;
     score.textContent = t("scenarioScore", {
-      yours: formatScore(yourScore, yourScore.home + yourScore.away),
-      market: formatScore(marketScore, marketScore.home + marketScore.away),
+      yours: named(yourScore), market: named(marketScore),
     });
     card.append(score);
   }
