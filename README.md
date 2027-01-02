@@ -14,7 +14,9 @@ First visit to a game room shows a one-time onboarding banner
 (`betbuddy-room-onboarding-seen`) explaining Chat / Timeline /
 Predict, tap-a-card-to-remix, and post-your-call-get-graded, in
 EN/ES with a "Got it" dismiss.
-A greyscale footer on the homepage (not in game rooms) carries the
+Game rooms keep a compact hierarchy (20px title, compact
+scoreboard, no footer) within WCAG AA floors. A greyscale footer
+on the homepage carries the
 tagline, the Socratic learning loop, and "Built by Eddie with Muse"
 in EN/ES.
 
