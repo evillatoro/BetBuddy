@@ -545,7 +545,7 @@ Live lock: at kickoff pregame calls lock; new Predict posts are labeled Live cal
   date-bucket merge, admin endpoint, Buddy featured pick /
   window / cap / idempotency / opinion rotation / predict-math
   parity.
-- JS logic tests (`node --test tests/logic.test.mjs`, 65):
+- JS logic tests (`node --test tests/logic.test.mjs`, 66):
   featured scoring, Brier, predictProb facts/weights/weather
   (direct `predict-math.js` import), timeline render/quote/load
   (direct `timeline.js` import, fake DOM/fetch, malformed events,

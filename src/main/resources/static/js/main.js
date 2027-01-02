@@ -451,6 +451,12 @@ function gamePhase(game) {
     if (/postponed|cancelled|canceled/.test(status)) return 3;
     if (status.includes("final")) return 2;
     if (/quarter|half|live|in progress|end of|overtime|ot\b|\d+'/.test(status)) return 0;
+    // Kickoff passed but ESPN status still lagging (scheduled/time):
+    // treat as live so featured/live treatment never goes blank.
+    if (game.kickoff) {
+        const age = Date.now() - new Date(game.kickoff).getTime();
+        if (age > 0 && age < 12 * 3600000) return 0;
+    }
     return 1;
 }
 
@@ -556,6 +562,8 @@ function gameCard(game) {
         badge.className = "live-badge";
         badge.textContent = t("live");
         row.append(badge);
+        if (!statusText || /^\d/.test(statusText) || /scheduled/i.test(statusText))
+            statusText = t("kickoffPassed");
         if (statusText) {
             const status = document.createElement("span");
             status.className = "live-status";
@@ -590,6 +598,12 @@ function gameCard(game) {
         ? game.id : `${leagueSelect.value}-${game.id}`;
     hint.textContent = "";
     card.append(meta, hint);
+    if (game.id === featuredId) {
+        const why = document.createElement("div");
+        why.className = "meta featured-why";
+        why.textContent = t("featuredWhy");
+        card.append(why);
+    }
     return card;
 }
 
@@ -849,6 +863,11 @@ function renderMyCalls() {
     const rows = [];
     for (const call of myCallsCache)
         for (const sc of call.scenarios ?? []) rows.push({ call, sc });
+    const gradedCount = rows.filter(({ call }) => call.result).length;
+    const counts = document.createElement("p");
+    counts.textContent = t("myCallsCounts", {
+        graded: gradedCount, pending: rows.length - gradedCount });
+    body.append(counts);
     if (rows.length === 0) {
         const empty = document.createElement("p");
         empty.textContent = t("myCallsEmpty");

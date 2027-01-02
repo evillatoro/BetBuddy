@@ -1,4 +1,4 @@
-import { t } from "./i18n.js";
+import { t, translateOddsSource } from "./i18n.js";
 import { predictProb, americanOdds, impliedProb, noVigProb,
   impliedScore, yourImpliedScore, formatScore }
   from "./predict-math.js";
@@ -20,12 +20,12 @@ import { SCENARIO_PREFIX, teamPercentages, scenarioCard } from "./scenario.js";
 // live win probability would pass score/time into update().
 
 export const PREDICT_FACTORS = [
-  ["factorStrength", "Team strength edge", 0, -200, 200, 5, (v) => v],
+  ["factorStrength", "Team strength edge", 0, -200, 200, 5, (v) => Math.abs(v)],
   ["factorHomeAdvantage", "Home advantage", 2.5, 0, 6, 0.5, (v) => v],
   ["factorWeather", "Bad weather severity", 0, 0, 10, 1, (v) => v + "/10"],
   ["factorInjuries", "Key injuries", 0, 0, 5, 1, (v) => v],
-  ["factorRest", "Rest advantage", 0, -7, 7, 1, (v) => v],
-  ["factorCoaching", "Coaching edge", 0, -3, 3, 0.5, (v) => v],
+  ["factorRest", "Rest advantage", 0, -7, 7, 1, (v) => Math.abs(v)],
+  ["factorCoaching", "Coaching edge", 0, -3, 3, 0.5, (v) => Math.abs(v)],
 ];
 
 
@@ -122,7 +122,7 @@ export function createPredict({
     const el = doc.querySelector("#predict-odds-source");
     const parts = [];
     if (oddsSourceParts) {
-      parts.push(...[oddsSourceParts.provider, oddsSourceParts.details,
+      parts.push(...[oddsSourceParts.provider, translateOddsSource(oddsSourceParts.details),
         oddsSourceParts.overUnder != null
           ? t("overUnder", { value: oddsSourceParts.overUnder }) : null]
         .filter(Boolean));
@@ -316,6 +316,16 @@ export function createPredict({
       if (dir) dir.textContent = directionFor(i)(predictFacts[i]);
     });
   }
+  function labelMarketInputs() {
+    const { homeTeam, awayTeam } = teamNames();
+    const set = (id, key, team) => {
+      const el = doc.querySelector(id);
+      if (el) el.textContent = t(key, { team });
+    };
+    set("#predict-market-home-label", "marketOddsTeam", homeTeam);
+    set("#predict-market-away-label", "marketOddsTeam", awayTeam);
+    set("#predict-spread-label", "spreadTeam", homeTeam);
+  }
   let predictSummary = "";
   function setText(selector, value) {
     const el = doc.querySelector(selector);
@@ -326,6 +336,7 @@ export function createPredict({
     if (el) el.style.width = value;
   }
   function updatePredict() {
+    labelMarketInputs();
     const marketOdds = parseFloat(doc.querySelector("#predict-market")?.value);
     const awayOdds = parseFloat(doc.querySelector("#predict-market-away")?.value);
     const drawOdds = parseFloat(doc.querySelector("#predict-market-draw")?.value);
@@ -398,7 +409,7 @@ export function createPredict({
         ? [+marketScore.home.toFixed(1), +marketScore.away.toFixed(1)] : null,
       factors: PREDICT_FACTORS.map((f, i) => ({
         name: f[1],
-        fact: f[6](predictFacts[i]),
+        fact: i === 2 ? f[6](predictFacts[i]) : predictFacts[i],
         weight: predictWeights[i],
       })),
     });
