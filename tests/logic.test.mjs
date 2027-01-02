@@ -1,5 +1,5 @@
 import test from "node:test"; import assert from "node:assert"; import fs from "node:fs";
-import { I18N, t, translateStatus, translateEventText } from "../src/main/resources/static/js/i18n.js";
+import { I18N, t, setLang, translateStatus, translateEventText } from "../src/main/resources/static/js/i18n.js";
 const main=fs.readFileSync("src/main/resources/static/js/main.js","utf8");
 const chat=fs.readFileSync("src/main/resources/static/js/chat.js","utf8");
 const chatHtml=fs.readFileSync("src/main/resources/static/chat.html","utf8");
@@ -696,4 +696,20 @@ test("comment hint emphasis: purple active, white zero",()=>{
     'hint.classList.toggle("has-comments", count > 0)'));
   assert.ok(main.includes(
     'hint.classList.toggle("no-comments", count === 0)'));
+});
+
+test("date picker lang follows EN/ES toggle",()=>{
+  const dateInput={lang:"en-US"};
+  globalThis.document={
+    documentElement:{lang:"en"},
+    querySelectorAll:(sel)=>sel==='input[type="date"]'?[dateInput]:[],
+  };
+  try{
+    setLang("es",{save:false});
+    assert.equal(document.documentElement.lang,"es");
+    assert.equal(dateInput.lang,"es-ES");
+    setLang("en",{save:false});
+    assert.equal(document.documentElement.lang,"en");
+    assert.equal(dateInput.lang,"en-US");
+  }finally{ delete globalThis.document; }
 });
