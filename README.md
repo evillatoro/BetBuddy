@@ -164,7 +164,11 @@ GET /api/espn-data/games/{gameId}/chat/history
 
 `src/main/resources/static/index.html` + `js/main.js` is the schedule
 page; `chat.html` + `js/chat.js` is the game page; `js/i18n.js` is
-the shared EN/ES dictionary. Plain script references (no `?v=`
+the shared EN/ES dictionary; `js/predict-math.js` is the pure
+prediction math (probability, odds/no-vig, implied score, Brier)
+extracted from `chat.js` as a native ES module — no DOM/state/i18n,
+so logic tests import it directly. `chat.js` keeps all UI/state
+(including `weightPhrase`, which renders EN/ES strings). Plain script references (no `?v=`
 cache-busters; `spring.web.resources.cache.cachecontrol.no-cache=true`).
 
 Schedule page: league selector (College Football / NFL / La Liga),
@@ -431,8 +435,9 @@ replay of final results, incremental refresh persisted in Postgres
 - Java tests (`./mvnw test`, 50): ESPN parsing, controllers, chat,
   history, Elo math, TTL cache, postponed status, moved-game
   date-bucket merge, admin endpoint.
-- JS logic tests (`node --test tests/logic.test.mjs`, 46):
-  featured scoring, Brier, i18n dictionary parity, plain-word
+- JS logic tests (`node --test tests/logic.test.mjs`, 47):
+  featured scoring, Brier, predictProb facts/weights/weather
+  (direct `predict-math.js` import), i18n dictionary parity, plain-word
   weights, postponed/grouping, chat-init regression, remix
   snapshot/"My scenario" restore, XSS-safe amber-bold remix
   username, shared panel-heading style, chip inline beside the
@@ -460,7 +465,9 @@ replay of final results, incremental refresh persisted in Postgres
   console/page errors. Run `npm install &&
   npx playwright install chromium && npm run test:e2e`.
 - CI (`.github/workflows/ci.yml`) runs Java tests (Postgres 16
-  service), `node --check`, and the JS logic tests on PRs and
+  service), `node --check` (add `js/predict-math.js` to its file
+  list — workflow edits are the repo owner's), and the JS logic
+  tests on PRs and
   `main` pushes; merge only on green. The E2E step's exact YAML is
   in `tests/e2e/README.md` for the workflow file. Render
   auto-deploys `main`, so branch protection requiring the `test`
