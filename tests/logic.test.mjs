@@ -1,9 +1,8 @@
 import test from "node:test"; import assert from "node:assert"; import fs from "node:fs";
-import { I18N, t, translateStatus, translateEventText } from "../src/main/resources/static/js/i18n.js";
+import { I18N, t, setLang, translateStatus, translateEventText } from "../src/main/resources/static/js/i18n.js";
 const main=fs.readFileSync("src/main/resources/static/js/main.js","utf8");
 const chat=fs.readFileSync("src/main/resources/static/js/chat.js","utf8");
 const chatHtml=fs.readFileSync("src/main/resources/static/chat.html","utf8");
-const indexHtml=fs.readFileSync("src/main/resources/static/index.html","utf8");
 function extract(src,name){const i=src.indexOf(`function ${name}`);let d=0,j=src.indexOf("{",i);for(let k=j;k<src.length;k++){if(src[k]==="{")d++;if(src[k]==="}"&&--d===0)return src.slice(i,k+1);}throw new Error(name);}
 let chatCounts={}; const leagueSelect={value:"college-football"};
 const gamePhase=g=>g.phase;
@@ -682,18 +681,18 @@ test("implied score label, tooltip, inputs, and scenario line EN ES",()=>{
   assert.ok(!bad.children.some((c)=>c.className==="scenario-score"));
 });
 
-test("comment hint emphasis: purple active, white zero",()=>{
-  // Both states bold so the room draws the eye on the card.
-  assert.ok(indexHtml.includes(".chat-hint { font-weight: 700; }"));
-  // Active room: purple (activity/yours). Empty room: white bold
-  // invitation — purple stays reserved for activity.
-  assert.ok(indexHtml.includes(
-    ".chat-hint.has-comments { color: var(--yours); }"));
-  assert.ok(indexHtml.includes(
-    ".chat-hint.no-comments { color: var(--text); }"));
-  // Count loading assigns exactly one of the two states.
-  assert.ok(main.includes(
-    'hint.classList.toggle("has-comments", count > 0)'));
-  assert.ok(main.includes(
-    'hint.classList.toggle("no-comments", count === 0)'));
+test("date picker lang follows EN/ES toggle",()=>{
+  const dateInput={lang:"en-US"};
+  globalThis.document={
+    documentElement:{lang:"en"},
+    querySelectorAll:(sel)=>sel==='input[type="date"]'?[dateInput]:[],
+  };
+  try{
+    setLang("es",{save:false});
+    assert.equal(document.documentElement.lang,"es");
+    assert.equal(dateInput.lang,"es-ES");
+    setLang("en",{save:false});
+    assert.equal(document.documentElement.lang,"en");
+    assert.equal(dateInput.lang,"en-US");
+  }finally{ delete globalThis.document; }
 });

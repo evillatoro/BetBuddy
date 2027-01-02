@@ -174,11 +174,7 @@ EN | ES toggle, and **multi-date team search** — type 2+ characters
 accent-insensitive) and it searches the next 30 days in the selected
 league, grouped by date; clearing restores the date browse. The
 featured game (ranked matchup, comment heat, live, soon kickoff) is
-always pinned first, including in search. Each card's comment hint
-is emphasized so the room draws the eye: **purple bold** ("12
-comments") when fans are already talking, **white bold** ("Be the
-first to comment") when the room is empty — purple is reserved for
-activity. Kickoff countdown shows
+always pinned first, including in search. Kickoff countdown shows
 only within 24 hours. Language, league/filter, and username persist
 in `localStorage`; the date deliberately does not.
 
@@ -265,7 +261,9 @@ ESPN's summary feed does not carry them in a reliable form.
 No built-in dictation — users use their device keyboard's.
 
 **Spanish:** the whole UI translates via the EN | ES toggle
-(`js/i18n.js`, dictionary-parity tested); user chat messages and
+(`js/i18n.js`, dictionary-parity tested), including the native
+date picker's `lang` (`es-ES`/`en-US` on the date input, so its
+format/calendar follow the toggle); user chat messages and
 team names are never translated. ESPN free text without a
 dictionary equivalent (play narrative, odds provider strings) stays
 as-is.
@@ -441,7 +439,7 @@ replay of final results, incremental refresh persisted in Postgres
   math (spread/total split, belief-scaled margin, soccer
   decimals, missing-line guards) and its EN/ES label/tooltip/
   scenario line, full-width scenario-card CSS, moved-game
-  badge EN/ES, comment-hint emphasis (purple active / white zero).
+  badge EN/ES, date-picker `lang` following the EN/ES toggle.
 - **E2E smoke (Playwright, `tests/e2e/`)**: real Chromium with
   mocked APIs — homepage games + featured pin, card click into
   chat with full history rendering, scenario card spanning the
